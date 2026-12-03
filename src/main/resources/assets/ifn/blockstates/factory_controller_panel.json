@@ -1,0 +1,154 @@
+{
+  "variants": {
+    "formed=true,cover_tile=1,facing=north": {
+      "model": "ifn:block/controller_cover/1"
+    },
+    "formed=true,cover_tile=2,facing=north": {
+      "model": "ifn:block/controller_cover/2"
+    },
+    "formed=true,cover_tile=3,facing=north": {
+      "model": "ifn:block/controller_cover/3"
+    },
+    "formed=true,cover_tile=4,facing=north": {
+      "model": "ifn:block/controller_cover/4"
+    },
+    "formed=true,cover_tile=5,facing=north": {
+      "model": "ifn:block/controller_cover/5"
+    },
+    "formed=true,cover_tile=6,facing=north": {
+      "model": "ifn:block/controller_cover/6"
+    },
+    "formed=true,cover_tile=7,facing=north": {
+      "model": "ifn:block/controller_cover/7"
+    },
+    "formed=true,cover_tile=8,facing=north": {
+      "model": "ifn:block/controller_cover/8"
+    },
+    "formed=true,cover_tile=1,facing=east": {
+      "model": "ifn:block/controller_cover/1",
+      "y": 90
+    },
+    "formed=true,cover_tile=2,facing=east": {
+      "model": "ifn:block/controller_cover/2",
+      "y": 90
+    },
+    "formed=true,cover_tile=3,facing=east": {
+      "model": "ifn:block/controller_cover/3",
+      "y": 90
+    },
+    "formed=true,cover_tile=4,facing=east": {
+      "model": "ifn:block/controller_cover/4",
+      "y": 90
+    },
+    "formed=true,cover_tile=5,facing=east": {
+      "model": "ifn:block/controller_cover/5",
+      "y": 90
+    },
+    "formed=true,cover_tile=6,facing=east": {
+      "model": "ifn:block/controller_cover/6",
+      "y": 90
+    },
+    "formed=true,cover_tile=7,facing=east": {
+      "model": "ifn:block/controller_cover/7",
+      "y": 90
+    },
+    "formed=true,cover_tile=8,facing=east": {
+      "model": "ifn:block/controller_cover/8",
+      "y": 90
+    },
+    "formed=true,cover_tile=1,facing=south": {
+      "model": "ifn:block/controller_cover/1",
+      "y": 180
+    },
+    "formed=true,cover_tile=2,facing=south": {
+      "model": "ifn:block/controller_cover/2",
+      "y": 180
+    },
+    "formed=true,cover_tile=3,facing=south": {
+      "model": "ifn:block/controller_cover/3",
+      "y": 180
+    },
+    "formed=true,cover_tile=4,facing=south": {
+      "model": "ifn:block/controller_cover/4",
+      "y": 180
+    },
+    "formed=true,cover_tile=5,facing=south": {
+      "model": "ifn:block/controller_cover/5",
+      "y": 180
+    },
+    "formed=true,cover_tile=6,facing=south": {
+      "model": "ifn:block/controller_cover/6",
+      "y": 180
+    },
+    "formed=true,cover_tile=7,facing=south": {
+      "model": "ifn:block/controller_cover/7",
+      "y": 180
+    },
+    "formed=true,cover_tile=8,facing=south": {
+      "model": "ifn:block/controller_cover/8",
+      "y": 180
+    },
+    "formed=true,cover_tile=1,facing=west": {
+      "model": "ifn:block/controller_cover/1",
+      "y": 270
+    },
+    "formed=true,cover_tile=2,facing=west": {
+      "model": "ifn:block/controller_cover/2",
+      "y": 270
+    },
+    "formed=true,cover_tile=3,facing=west": {
+      "model": "ifn:block/controller_cover/3",
+      "y": 270
+    },
+    "formed=true,cover_tile=4,facing=west": {
+      "model": "ifn:block/controller_cover/4",
+      "y": 270
+    },
+    "formed=true,cover_tile=5,facing=west": {
+      "model": "ifn:block/controller_cover/5",
+      "y": 270
+    },
+    "formed=true,cover_tile=6,facing=west": {
+      "model": "ifn:block/controller_cover/6",
+      "y": 270
+    },
+    "formed=true,cover_tile=7,facing=west": {
+      "model": "ifn:block/controller_cover/7",
+      "y": 270
+    },
+    "formed=true,cover_tile=8,facing=west": {
+      "model": "ifn:block/controller_cover/8",
+      "y": 270
+    },
+    "formed=false,facing=north": {
+      "model": "ifn:block/factory_controller_panel"
+    },
+    "formed=true,facing=north,cover_tile=0": {
+      "model": "ifn:block/factory_controller_panel_formed"
+    },
+    "formed=false,facing=east": {
+      "model": "ifn:block/factory_controller_panel",
+      "y": 90
+    },
+    "formed=true,facing=east,cover_tile=0": {
+      "model": "ifn:block/factory_controller_panel_formed",
+      "y": 90
+    },
+    "formed=false,facing=south": {
+      "model": "ifn:block/factory_controller_panel",
+      "y": 180
+    },
+    "formed=true,facing=south,cover_tile=0": {
+      "model": "ifn:block/factory_controller_panel_formed",
+      "y": 180
+    },
+    "formed=false,facing=west": {
+      "model": "ifn:block/factory_controller_panel",
+      "y": 270
+    },
+    "formed=true,facing=west,cover_tile=0": {
+      "model": "ifn:block/factory_controller_panel_formed",
+      "y": 270
+    }
+  }
+}

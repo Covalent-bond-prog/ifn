@@ -1,0 +1,26 @@
+{
+  "type": "ifn:sequence",
+  "tier": "fluix",
+  "steps": [
+    {
+      "face": 1,
+      "item": "minecraft:redstone"
+    },
+    {
+      "face": 2,
+      "item": "minecraft:quartz"
+    },
+    {
+      "face": 6,
+      "item": "minecraft:redstone"
+    },
+    {
+      "face": 2,
+      "item": "minecraft:redstone"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "minecraft:observer"
+  }
+}

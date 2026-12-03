@@ -1,0 +1,36 @@
+{
+  "type": "ifn:sequence",
+  "tier": "fluix",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ae2lt:pigmee_fumo"
+    },
+    {
+      "face": 2,
+      "item": "ifn:sequence_fluix"
+    },
+    {
+      "face": 3,
+      "item": "ae2lt:overload_circuit_board"
+    },
+    {
+      "face": 4,
+      "item": "ae2:speed_card"
+    },
+    {
+      "face": 5,
+      "item": "ae2:fluix_pearl"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:sequence_pigmee"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2lt"
+    }
+  ]
+}

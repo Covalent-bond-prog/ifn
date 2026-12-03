@@ -1,0 +1,10 @@
+{
+  "parent": "ifn:block/network_shell/cabinet",
+  "textures": {
+    "front": "ifn:block/root_block",
+    "back": "ifn:block/root/back",
+    "flank": "ifn:block/root/flank",
+    "top": "ifn:block/root/top",
+    "bottom": "ifn:block/root/bottom"
+  }
+}

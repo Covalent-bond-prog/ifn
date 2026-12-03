@@ -1,0 +1,7 @@
+{
+  "parent": "ae2:block/drive/cells/64k_item_cell",
+  "textures": {
+    "particle": "ifn:block/drive/factory_data_cells",
+    "cell": "ifn:block/drive/factory_data_cells"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "type": "ifn:sequence",
+  "tier": "fluix",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:factory_casing"
+    },
+    {
+      "face": 2,
+      "item": "ae2lt:overload_crystal_dust"
+    },
+    {
+      "face": 3,
+      "item": "ae2:fluix_crystal"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:sequence_frame"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2lt"
+    }
+  ]
+}

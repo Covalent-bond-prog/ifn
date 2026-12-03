@@ -1,0 +1,38 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+logoFile="ifn-icon.png"
+authors="covalent"
+description='''
+Applied Energistics 2 addon: integrated factory network.
+Adds a factory subnet, a factory controller multiblock, and the LoomOS runtime.
+'''
+
+[[mixins]]
+config = "ifn.mixins.json"
+
+[[dependencies.${mod_id}]]
+modId="neoforge"
+type="required"
+versionRange="[${neo_version},)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="ae2"
+type="required"
+versionRange="[19.2.18,)"
+ordering="AFTER"
+side="BOTH"

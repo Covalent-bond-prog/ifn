@@ -1,0 +1,22 @@
+{
+  "type": "ifn:sequence",
+  "tier": "certus",
+  "steps": [
+    {
+      "face": 3,
+      "item": "minecraft:redstone"
+    },
+    {
+      "face": 4,
+      "item": "minecraft:quartz"
+    },
+    {
+      "face": 1,
+      "item": "minecraft:stone"
+    }
+  ],
+  "output": {
+    "face": 2,
+    "item": "minecraft:comparator"
+  }
+}

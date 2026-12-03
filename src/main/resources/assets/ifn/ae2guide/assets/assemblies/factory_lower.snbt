@@ -1,0 +1,24 @@
+{
+    DataVersion: 3955,
+    size: [4, 1, 2],
+    data: [
+        {pos: [0, 0, 0], state: "ifn:factory_router_l3{formed:true,service_front:north}"},
+        {pos: [1, 0, 0], state: "ifn:energy_input_hatch{formed:true,service_front:north}"},
+        {pos: [2, 0, 0], state: "ifn:energy_output_hatch{formed:true,service_front:north}"},
+        {pos: [3, 0, 0], state: "ifn:factory_dhcp{formed:true,service_front:north}"},
+        {pos: [0, 0, 1], state: "ifn:factory_casing{formed:true,facing:south}"},
+        {pos: [1, 0, 1], state: "ifn:factory_drive{formed:true,facing:south}"},
+        {pos: [2, 0, 1], state: "ifn:memory_slot{formed:true,facing:south}"},
+        {pos: [3, 0, 1], state: "ifn:factory_casing{formed:true,facing:south}"}
+    ],
+    entities: [],
+    palette: [
+        "ifn:energy_input_hatch{formed:true,service_front:north}",
+        "ifn:energy_output_hatch{formed:true,service_front:north}",
+        "ifn:factory_casing{formed:true,facing:south}",
+        "ifn:factory_dhcp{formed:true,service_front:north}",
+        "ifn:factory_drive{formed:true,facing:south}",
+        "ifn:factory_router_l3{formed:true,service_front:north}",
+        "ifn:memory_slot{formed:true,facing:south}"
+    ]
+}

@@ -1,0 +1,10 @@
+{
+  "parent": "ifn:block/factory_drive",
+  "textures": {
+    "side": "ifn:block/service_side",
+    "6": "ifn:block/factory_casing_formed",
+    "front": "ifn:block/factory_drive/front_formed",
+    "particle": "ifn:block/factory_drive/front_formed",
+    "lights": "ifn:block/factory_drive/front_formed_lights"
+  }
+}

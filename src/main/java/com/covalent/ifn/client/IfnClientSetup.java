@@ -1,0 +1,63 @@
+package com.covalent.ifn.client;
+
+import appeng.api.client.AEKeyRendering;
+import appeng.api.client.StorageCellModels;
+import appeng.client.render.tesr.DriveLedBlockEntityRenderer;
+import com.covalent.ifn.item.FactoryDiskItem;
+import com.covalent.ifn.registry.IfnItems;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.model.geometry.IGeometryLoader;
+import com.covalent.ifn.IfnMod;
+import com.covalent.ifn.registry.IfnKeyTypes;
+import com.covalent.ifn.storage.StorageDataKey;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+
+@EventBusSubscriber(modid = IfnMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class IfnClientSetup {
+
+    @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> {
+            AEKeyRendering.register(IfnKeyTypes.STORAGE_DATA.get(), StorageDataKey.class, new StorageDataKeyRenderer());
+            if (ModList.get().isLoaded("ftblibrary")) {
+                dev.ftb.mods.ftblibrary.api.client.FTBLibraryClientApi.get()
+                        .addSidebarScreenBlacklist(FactoryLoomShellScreen.class.getName());
+            }
+        });
+    }
+
+    @SubscribeEvent
+    public static void registerGeometry(ModelEvent.RegisterGeometryLoaders event) {
+        IGeometryLoader<FactoryDriveGeometry> loader =
+                (json, context) -> new FactoryDriveGeometry(ResourceLocation.parse(json.get("parent").getAsString()));
+        event.register(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "factory_drive"), loader);
+        for (var entry : IfnItems.ALL) {
+            if (entry.get() instanceof FactoryDiskItem disk && StorageCellModels.model(disk) == null) {
+                String path = BuiltInRegistries.ITEM.getKey(disk).getPath();
+                StorageCellModels.registerModel(disk,
+                        ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "block/drive/cells/" + path));
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "goggles"),
+                NetworkGogglesOverlay::render);
+    }
+
+    @SubscribeEvent
+    public static void registerRenderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.FACTORY_DRIVE.get(), DriveLedBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.SEQUENCE.get(), SequenceMachineRenderer::new);
+    }
+    private IfnClientSetup() {
+    }
+}

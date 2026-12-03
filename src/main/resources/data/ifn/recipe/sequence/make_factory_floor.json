@@ -1,0 +1,24 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 1,
+      "item": "minecraft:smooth_stone",
+      "count": 3
+    },
+    {
+      "face": 2,
+      "item": "ae2:quartz_fiber"
+    },
+    {
+      "face": 1,
+      "item": "minecraft:iron_ingot"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:factory_floor",
+    "count": 8
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ISI",
+    "SQS",
+    "ISI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "item": "ae2:smooth_sky_stone_block"
+    },
+    "Q": {
+      "item": "ae2:quartz_glass"
+    }
+  },
+  "result": {
+    "id": "ifn:factory_casing",
+    "count": 4
+  }
+}

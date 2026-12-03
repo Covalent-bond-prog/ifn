@@ -1,0 +1,831 @@
+package com.covalent.ifn.client;
+
+import appeng.client.gui.AEBaseScreen;
+import appeng.client.gui.style.BackgroundGenerator;
+import appeng.client.gui.style.ScreenStyle;
+import com.covalent.ifn.loom.LoomBuiltins;
+import com.covalent.ifn.menu.FactoryLoomShellMenu;
+import com.covalent.ifn.terminal.FactoryTerminalMode;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.MultilineTextField;
+import net.minecraft.client.gui.components.Whence;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.entity.player.Inventory;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+
+public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
+    private static final int INSET = 7, BODY = 36, ROW = 10, GUTTER = 28;
+    private static final int GRAPHITE = 0xff24212a, HEADER = 0xff36303e, LIGHT = 0xfff1eaf5;
+    private static final int MUTED = 0xffc6b8cc, ORANGE = 0xffff913b, PURPLE = 0xffb39cc6;
+    private static final List<String> COMMAND_KEYS = List.of("devices", "compute", "orders", "dmesg", "ls /");
+    private static final List<String> SYSTEM_PATHS = List.of("/os","/os/kernel","/os/etc/compute.json","/os/lib/hello.ls","/os/lib/stock-service.ls",
+            "/os/lib/stock-client.ls","/os/lib/glass.loom","/os/lib/sequence.loom","/os/rc.loom","/data","/jobs");
+    private static final List<String> KEYWORDS=List.of("import","param","step","retry","timeout","let","if","else","for",
+            "return","print","fail","io","supply","craft","wait","fn","struct","class","constructor","function","new","this","const","while","break","continue","try","catch","finally","of","true","false","null","as","with","to","x");
+    private static final Pattern LIB_IMPORT=Pattern.compile("(?m)^\\s*import\\s+\"std/pattern_provider\"(?:\\s+as\\s+([A-Za-z_][A-Za-z_0-9]*))?");
+    private static final Pattern HANDLER=Pattern.compile("\\bfn\\s+([A-Za-z_][A-Za-z_0-9]*)\\s*\\(\\s*([A-Za-z_][A-Za-z_0-9]*)\\s*:\\s*([A-Za-z_][A-Za-z_0-9]*)\\.Order\\s*\\)\\s*->\\s*Int\\b");
+    private static final Pattern DECLARATION = Pattern.compile("\\b(?:fn|function|class|let|const|struct|param)\\s+([A-Za-z_][A-Za-z_0-9]*)");
+    private static final Pattern TOKEN=Pattern.compile("//[^\n]*|\"(?:\\\\.|[^\"\\\\])*(?:\"|$)|[a-zA-Z_][a-zA-Z_0-9.]*|[0-9]+|.",Pattern.DOTALL);
+    private record Token(int begin, int end, int color) { }
+
+    private static final class TextBuffer extends MultilineTextField {
+        private int[] lineStarts = {0};
+        private final List<List<Token>> highlights = new ArrayList<>();
+
+        TextBuffer(Font font, int width, TextBuffer previous) {
+            super(font, width);
+            setCharacterLimit(12000);
+            setValueListener(this::indexLines);
+            if (previous != null) {
+                setValue(previous.value());
+                int cursor = previous.cursor();
+                int anchor = cursor == previous.selectionStart() ? previous.selectionEnd() : previous.selectionStart();
+                seekCursor(Whence.ABSOLUTE, anchor);
+                setSelecting(true);
+                seekCursor(Whence.ABSOLUTE, cursor);
+                setSelecting(false);
+            } else {
+                indexLines("");
+            }
+        }
+
+        private void indexLines(String source) {
+            var starts = new ArrayList<Integer>();
+            highlights.clear();
+            int begin = 0;
+            while (true) {
+                starts.add(begin);
+                int end = source.indexOf('\n', begin);
+                var matches = TOKEN.matcher(source).region(begin, end < 0 ? source.length() : end);
+                var spans = new ArrayList<Token>();
+                while (matches.find()) {
+                    String word = matches.group();
+                    int color = word.startsWith("//") ? 0xffa5b49e : word.startsWith("\"") ? 0xffffc785 :
+                            KEYWORDS.contains(word) ? 0xffcfaee9 : Character.isDigit(word.charAt(0)) ? 0xffefaa95 :
+                            LoomBuiltins.NAMES.contains(word) ? 0xff9edcd2 : LIGHT;
+                    spans.add(new Token(matches.start(), matches.end(), color));
+                }
+                highlights.add(spans);
+                if (end < 0) break;
+                begin = end + 1;
+            }
+            lineStarts = starts.stream().mapToInt(Integer::intValue).toArray();
+        }
+
+        int sourceLine(int offset) {
+            int found = java.util.Arrays.binarySearch(lineStarts, offset);
+            return found >= 0 ? found : -found - 2;
+        }
+
+        void selectRange(int from, int to) {
+            setSelecting(false);
+            seekCursor(Whence.ABSOLUTE, from);
+            setSelecting(true);
+            seekCursor(Whence.ABSOLUTE, to);
+            setSelecting(false);
+        }
+
+        int begin(int line) { return getLineView(line).beginIndex(); }
+        int end(int line) { return getLineView(line).endIndex(); }
+        int selectionStart() { return getSelected().beginIndex(); }
+        int selectionEnd() { return getSelected().endIndex(); }
+    }
+
+    private static String displayText(String text) {
+        return text.replace("\r\n", "\n").replace('\r', '\n');
+    }
+
+    private String textToSave() {
+        String value = editor.value();
+        if (value.equals(diskDisplayText)) return menu.fileText;
+        String original = menu.fileText;
+        String newline = original.contains("\r\n") ? "\r\n" : original.contains("\r") ? "\r" : "\n";
+        String encoded = value.replace("\n", newline);
+        return encoded.length() <= editor.characterLimit() ? encoded : value;
+    }
+
+    private String diskText = "", diskDisplayText = "";
+    private EditBox input;
+    private TextBuffer editor;
+    private EditBox findBox, replaceBox;
+    private enum Search { CLOSED, FIND, REPLACE }
+    private Search search = Search.CLOSED;
+    private String searchMessage = "";
+    private int consoleMatch = -1, matchRow = -1;
+    private record Candidate(String value, Component hint) {}
+    private record CompletionContext(String text, int cursor, String file, String paths, String directory,
+                                     String hosts, boolean remote, boolean explicit) {}
+    private CompletionContext lastContext;
+    private List<Candidate> candidates = List.of();
+    private int tokenStart, tokenEnd, selected;
+    private boolean explicit;
+    private int candidateLimit() { return Math.clamp((imageHeight - BODY - 32) / 23, 1, 9); }
+    private int firstCandidate() { return selected / candidateLimit() * candidateLimit(); }
+
+    private final TerminalSwitchButton modeButton;
+    private final List<Button> shortcutButtons = new ArrayList<>();
+    private String activePage = "";
+    private com.covalent.ifn.net.ShellViewPayload lastView;
+    private String authOutput;
+    private String opened = "", history = "";
+    private int topLine, outputScroll, wrappedWidth;
+    private String wrappedOutput;
+    private final List<FormattedCharSequence> outputLines = new ArrayList<>();
+
+    public FactoryLoomShellScreen(FactoryLoomShellMenu menu, Inventory inventory, Component title, ScreenStyle style) {
+        super(menu, inventory, title, style);
+        modeButton = new TerminalSwitchButton(menu, FactoryTerminalMode.LOOM_SHELL);
+        addToLeftToolbar(modeButton);
+    }
+
+    private static MutableComponent label(String key, Object... args) {
+        return Component.translatable("gui.ifn.loomshell." + key, args);
+    }
+
+    private boolean wide() { return imageWidth >= 420 && imageHeight >= 210; }
+    private int panelRight() { return imageWidth - INSET - (wide() ? 113 : 0); }
+    private int textX() { return INSET + 5; }
+    private int textWidth() { return Math.max(1, panelRight() - textX() - 7); }
+    private int rows() { return Math.max(1, (promptTop() - 6 - BODY) / ROW); }
+    private int promptY() { return imageHeight - 27; }
+    private int promptTop() { return promptY() - (opened.isEmpty() ? ROW : 0); }
+
+    @Override
+    protected void init() {
+        imageWidth = Math.clamp(width - 48, 80, 700);
+        imageHeight = Math.clamp(height - 18, 84, 396);
+        super.init();
+        EditBox previousInput = input;
+        input = addRenderableWidget(new EditBox(font, leftPos + textX() + 10, topPos + promptY() + 6,
+                textWidth() - 10, 12, label("input")) {
+            @Override
+            protected MutableComponent createNarrationMessage() {
+                return menu.passwordPrompt ? label("password") : super.createNarrationMessage();
+            }
+        });
+        input.setMaxLength(512);
+        input.setBordered(false);
+        input.setTextColor(LIGHT);
+        input.setTextShadow(false);
+        input.setFormatter((text, start) -> FormattedCharSequence.forward(
+                menu.passwordPrompt ? "*".repeat(text.length()) : text, Style.EMPTY));
+        if (previousInput != null) {
+            input.setValue(previousInput.getValue());
+            int cursor = previousInput.getCursorPosition();
+            input.moveCursorTo(cursor, false);
+        }
+
+        editor = new TextBuffer(font, Math.max(1, textWidth() - GUTTER), editor);
+        editor.setCursorListener(this::showCaret);
+        showCaret();
+        input.visible = opened.isEmpty() && search != Search.FIND;
+        setFocused(input.visible ? input : null);
+
+        String query = findBox == null ? "" : findBox.getValue();
+        String replacement = replaceBox == null ? "" : replaceBox.getValue();
+        findBox = searchBox("find", textX(), textWidth());
+        replaceBox = searchBox("replace", textX() + textWidth() / 2, textWidth() - textWidth() / 2);
+        findBox.setResponder(value -> { consoleMatch = matchRow = -1; searchMessage = ""; });
+        findBox.setValue(query);
+        replaceBox.setValue(replacement);
+        layoutSearch();
+
+        shortcutButtons.clear();
+        if (wide()) {
+            for (int i = 0; i < candidateLimit(); i++) {
+                final int row = i;
+                int x = leftPos + panelRight() + 9;
+                int y = topPos + BODY + i * 23;
+                var button = new Button(x, y, 100, 22, Component.empty(), b -> accept(firstCandidate() + row),
+                        java.util.function.Supplier::get) {
+                    @Override
+                    protected void renderWidget(GuiGraphics g, int mx, int my, float partial) {
+                        int index = firstCandidate() + row;
+                        if (index >= candidates.size()) return;
+                        var candidate = candidates.get(index);
+                        int x = getX(), y = getY();
+                        boolean active = index == selected || isHoveredOrFocused();
+                        g.fill(x, y, x + width, y + height - 1, active ? 0xff594953 : HEADER);
+                        g.fill(x, y, x + 2, y + height - 1, active ? ORANGE : PURPLE);
+                        g.drawString(font, Integer.toString(row + 1), x + 5, y + 2, PURPLE, false);
+                        g.drawString(font, font.plainSubstrByWidth(candidate.value(), width - 18), x + 15, y + 2, LIGHT, false);
+                        g.drawString(font, font.plainSubstrByWidth(candidate.hint().getString(), width - 9), x + 5, y + 12, MUTED, false);
+                    }
+                };
+                shortcutButtons.add(addRenderableWidget(button));
+            }
+        }
+        lastContext = null;
+    }
+
+    private EditBox searchBox(String key, int x, int width) {
+        var box = addRenderableWidget(new EditBox(font, leftPos + x, topPos + 21, width, 13, label(key)));
+        box.setMaxLength(512);
+        box.setHint(label(key));
+        return box;
+    }
+
+    private void layoutSearch() {
+        findBox.visible = search != Search.CLOSED;
+        replaceBox.visible = search == Search.REPLACE;
+        findBox.setWidth(replaceBox.visible ? textWidth() / 2 - 2 : textWidth());
+        if (findBox.visible) setFocused(findBox);
+    }
+
+    @Override
+    protected void updateBeforeRender() {
+        super.updateBeforeRender();
+        modeButton.visible = !menu.wireless() || menu.remoteConnected;
+        if (!diskText.equals(menu.fileText)) {
+            diskText = menu.fileText;
+            diskDisplayText = displayText(diskText);
+        }
+        if (!opened.equals(menu.fileName)) {
+            opened = menu.fileName;
+            search = Search.CLOSED;
+            layoutSearch();
+            explicit = false;
+            if (!opened.isEmpty()) {
+                editor.setValue(diskDisplayText);
+                editor.seekCursor(Whence.ABSOLUTE, 0);
+                topLine = 0;
+            }
+            input.visible = opened.isEmpty();
+            setFocused(input.visible ? input : null);
+        }
+        if (!activePage.equals(menu.pageId)) {
+            activePage = menu.pageId;
+            lastView = null;
+            authOutput = null;
+            history = menu.lastCommand;
+            input.setValue(menu.passwordPrompt ? "" : menu.restoredInput);
+            if (!opened.isEmpty()) {
+                if (menu.hasRestoredDraft) editor.setValue(menu.restoredDraft);
+                editor.selectRange(0, 0);
+                editor.seekCursor(Whence.ABSOLUTE, Math.clamp(menu.restoredCaret, 0, editor.value().length()));
+                topLine = Math.clamp(menu.restoredTop, 0, editor.getLineCount() - 1);
+            } else input.moveCursorTo(Math.clamp(menu.restoredCaret, 0, input.getValue().length()), false);
+            outputScroll = Math.max(0, menu.restoredScroll);
+        }
+        if (menu.passwordPrompt || !java.util.Objects.equals(authOutput, menu.output)) authOutput = null;
+        if (menu.passwordPrompt && search != Search.CLOSED) closeSearch();
+        refreshCandidates();
+        for (int i = 0; i < shortcutButtons.size(); i++) {
+            var button = shortcutButtons.get(i);
+            int index = firstCandidate() + i;
+            button.visible = index < candidates.size();
+            if (button.visible) {
+                var c = candidates.get(index);
+                var description = Component.literal(c.value()).append("  ").append(c.hint());
+                if (!description.equals(button.getMessage())) {
+                    button.setMessage(description);
+                    button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(description));
+                }
+            }
+        }
+    }
+
+    private void sendView() {
+        if (activePage.isEmpty() || !activePage.equals(menu.pageId) || menu.passwordPrompt || authOutput != null
+                || !opened.equals(menu.fileName) || input == null || minecraft == null || minecraft.getConnection() == null) return;
+        var view = new com.covalent.ifn.net.ShellViewPayload(menu.containerId, activePage, opened,
+                input.getValue(), opened.isEmpty() ? "" : editor.value(),
+                opened.isEmpty() ? input.getCursorPosition() : editor.cursor(), topLine, outputScroll);
+        if (!view.equals(lastView)) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(view);
+            lastView = view;
+        }
+    }
+
+    @Override
+    public void containerTick() {
+        super.containerTick();
+        if (minecraft.player != null && minecraft.player.tickCount % 10 == 0) sendView();
+    }
+
+    @Override
+    public void onClose() {
+        sendView();
+        super.onClose();
+    }
+
+    @Override
+    public void removed() {
+        sendView();
+        super.removed();
+    }
+
+    private void showCaret() {
+        int line = editor.getLineAtCursor();
+        topLine = Math.clamp(topLine, Math.max(0, line - rows() + 1), line);
+    }
+
+    private static void inset(GuiGraphics g, int x, int y, int right, int bottom) {
+        g.fill(x, y, right, bottom, 0xff4e4555);
+        g.fill(x + 1, y + 1, right, bottom, 0xfff4eaf9);
+        g.fill(x + 1, y + 1, right - 1, bottom - 1, GRAPHITE);
+    }
+
+    @Override
+    public void drawBG(GuiGraphics g, int x, int y, int mx, int my, float partial) {
+        BackgroundGenerator.draw(imageWidth, imageHeight, g, x, y);
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        inset(g, INSET, 21, panelRight(), promptTop() - 3);
+        g.fill(INSET + 1, 22, panelRight() - 1, BODY - 3, HEADER);
+        g.fill(INSET + 1, BODY - 3, panelRight() - 1, BODY - 2, 0xff765773);
+        inset(g, INSET, promptTop(), panelRight(), imageHeight - INSET);
+        if (wide()) {
+            inset(g, panelRight() + 4, 21, imageWidth - INSET, imageHeight - INSET);
+            g.fill(panelRight() + 5, 22, imageWidth - INSET - 1, BODY - 3, HEADER);
+        }
+        g.pose().popPose();
+    }
+
+    @Override
+    public void drawFG(GuiGraphics g, int offsetX, int offsetY, int mx, int my) {
+        boolean editing = !opened.isEmpty();
+        String state = label(menu.passwordPrompt ? "password" : menu.wireless() ?
+                (menu.remoteConnected ? "remote" : "wireless") : "local").getString();
+        int statusWidth = Math.min(imageWidth / 2, font.width(state));
+        state = font.plainSubstrByWidth(state, statusWidth);
+        g.fill(INSET + 1, 7, INSET + 4, 17, 0xff73482b);
+        g.fill(INSET + 1, 7, INSET + 3, 16, ORANGE);
+        g.drawString(font, "LoomShell", INSET + 8, 8, 0xff34303e, false);
+        g.drawString(font, state, imageWidth - INSET - font.width(state), 8, 0xff504659, false);
+
+        String caption = editing ? opened : label("output").getString();
+        if (search == Search.CLOSED) g.drawString(font, font.plainSubstrByWidth(caption, textWidth()), textX(), 24, LIGHT, false);
+        if (editing) drawEditor(g);
+        else {
+            drawConsole(g);
+            String prompt=menu.prompt();
+            String visible=prompt;
+            if (font.width(prompt)>textWidth()) {
+                int budget=Math.max(0,textWidth()-font.width("…"));
+                String head=font.plainSubstrByWidth(menu.identity,budget/2);
+                visible=head+"…"+font.plainSubstrByWidth(prompt,budget-font.width(head),true);
+                if (mx>=offsetX+textX() && mx<offsetX+panelRight() && my>=offsetY+promptTop() && my<offsetY+promptY()+4)
+                    setTooltipForNextRenderPass(Component.literal(prompt));
+            }
+            g.drawString(font, visible, textX(), promptTop() + 4, PURPLE, false);
+            g.drawString(font, ">", textX(), promptY() + 6, ORANGE, false);
+        }
+        if (search != Search.CLOSED) {
+            g.fill(textX(), promptTop() + 1, panelRight() - 3, imageHeight - INSET - 1, GRAPHITE);
+            String hint = label(search == Search.REPLACE ? "replace_keys" : "find_keys").getString();
+            g.drawString(font, font.plainSubstrByWidth(searchMessage + "  " + hint, textWidth()), textX(), opened.isEmpty() ? promptTop() + 3 : promptY() + 5, ORANGE, false);
+        } else if (!wide() && explicit && !candidates.isEmpty()) {
+            String choice = candidates.get(selected).value();
+            g.fill(textX(), 22, panelRight() - 2, BODY - 3, HEADER);
+            g.drawString(font, font.plainSubstrByWidth(choice + "  " + candidates.get(selected).hint().getString(), textWidth()), textX(), 24, ORANGE, false);
+        }
+        if (wide()) drawSidebar(g);
+    }
+
+    private void drawConsole(GuiGraphics g) {
+        int width = textWidth();
+        if (wrappedWidth != width || !menu.output.equals(wrappedOutput)) {
+            wrappedOutput = menu.output;
+            wrappedWidth = width;
+            outputLines.clear();
+            for (String line : displayText(wrappedOutput).split("\n", -1)) {
+                if (line.isEmpty()) {
+                    outputLines.add(FormattedCharSequence.EMPTY);
+                } else {
+                    boolean warning = line.startsWith("E_") || line.startsWith("WAIT_") || line.startsWith("NO VOLUME");
+                    var text = Component.literal(line);
+                    if (warning) text.withColor(ORANGE & 0xffffff);
+                    outputLines.addAll(font.split(text, width));
+                }
+            }
+        }
+        outputScroll = Math.clamp(outputScroll, 0, Math.max(0, outputLines.size() - rows()));
+        int end = outputLines.size() - outputScroll;
+        int first = Math.max(0, end - rows());
+        for (int i = first; i < end; i++) {
+            if (search == Search.FIND && i == matchRow) g.fill(textX(), BODY + (i - first) * ROW - 1,
+                    panelRight() - 5, BODY + (i - first + 1) * ROW - 1, 0xff5b4766);
+            g.drawString(font, outputLines.get(i), textX(), BODY + (i - first) * ROW, LIGHT, false);
+        }
+        drawScroll(g, first, outputLines.size());
+    }
+
+    private void drawScroll(GuiGraphics g, int first, int total) {
+        if (total <= rows()) return;
+        int right = panelRight() - 3;
+        int height = rows() * ROW;
+        int thumb = Math.max(4, height * rows() / total);
+        int y = BODY + (height - thumb) * first / (total - rows());
+        g.fill(right - 1, BODY, right, BODY + height, HEADER);
+        g.fill(right - 2, y, right, y + thumb, PURPLE);
+    }
+
+    private void drawEditor(GuiGraphics g) {
+        String source = editor.value();
+        int cursorLine = editor.getLineAtCursor();
+        int x = textX() + GUTTER;
+        topLine = Math.clamp(topLine, 0, Math.max(0, editor.getLineCount() - rows()));
+        for (int line = topLine; line < Math.min(editor.getLineCount(), topLine + rows()); line++) {
+            int begin = editor.begin(line), end = editor.end(line);
+            int sourceLine = editor.sourceLine(begin);
+            int y = BODY + (line - topLine) * ROW;
+            if (line == cursorLine) g.fill(INSET + 1, y - 1, panelRight() - 5, y + 9, HEADER);
+            if (begin == editor.lineStarts[sourceLine]) {
+                String number = Integer.toString(sourceLine + 1);
+                g.drawString(font, number, x - 4 - font.width(number), y, line == cursorLine ? ORANGE : MUTED, false);
+            }
+            int selA = Math.max(begin, editor.selectionStart()), selB = Math.min(end, editor.selectionEnd());
+            if (selA < selB) g.fill(x + font.width(source.substring(begin, selA)), y,
+                    x + font.width(source.substring(begin, selB)), y + 9, 0xff5b4766);
+            int dx = x;
+            for (Token token : editor.highlights.get(sourceLine)) {
+                if (token.end() <= begin) continue;
+                if (token.begin() >= end) break;
+                String text = source.substring(Math.max(begin, token.begin()), Math.min(end, token.end()));
+                g.drawString(font, text, dx, y, token.color(), false);
+                dx += font.width(text);
+            }
+            if (line == cursorLine) {
+                int caret = x + font.width(source.substring(begin, Math.min(editor.cursor(), end)));
+                g.vLine(caret, y - 1, y + 8, ORANGE);
+            }
+        }
+        drawScroll(g, topLine, editor.getLineCount());
+        String message = menu.output.substring(menu.output.lastIndexOf('\n') + 1);
+        String shortcuts = font.plainSubstrByWidth(label("edit_keys").getString(), textWidth());
+        int available = textWidth() - font.width(shortcuts) - 8;
+        g.drawString(font, shortcuts, textX(), promptY() + 6, ORANGE, false);
+        if (available > 8) {
+            g.drawString(font, font.plainSubstrByWidth(message, available),
+                    textX() + font.width(shortcuts) + 8, promptY() + 6, LIGHT, false);
+        }
+    }
+
+    private void drawSidebar(GuiGraphics g) {
+        int x = panelRight() + 9;
+        boolean editing = !opened.isEmpty();
+        boolean quick = opened.isEmpty() && input.getValue().isBlank();
+        String heading = menu.passwordPrompt ? "session" : search != Search.CLOSED ? "find" : quick ? "shortcuts" : "completions";
+        g.drawString(font, label(heading), x, 24, LIGHT, false);
+        int y = BODY + Math.min(candidateLimit(), candidates.size() - firstCandidate()) * 23 + 4;
+        if (editing && y + ROW < imageHeight - INSET) {
+            int line = editor.sourceLine(editor.cursor());
+            g.drawString(font, label("row", line + 1, editor.lineStarts.length), x, y, MUTED, false);
+            if (y + 2 * ROW < imageHeight - INSET) g.drawString(font, label(editor.value().equals(diskDisplayText) ? "saved" : "modified"), x, y + ROW, ORANGE, false);
+        } else if (menu.passwordPrompt) {
+            for (var line : font.split(label("hidden_input"), 94)) {
+                g.drawString(font, line, x, y, MUTED, false);
+                y += ROW;
+            }
+        } else if (quick && !menu.paths.isBlank() && y + 2 * ROW < imageHeight - INSET) {
+            g.drawString(font, label("paths"), x, y, PURPLE, false);
+            for (String path : menu.paths.split("\\n")) {
+                y += ROW;
+                if (y + ROW > imageHeight - INSET) break;
+                g.drawString(font, font.plainSubstrByWidth(path, 98), x, y, LIGHT, false);
+            }
+        }
+    }
+
+    private static boolean tokenChar(char c) {
+        return Character.isLetterOrDigit(c) || "_./:-@".indexOf(c) >= 0;
+    }
+
+    private void refreshCandidates() {
+        if (menu.passwordPrompt || search != Search.CLOSED) {
+            candidates = List.of();
+            selected = 0;
+            lastContext = null;
+            explicit = false;
+            return;
+        }
+        boolean editing = !opened.isEmpty();
+        String text = editing ? editor.value() : input.getValue();
+        int cursor = editing ? editor.cursor() : input.getCursorPosition();
+        var context = new CompletionContext(text, cursor, opened, menu.paths, menu.directory, menu.knownHosts,
+                menu.remoteConnected, explicit);
+        if (context.equals(lastContext)) return;
+        lastContext = context;
+        selected = 0;
+        tokenStart = tokenEnd = cursor;
+        while (tokenStart > 0 && tokenChar(text.charAt(tokenStart - 1))) tokenStart--;
+        while (tokenEnd < text.length() && tokenChar(text.charAt(tokenEnd))) tokenEnd++;
+        String prefix = text.substring(tokenStart, cursor);
+        String before = text.substring(0, tokenStart).strip();
+        boolean local = !menu.wireless() || menu.remoteConnected;
+        if (!editing && text.isBlank()) {
+            candidates = (local ? COMMAND_KEYS : List.of("ssh", "ping")).stream()
+                    .map(v -> new Candidate(v, label("cmd." + v.split(" ")[0]))).toList();
+            return;
+        }
+        var choices = new ArrayList<String>();
+        boolean command = !editing && before.isEmpty();
+        String category = "symbol";
+        if (command) {
+            if (local) choices.addAll(FactoryLoomShellMenu.COMMANDS);
+            if (menu.wireless()) choices.addAll(List.of("ssh", "ping"));
+            if (menu.remoteConnected) choices.add("exit");
+        } else if (!editing) {
+            String verb = before.split("\\s+", 2)[0].toLowerCase(java.util.Locale.ROOT);
+            if (List.of("cd","ls","cat","nano","run","deps","unpublish").contains(verb) && local) {
+                category = "path";
+                choices.addAll(SYSTEM_PATHS);
+                String base = menu.directory.equals("/") ? "/" : menu.directory + "/";
+                for (String path : menu.paths.split("\\n")) if (!path.isBlank()) {
+                    choices.add(path);
+                    if (path.startsWith(base)) choices.add(path.substring(base.length()));
+                }
+                if (verb.equals("run") && before.contains(" ")) { choices.clear(); choices.add("publish"); category = "symbol"; }
+            } else if (before.equalsIgnoreCase(verb) && List.of("firewall", "route", "tunnel").contains(verb)) {
+                choices.addAll(verb.equals("firewall") ? List.of("list","allow","deny") : List.of("list","add","del"));
+            } else if (verb.equals("print")) choices.addAll(LoomBuiltins.NAMES);
+            else if (verb.equals("ssh") || verb.equals("ping")) {
+                category = "host";
+                for (String host : menu.knownHosts.split("\\n")) if (!host.isBlank())
+                    choices.add(prefix.startsWith("root@") && verb.equals("ssh") ? "root@" + host : host);
+            }
+        } else if (prefix.startsWith("/")) {
+            category = "path";
+            choices.addAll(SYSTEM_PATHS);
+            choices.addAll(List.of(menu.paths.split("\\n")));
+        } else if (!prefix.isEmpty() || explicit) {
+            choices.addAll(KEYWORDS);
+            choices.addAll(LoomBuiltins.NAMES);
+            choices.addAll(List.of("vm.readU8","vm.writeU8","me.count","me.has","bind","bindAll"));
+            var declarations = DECLARATION.matcher(text);
+            while (declarations.find()) choices.add(declarations.group(1));
+            var netImport=Pattern.compile("(?m)^\\s*import\\s+\"std/net\"(?:\\s+as\\s+([A-Za-z_][A-Za-z_0-9]*))?").matcher(text);
+            if(netImport.find()){
+                String alias=netImport.group(1)==null?"net":netImport.group(1);
+                choices.add(alias+".connect");choices.add(alias+".listen");
+            }
+            choices.add("std/pattern_provider");choices.add("std/sequence");choices.add("std/net");
+            choices.add("std/transfer");
+            var transfer = Pattern.compile("(?m)^\\s*import\\s+\"std/transfer\"(?:\\s+as\\s+([A-Za-z_][A-Za-z_0-9]*))?").matcher(text);
+            if (transfer.find()) {
+                String alias = transfer.group(1) == null ? "transfer" : transfer.group(1);
+                for (String method : List.of("item", "fluid", "chemical", "energy")) choices.add(alias + "." + method);
+            }
+            var assembly=java.util.regex.Pattern.compile("(?m)^\\s*import\\s+\"std/sequence\"(?:\\s+as\\s+([A-Za-z_][A-Za-z_0-9]*))?").matcher(text);
+            if(assembly.find()){
+                String a=assembly.group(1)==null?"sequence":assembly.group(1);
+                for(String method:List.of("faces","physical","put","take"))choices.add(a+"."+method);
+            }
+            var lib=LIB_IMPORT.matcher(text);
+            if(lib.find()) {
+                String alias=lib.group(1)==null?"pattern_provider":lib.group(1);
+                for(String member:List.of("provide","requires","held","Order")) choices.add(alias+"."+member);
+                var handlers=HANDLER.matcher(text);
+                while(handlers.find()) if(handlers.group(3).equals(alias)) {
+                    choices.add(handlers.group(1));
+                    for(String field:List.of("id","target","input","output")) choices.add(handlers.group(2)+"."+field);
+                }
+                if(prefix.contains(":")) net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet().stream()
+                        .map(Object::toString).filter(id->id.startsWith(prefix)).forEach(choices::add);
+            }
+        }
+        final String hint = category;
+        candidates = choices.stream().filter(v -> !v.isBlank() && (command
+                        ? v.regionMatches(true, 0, prefix, 0, prefix.length()) : v.startsWith(prefix)))
+                .distinct().sorted().limit(128).map(v -> new Candidate(v, label(command ? "cmd." + v : hint))).toList();
+    }
+
+    private void accept(int index) {
+        refreshCandidates();
+        if (index < 0 || index >= candidates.size()) return;
+        String value = candidates.get(index).value();
+        if (opened.isEmpty()) {
+            input.moveCursorTo(tokenStart, false);
+            input.moveCursorTo(tokenEnd, true);
+            input.insertText(value);
+            setFocused(input);
+        } else {
+            editor.selectRange(tokenStart, tokenEnd);
+            editor.insertText(value);
+            setFocused(null);
+        }
+        explicit = false;
+        lastContext = null;
+    }
+
+    private void openSearch(Search mode) {
+        search = mode;
+        searchMessage = "";
+        consoleMatch = matchRow = -1;
+        var selection = opened.isEmpty() ? input.getHighlighted()
+                : editor.value().substring(editor.selectionStart(), editor.selectionEnd());
+        if (!selection.isEmpty() && !selection.contains("\n")) findBox.setValue(selection);
+        layoutSearch();
+        findBox.moveCursorToStart(false);
+        findBox.moveCursorToEnd(true);
+        input.visible = opened.isEmpty() && mode == Search.REPLACE;
+    }
+
+    private void closeSearch() {
+        search = Search.CLOSED;
+        layoutSearch();
+        input.visible = opened.isEmpty();
+        setFocused(input.visible ? input : null);
+    }
+
+    private boolean findMatch(boolean reverse) {
+        String query = findBox.getValue();
+        if (query.isEmpty()) { searchMessage = label("find").getString(); return false; }
+        boolean console = opened.isEmpty() && search == Search.FIND;
+        String text = console ? displayText(menu.output) : opened.isEmpty() ? input.getValue() : editor.value();
+        int start;
+        if (console) start = consoleMatch < 0 ? (reverse ? text.length() : 0) : consoleMatch + (reverse ? -1 : 1);
+        else if (opened.isEmpty()) start = reverse ? input.getCursorPosition() - input.getHighlighted().length() - 1
+                : input.getCursorPosition();
+        else start = reverse ? editor.selectionStart() - 1 : editor.selectionEnd();
+        int pos = reverse ? text.lastIndexOf(query, start) : text.indexOf(query, start);
+        if (pos < 0) pos = reverse ? text.lastIndexOf(query) : text.indexOf(query);
+        if (pos < 0) {
+            searchMessage = label("no_match").getString();
+            consoleMatch = matchRow = -1;
+            return false;
+        }
+        searchMessage = label("found").getString();
+        if (console) {
+            consoleMatch = pos;
+            String[] lines = text.substring(0, pos).split("\n", -1);
+            matchRow = 0;
+            for (int i = 0; i < lines.length - 1; i++)
+                matchRow += Math.max(1, font.split(Component.literal(lines[i]), textWidth()).size());
+            int lineStart = pos - lines[lines.length - 1].length(), end = text.indexOf('\n', pos);
+            String line = text.substring(lineStart, end < 0 ? text.length() : end);
+            for (var wrapped : font.getSplitter().splitLines(line, textWidth(), Style.EMPTY)) {
+                int width = wrapped.getString().length();
+                if (lineStart + width > pos) break;
+                lineStart += width;
+                while (lineStart < pos && text.charAt(lineStart) == ' ') lineStart++;
+                matchRow++;
+            }
+            outputScroll = Math.max(0, outputLines.size() - rows() / 2 - matchRow - 1);
+        } else if (opened.isEmpty()) {
+            input.moveCursorTo(pos, false);
+            input.moveCursorTo(pos + query.length(), true);
+        } else editor.selectRange(pos, pos + query.length());
+        return true;
+    }
+
+    private void replaceMatch() {
+        String query = findBox.getValue(), replacement = replaceBox.getValue();
+        String text = opened.isEmpty() ? input.getValue() : editor.value();
+        String selection = opened.isEmpty() ? input.getHighlighted() : text.substring(editor.selectionStart(), editor.selectionEnd());
+        if (query.isEmpty() || !query.equals(selection) && !findMatch(false)) return;
+        if ((long) text.length() - query.length() + replacement.length() > (opened.isEmpty() ? 512 : editor.characterLimit())) {
+            searchMessage = label("too_long").getString();
+            return;
+        }
+        if (opened.isEmpty()) input.insertText(replacement);
+        else editor.insertText(replacement);
+        if (findMatch(false)) searchMessage = label("replaced").getString();
+        else searchMessage = label("replaced_last").getString();
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scan, int modifiers) {
+        boolean ctrl = hasControlDown() || (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
+        boolean enter = key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER;
+        if (!menu.passwordPrompt && ctrl && (key == GLFW.GLFW_KEY_F || key == GLFW.GLFW_KEY_H)) {
+            openSearch(key == GLFW.GLFW_KEY_F ? Search.FIND : Search.REPLACE);
+            return true;
+        }
+        if (menu.passwordPrompt && search != Search.CLOSED) closeSearch();
+        if (search != Search.CLOSED) {
+            if (key == GLFW.GLFW_KEY_ESCAPE) closeSearch();
+            else if (key == GLFW.GLFW_KEY_TAB && replaceBox.visible) setFocused(findBox.isFocused() ? replaceBox : findBox);
+            else if (enter || key == GLFW.GLFW_KEY_F3) {
+                if (enter && replaceBox.isFocused()) replaceMatch();
+                else findMatch(hasShiftDown());
+            } else if (getFocused() instanceof EditBox box && box != input) box.keyPressed(key, scan, modifiers);
+            return true;
+        }
+        if (!menu.passwordPrompt && ctrl && key == GLFW.GLFW_KEY_SPACE) {
+            explicit = true;
+            refreshCandidates();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (explicit) { explicit = false; return true; }
+            return super.keyPressed(key, scan, modifiers);
+        }
+        if (!menu.passwordPrompt && (hasAltDown() || (modifiers & GLFW.GLFW_MOD_ALT) != 0)
+                && key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_9) {
+            refreshCandidates();
+            int row = key - GLFW.GLFW_KEY_1;
+            if (row < candidateLimit()) accept(firstCandidate() + row);
+            return true;
+        }
+        if (explicit && (key == GLFW.GLFW_KEY_DOWN || key == GLFW.GLFW_KEY_UP || enter)) {
+            refreshCandidates();
+            if (!candidates.isEmpty()) {
+                if (enter) accept(selected);
+                else selected = Math.floorMod(selected + (key == GLFW.GLFW_KEY_UP ? -1 : 1), candidates.size());
+                return true;
+            }
+        }
+        if (key == GLFW.GLFW_KEY_TAB) {
+            if (!menu.passwordPrompt) { refreshCandidates(); accept(selected); }
+            return true;
+        }
+        if (!opened.isEmpty()) {
+            if (ctrl && key == GLFW.GLFW_KEY_S) { menu.saveText(textToSave()); return true; }
+            if (ctrl && key == GLFW.GLFW_KEY_X && editor.selectionStart() == editor.selectionEnd()) { menu.leaveEditor(); return true; }
+            boolean handled = editor.keyPressed(key);
+            if (handled) showCaret();
+            return handled || super.keyPressed(key, scan, modifiers);
+        }
+        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            String line = input.getValue();
+            if (!line.isBlank()) {
+                history = menu.passwordPrompt ? "" : line;
+                if (!menu.passwordPrompt) {
+                    var verb = line.strip().split("\\s+", 2)[0];
+                    authOutput = verb.equalsIgnoreCase("passwd") || verb.equalsIgnoreCase("ssh") ? menu.output : null;
+                }
+                menu.submit(line);
+                input.setValue("");
+                outputScroll = 0;
+            }
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_UP) {
+            if (!menu.passwordPrompt) input.setValue(history);
+            return true;
+        }
+        if (menu.passwordPrompt && (isCopy(key) || isCut(key))) return true;
+        if (!menu.passwordPrompt && ctrl && key == GLFW.GLFW_KEY_C && input.getHighlighted().isEmpty()) {
+            menu.submit("cancel");
+            return true;
+        }
+        return input.keyPressed(key, scan, modifiers) || input.isFocused() || super.keyPressed(key, scan, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char c, int modifiers) {
+        if ((modifiers & GLFW.GLFW_MOD_ALT) != 0 && c >= '1' && c <= '9') return true;
+        if (search != Search.CLOSED) return getFocused() instanceof EditBox box && box != input && box.charTyped(c, modifiers);
+        if (!opened.isEmpty()) {
+            if (net.minecraft.util.StringUtil.isAllowedChatCharacter(c)) editor.insertText(String.valueOf(c));
+            return true;
+        }
+        return super.charTyped(c, modifiers);
+    }
+
+    private boolean overText(double mx, double my) {
+        return mx >= leftPos + INSET && mx < leftPos + panelRight()
+                && my >= topPos + BODY && my < topPos + promptTop() - 3;
+    }
+
+    private void pointCaret(double mx, double my, boolean extend) {
+        editor.setSelecting(extend);
+        int row = Math.clamp((int) Math.floor((my - topPos - BODY) / ROW), 0, rows() - 1);
+        editor.seekCursorToPoint(Math.max(0, mx - leftPos - textX() - GUTTER), (topLine + row) * 9);
+        editor.setSelecting(false);
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        if (search == Search.CLOSED && button == 0 && !opened.isEmpty() && overText(mx, my)) {
+            pointCaret(mx, my, hasShiftDown());
+            return true;
+        }
+        boolean handled = super.mouseClicked(mx, my, button);
+        if (handled && getFocused() instanceof Button clicked && shortcutButtons.contains(clicked))
+            setFocused(opened.isEmpty() ? input : null);
+        return handled;
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (search == Search.CLOSED && button == 0 && !opened.isEmpty() && overText(mx, my)) {
+            pointCaret(mx, my, true);
+            return true;
+        }
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        if (overText(x, y) && vertical != 0) {
+            int delta = (int) Math.signum(vertical) * 3;
+            if (opened.isEmpty()) outputScroll = Math.clamp(outputScroll + delta, 0, Math.max(0, outputLines.size() - rows()));
+            else topLine = Math.clamp(topLine - delta, 0, Math.max(0, editor.getLineCount() - rows()));
+            return true;
+        }
+        return super.mouseScrolled(x,y,horizontal,vertical);
+    }
+}

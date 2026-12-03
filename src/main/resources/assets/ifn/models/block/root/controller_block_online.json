@@ -1,0 +1,13 @@
+{
+  "parent": "ifn:block/root/panel_lights",
+  "textures": {
+    "front": "ifn:block/root_block_powered",
+    "frontLamp": "ifn:block/root_signal_block_online",
+    "lamp": "ifn:block/root/indicator_online",
+    "particle": "ifn:block/root_block",
+    "back": "ifn:block/root/back_powered",
+    "flank": "ifn:block/root/flank_powered",
+    "top": "ifn:block/root/top_powered",
+    "bottom": "ifn:block/root/bottom_powered"
+  }
+}

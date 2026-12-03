@@ -1,0 +1,9 @@
+{
+  "parent": "ifn:block/factory_lit_shell",
+  "textures": {
+    "front": "ifn:block/energy_output_hatch_l6_formed",
+    "front_lights": "ifn:block/energy_output_hatch_l6_formed_lights",
+    "back": "ifn:block/hatch_back",
+    "top": "ifn:block/hatch_power_socket"
+  }
+}

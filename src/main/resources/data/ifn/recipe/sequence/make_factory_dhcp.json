@@ -1,0 +1,22 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:network_dhcp"
+    },
+    {
+      "face": 2,
+      "item": "ifn:factory_casing"
+    },
+    {
+      "face": 1,
+      "item": "ae2:quartz_fiber"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:factory_dhcp"
+  }
+}

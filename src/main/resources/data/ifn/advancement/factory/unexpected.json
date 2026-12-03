@@ -1,0 +1,28 @@
+{
+  "display": {
+    "icon": {
+      "id": "ifn:strange_assembly"
+    },
+    "title": {
+      "translate": "adv.ifn.unexpected"
+    },
+    "description": {
+      "translate": "adv.ifn.unexpected.desc"
+    },
+    "frame": "task",
+    "hidden": false
+  },
+  "criteria": {
+    "collected": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ifn:strange_assembly"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "ifn:factory/root"
+}

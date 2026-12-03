@@ -1,0 +1,5 @@
+fn missing(item: String, target: Int) -> Int {
+    let n = target - me.count(item)
+    if (n < 0) { return 0 }
+    return n
+}

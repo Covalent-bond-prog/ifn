@@ -1,0 +1,236 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "ifn:block/rubber_duck",
+    "duck": "ifn:block/rubber_duck"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        20,
+        150,
+        0
+      ],
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    }
+  },
+  "elements": [
+    {
+      "name": "Belly",
+      "from": [4.5, 0, 5.5],
+      "to": [11.5, 2, 12],
+      "faces": {
+        "north": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "south": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "east": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "west": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "up": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "down": {"uv": [4, 0, 8, 4], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Body",
+      "from": [4, 2, 4],
+      "to": [12, 7, 13],
+      "faces": {
+        "north": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "south": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "east": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "west": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "up": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "down": {"uv": [0, 0, 4, 4], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Head",
+      "from": [4.5, 6.5, 3],
+      "to": [11.5, 11.5, 9.5],
+      "faces": {
+        "north": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "south": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "east": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "west": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "up": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "down": {"uv": [0, 0, 4, 4], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Crown",
+      "from": [5.5, 11.5, 4],
+      "to": [10.5, 12, 8.5],
+      "faces": {
+        "north": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "south": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "east": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "west": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "up": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "down": {"uv": [0, 0, 4, 4], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Beak",
+      "from": [5.45, 7.25, 1],
+      "to": [10.55, 8.5, 3],
+      "faces": {
+        "north": {"uv": [8, 0, 12, 4], "texture": "#duck"},
+        "south": {"uv": [8, 0, 12, 4], "texture": "#duck"},
+        "east": {"uv": [8, 0, 12, 4], "texture": "#duck"},
+        "west": {"uv": [8, 0, 12, 4], "texture": "#duck"},
+        "up": {"uv": [8, 0, 12, 4], "texture": "#duck"},
+        "down": {"uv": [8, 0, 12, 4], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Lower bill",
+      "from": [6, 6.75, 1.65],
+      "to": [10, 7.25, 3],
+      "faces": {
+        "north": {"uv": [8, 0, 12, 4], "texture": "#duck"},
+        "south": {"uv": [8, 0, 12, 4], "texture": "#duck"},
+        "east": {"uv": [8, 0, 12, 4], "texture": "#duck"},
+        "west": {"uv": [8, 0, 12, 4], "texture": "#duck"},
+        "up": {"uv": [8, 0, 12, 4], "texture": "#duck"},
+        "down": {"uv": [8, 0, 12, 4], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Eye",
+      "from": [5.3, 9, 2.9],
+      "to": [6.5, 10.6, 3.01],
+      "faces": {
+        "north": {"uv": [12, 0, 16, 4], "texture": "#duck"},
+        "south": {"uv": [12, 0, 16, 4], "texture": "#duck"},
+        "east": {"uv": [12, 0, 16, 4], "texture": "#duck"},
+        "west": {"uv": [12, 0, 16, 4], "texture": "#duck"},
+        "up": {"uv": [12, 0, 16, 4], "texture": "#duck"},
+        "down": {"uv": [12, 0, 16, 4], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Glint",
+      "from": [5.3999999999999995, 10, 2.86],
+      "to": [5.85, 10.45, 2.91],
+      "faces": {
+        "north": {"uv": [0, 4, 4, 8], "texture": "#duck"},
+        "south": {"uv": [0, 4, 4, 8], "texture": "#duck"},
+        "east": {"uv": [0, 4, 4, 8], "texture": "#duck"},
+        "west": {"uv": [0, 4, 4, 8], "texture": "#duck"},
+        "up": {"uv": [0, 4, 4, 8], "texture": "#duck"},
+        "down": {"uv": [0, 4, 4, 8], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Eye",
+      "from": [9.5, 9, 2.9],
+      "to": [10.7, 10.6, 3.01],
+      "faces": {
+        "north": {"uv": [12, 0, 16, 4], "texture": "#duck"},
+        "south": {"uv": [12, 0, 16, 4], "texture": "#duck"},
+        "east": {"uv": [12, 0, 16, 4], "texture": "#duck"},
+        "west": {"uv": [12, 0, 16, 4], "texture": "#duck"},
+        "up": {"uv": [12, 0, 16, 4], "texture": "#duck"},
+        "down": {"uv": [12, 0, 16, 4], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Glint",
+      "from": [9.6, 10, 2.86],
+      "to": [10.05, 10.45, 2.91],
+      "faces": {
+        "north": {"uv": [0, 4, 4, 8], "texture": "#duck"},
+        "south": {"uv": [0, 4, 4, 8], "texture": "#duck"},
+        "east": {"uv": [0, 4, 4, 8], "texture": "#duck"},
+        "west": {"uv": [0, 4, 4, 8], "texture": "#duck"},
+        "up": {"uv": [0, 4, 4, 8], "texture": "#duck"},
+        "down": {"uv": [0, 4, 4, 8], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Folded wing",
+      "from": [3, 3.5, 6],
+      "to": [4, 6.5, 11.5],
+      "faces": {
+        "north": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "south": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "east": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "west": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "up": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "down": {"uv": [4, 0, 8, 4], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Wing tip",
+      "from": [3.1, 4.5, 11.5],
+      "to": [3.9, 6.5, 12.5],
+      "faces": {
+        "north": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "south": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "east": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "west": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "up": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "down": {"uv": [4, 0, 8, 4], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Folded wing",
+      "from": [12, 3.5, 6],
+      "to": [13, 6.5, 11.5],
+      "faces": {
+        "north": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "south": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "east": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "west": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "up": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "down": {"uv": [4, 0, 8, 4], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Wing tip",
+      "from": [12.1, 4.5, 11.5],
+      "to": [12.9, 6.5, 12.5],
+      "faces": {
+        "north": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "south": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "east": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "west": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "up": {"uv": [4, 0, 8, 4], "texture": "#duck"},
+        "down": {"uv": [4, 0, 8, 4], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Tail",
+      "from": [5.5, 4, 13],
+      "to": [10.5, 7.5, 14],
+      "faces": {
+        "north": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "south": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "east": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "west": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "up": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "down": {"uv": [0, 0, 4, 4], "texture": "#duck"}
+      }
+    },
+    {
+      "name": "Tail tip",
+      "from": [6.25, 6, 14],
+      "to": [9.75, 8, 15],
+      "faces": {
+        "north": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "south": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "east": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "west": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "up": {"uv": [0, 0, 4, 4], "texture": "#duck"},
+        "down": {"uv": [0, 0, 4, 4], "texture": "#duck"}
+      }
+    }
+  ]
+}

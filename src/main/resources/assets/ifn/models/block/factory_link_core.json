@@ -1,0 +1,178 @@
+{
+  "textures": {
+    "particle": "#base",
+    "mark": "ifn:block/factory_link_mark"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        3,
+        3
+      ],
+      "to": [
+        13,
+        13,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#base"
+        },
+        "east": {
+          "texture": "#base"
+        },
+        "south": {
+          "texture": "#base"
+        },
+        "west": {
+          "texture": "#base"
+        },
+        "up": {
+          "texture": "#base"
+        },
+        "down": {
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        10,
+        2.99
+      ],
+      "to": [
+        10,
+        11,
+        2.99
+      ],
+      "faces": {
+        "north": {
+          "texture": "#mark",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        10,
+        13.01
+      ],
+      "to": [
+        10,
+        11,
+        13.01
+      ],
+      "faces": {
+        "south": {
+          "texture": "#mark",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        13.01,
+        5
+      ],
+      "to": [
+        10,
+        13.01,
+        6
+      ],
+      "faces": {
+        "up": {
+          "texture": "#mark",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        2.99,
+        10
+      ],
+      "to": [
+        10,
+        2.99,
+        11
+      ],
+      "faces": {
+        "down": {
+          "texture": "#mark",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        13.01,
+        10,
+        6
+      ],
+      "to": [
+        13.01,
+        11,
+        10
+      ],
+      "faces": {
+        "east": {
+          "texture": "#mark",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        2.99,
+        10,
+        6
+      ],
+      "to": [
+        2.99,
+        11,
+        10
+      ],
+      "faces": {
+        "west": {
+          "texture": "#mark",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}

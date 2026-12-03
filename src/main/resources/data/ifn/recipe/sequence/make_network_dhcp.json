@@ -1,0 +1,22 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 2,
+      "item": "ifn:ip_configurator"
+    },
+    {
+      "face": 1,
+      "item": "ifn:factory_casing"
+    },
+    {
+      "face": 2,
+      "item": "ae2:logic_processor"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:network_dhcp"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "ifn:block/factory_lit_shell",
+  "textures": {
+    "front": "ifn:block/factory_casing_formed",
+    "front_lights": "ifn:block/factory_casing_formed_lights"
+  }
+}

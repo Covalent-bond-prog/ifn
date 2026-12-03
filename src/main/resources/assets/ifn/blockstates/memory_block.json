@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ifn:block/memory_block"
+    }
+  }
+}

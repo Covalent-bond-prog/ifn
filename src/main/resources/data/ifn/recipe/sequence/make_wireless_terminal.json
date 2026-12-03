@@ -1,0 +1,26 @@
+{
+  "type": "ifn:sequence",
+  "tier": "certus",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ae2:wireless_terminal"
+    },
+    {
+      "face": 2,
+      "item": "ifn:ip_configurator"
+    },
+    {
+      "face": 3,
+      "item": "ifn:factory_disk_component_1k"
+    },
+    {
+      "face": 4,
+      "item": "ae2:wireless_receiver"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:wireless_terminal"
+  }
+}

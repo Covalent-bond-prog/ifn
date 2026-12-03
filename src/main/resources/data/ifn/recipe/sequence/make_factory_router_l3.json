@@ -1,0 +1,22 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:network_router_l3"
+    },
+    {
+      "face": 2,
+      "item": "ae2:formation_core"
+    },
+    {
+      "face": 1,
+      "item": "ifn:factory_casing"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:factory_router_l3"
+  }
+}

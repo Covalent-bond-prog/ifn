@@ -1,0 +1,127 @@
+package com.covalent.ifn.block;
+
+import appeng.api.inventories.InternalInventory;
+import appeng.blockentity.AEBaseInvBlockEntity;
+import appeng.util.inv.AppEngInternalInventory;
+import appeng.util.inv.filter.IAEItemFilter;
+import com.covalent.ifn.factory.FactoryNumbers;
+import com.covalent.ifn.factory.IFactoryDevice;
+import com.covalent.ifn.item.MemoryCardItem;
+import com.covalent.ifn.registry.IfnBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.fluids.FluidType;
+
+public class MemorySlotBlockEntity extends AEBaseInvBlockEntity implements IFactoryDevice {
+
+    public static final int SLOT_COUNT = 4;
+
+    private final AppEngInternalInventory card =
+            new AppEngInternalInventory(this, SLOT_COUNT, 1, new MemoryCardFilter());
+
+    private long transferTick = Long.MIN_VALUE;
+    private long spentMilliUnits;
+
+    public MemorySlotBlockEntity(BlockPos pos, BlockState state) {
+        super(IfnBlockEntities.MEMORY_SLOT.get(), pos, state);
+    }
+
+    public AppEngInternalInventory cardInventory() {
+        return this.card;
+    }
+
+    @Override
+    public InternalInventory getInternalInventory() {
+        return this.card;
+    }
+
+    @Override
+    public String factoryDeviceName() {
+        return this.getBlockState().getBlock().getName().getString();
+    }
+
+    @Override
+    public boolean needsFactoryAddress() {
+        return true;
+    }
+
+    public long capacityBytes() {
+        long total = 0L;
+        for (int slot = 0; slot < SLOT_COUNT; slot++) {
+            if (this.card.getStackInSlot(slot).getItem() instanceof MemoryCardItem item) {
+                total += item.capacityBytes();
+            }
+        }
+        return total;
+    }
+
+    public int ioPerTick() {
+        int total = 0;
+        for (int slot = 0; slot < SLOT_COUNT; slot++) {
+            if (this.card.getStackInSlot(slot).getItem() instanceof MemoryCardItem item) {
+                total += item.ioPerTick();
+            }
+        }
+        return total;
+    }
+
+    public long transferAllowance(long requested, boolean items) {
+        long tick = level.getGameTime();
+        if (transferTick != tick) {
+            transferTick = tick;
+            spentMilliUnits = 0;
+        }
+        long remaining = Math.max(0, (long) ioPerTick() * FluidType.BUCKET_VOLUME - spentMilliUnits);
+        return Math.min(requested, items ? remaining / FluidType.BUCKET_VOLUME : remaining);
+    }
+
+    public void recordTransfer(long moved, boolean items) {
+        spentMilliUnits += items ? moved * FluidType.BUCKET_VOLUME : moved;
+    }
+
+    public int cardCount() {
+        int count = 0;
+        for (int slot = 0; slot < SLOT_COUNT; slot++) {
+            if (this.card.getStackInSlot(slot).getItem() instanceof MemoryCardItem) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public boolean hasCard() {
+        return cardCount() > 0;
+    }
+
+    public String tierName() {
+        for (int slot = 0; slot < SLOT_COUNT; slot++) {
+            if (this.card.getStackInSlot(slot).getItem() instanceof MemoryCardItem item) {
+                return cardCount() > 1 ? cardCount() + " 张" : item.tier();
+            }
+        }
+        return "-";
+    }
+
+    public long usedBytes() {
+        long capacity = capacityBytes();
+        return capacity <= 0 ? 0L : Math.min(FactoryNumbers.MEMORY_BASE_USED, capacity);
+    }
+
+    @Override
+    public void loadTag(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadTag(tag, registries);
+        if (!tag.contains("inv") && tag.contains("card")) {
+            this.card.readFromNBT(tag, "card", registries);
+        }
+    }
+
+    private static final class MemoryCardFilter implements IAEItemFilter {
+        @Override
+        public boolean allowInsert(InternalInventory inventory, int slot, ItemStack stack) {
+            return stack.getItem() instanceof MemoryCardItem;
+        }
+    }
+}

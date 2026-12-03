@@ -1,0 +1,6 @@
+{
+  "parent": "ifn:block/factory_shell",
+  "textures": {
+    "front": "ifn:block/factory_casing"
+  }
+}

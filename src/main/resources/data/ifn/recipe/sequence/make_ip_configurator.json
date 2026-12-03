@@ -1,0 +1,22 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 2,
+      "item": "ae2:printed_silicon"
+    },
+    {
+      "face": 1,
+      "item": "ae2:logic_processor"
+    },
+    {
+      "face": 2,
+      "item": "minecraft:copper_ingot"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:ip_configurator"
+  }
+}

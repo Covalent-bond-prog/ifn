@@ -1,0 +1,31 @@
+{
+  "includes": [
+    "common/common.json",
+    "common/player_inventory.json"
+  ],
+  "generatedBackground": {
+    "width": 246,
+    "height": 218
+  },
+  "slots": {
+    "UPGRADE": {
+      "left": 9,
+      "top": 35,
+      "grid": "HORIZONTAL"
+    },
+    "MACHINE_INPUT": {
+      "left": 9,
+      "top": 67,
+      "grid": "HORIZONTAL"
+    }
+  },
+  "text": {
+    "dialog_title": {
+      "position": {
+        "left": 13,
+        "top": 6
+      }
+    }
+  },
+  "helpTopic": "ifn:network/pool.md"
+}

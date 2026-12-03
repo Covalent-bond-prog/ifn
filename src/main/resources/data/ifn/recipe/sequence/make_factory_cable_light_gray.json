@@ -1,0 +1,20 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 2,
+      "item": "ae2:light_gray_covered_cable",
+      "count": 2
+    },
+    {
+      "face": 1,
+      "item": "minecraft:iron_ingot"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:factory_cable_light_gray",
+    "count": 4
+  }
+}

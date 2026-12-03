@@ -1,0 +1,35 @@
+{
+  "type": "ifn:sequence",
+  "tier": "fluix",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:factory_router_l9"
+    },
+    {
+      "face": 2,
+      "item": "ae2:engineering_processor",
+      "count": 4
+    },
+    {
+      "face": 3,
+      "item": "ae2:fluix_smart_cable"
+    },
+    {
+      "face": 4,
+      "item": "ifn:program_data"
+    },
+    {
+      "face": 5,
+      "item": "ifn:pool_parallel"
+    },
+    {
+      "face": 6,
+      "item": "ae2:fluix_pearl"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:factory_router_max"
+  }
+}

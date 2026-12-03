@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "ifn:root_controller_unit"
+    },
+    "title": {
+      "translate": "adv.ifn.root_connected"
+    },
+    "description": {
+      "translate": "adv.ifn.root_connected.desc"
+    },
+    "frame": "task",
+    "hidden": false
+  },
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "ifn:factory/root"
+}

@@ -1,0 +1,22 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 2,
+      "item": "ae2:energy_acceptor"
+    },
+    {
+      "face": 1,
+      "item": "ifn:factory_casing"
+    },
+    {
+      "face": 2,
+      "item": "ae2:formation_core"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:energy_output_hatch"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "ifn:block/factory_lit_shell",
+  "textures": {
+    "front": "ifn:block/factory_router_max_formed",
+    "front_lights": "ifn:block/factory_router_max_formed_lights",
+    "right": "ifn:block/router_wan_edge_formed",
+    "right_lights": "ifn:block/router_wan_edge_formed_lights",
+    "left": "ifn:block/router_lan_edge",
+    "back": "ifn:block/router_lan_backplane",
+    "bottom": "ifn:block/factory_bus_pad"
+  }
+}

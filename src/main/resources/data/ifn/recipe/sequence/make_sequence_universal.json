@@ -1,0 +1,36 @@
+{
+  "type": "ifn:sequence",
+  "tier": "fluix",
+  "steps": [
+    {
+      "face": 1,
+      "item": "mekanism:steel_casing"
+    },
+    {
+      "face": 2,
+      "item": "ae2:formation_core"
+    },
+    {
+      "face": 3,
+      "item": "ae2:annihilation_core"
+    },
+    {
+      "face": 4,
+      "item": "ifn:factory_casing"
+    },
+    {
+      "face": 5,
+      "item": "ae2:engineering_processor"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:sequence_universal"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism"
+    }
+  ]
+}

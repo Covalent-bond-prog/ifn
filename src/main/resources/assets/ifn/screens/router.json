@@ -1,0 +1,74 @@
+{
+  "generatedBackground": {
+    "width": 195,
+    "height": 214
+  },
+  "helpTopic": "ifn:network/router.md",
+  "palette": {
+    "DEFAULT_TEXT_COLOR": "#413f54",
+    "MUTED_TEXT_COLOR": "#878fa5",
+    "SELECTION_COLOR": "#ace9ff",
+    "TEXTFIELD_PLACEHOLDER": "#dedfe3",
+    "TEXTFIELD_SELECTION": "#FF0000FF",
+    "TEXTFIELD_ERROR": "#FF1900",
+    "TEXTFIELD_TEXT": "#f2f2f2",
+    "ERROR": "#CE2401"
+  },
+  "text": {
+    "dialog_title": {
+      "position": {
+        "left": 6,
+        "top": 6
+      }
+    },
+    "info_text": {
+      "position": {
+        "left": 8,
+        "top": 24
+      }
+    },
+    "subnet_label": {
+      "position": {
+        "left": 8,
+        "top": 42
+      }
+    },
+    "list_label": {
+      "position": {
+        "left": 8,
+        "top": 62
+      }
+    },
+    "notice": {
+      "position": {
+        "left": 8,
+        "top": 190
+      },
+      "maxWidth": 180
+    }
+  },
+  "widgets": {
+    "verticalToolbar": {
+      "left": 3,
+      "top": 1
+    },
+    "clear": {
+      "right": 152,
+      "bottom": 26,
+      "width": 44,
+      "height": 18
+    },
+    "auto": {
+      "right": 102,
+      "bottom": 26,
+      "width": 44,
+      "height": 18
+    },
+    "apply": {
+      "right": 52,
+      "bottom": 26,
+      "width": 44,
+      "height": 18
+    }
+  }
+}

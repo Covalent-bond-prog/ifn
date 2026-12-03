@@ -1,0 +1,8 @@
+{
+  "rubber_duck.quack": {
+    "subtitle": "subtitles.ifn.rubber_duck",
+    "sounds": [
+      "ifn:rubber_duck/quack"
+    ]
+  }
+}

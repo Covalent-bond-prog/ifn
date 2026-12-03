@@ -1,0 +1,10 @@
+{
+  "parent": "ifn:block/sequence_shell/center",
+  "textures": {
+    "panel": "ifn:block/sequence_shell/supply",
+    "top": "ifn:block/sequence_shell/supply_top",
+    "back": "ifn:block/sequence_shell/supply_back",
+    "bottom": "ifn:block/sequence_shell/supply_bottom",
+    "flank": "ifn:block/sequence_shell/supply_flank"
+  }
+}

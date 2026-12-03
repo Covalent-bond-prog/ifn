@@ -1,0 +1,109 @@
+package com.covalent.ifn.registry;
+
+import com.covalent.ifn.IfnMod;
+import com.covalent.ifn.block.FactoryCableBlockEntity;
+import com.covalent.ifn.block.DhcpBlockEntity;
+import com.covalent.ifn.block.FactoryControllerPanelBlockEntity;
+import com.covalent.ifn.block.NetworkRouterBlockEntity;
+import com.covalent.ifn.block.NetworkSwitchBlockEntity;
+import com.covalent.ifn.block.RootControllerUnitBlockEntity;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.function.Supplier;
+
+public final class IfnBlockEntities {
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, IfnMod.MODID);
+
+    public static final Supplier<BlockEntityType<FactoryControllerPanelBlockEntity>> FACTORY_CONTROLLER_PANEL =
+            BLOCK_ENTITIES.register("factory_controller_panel", () -> BlockEntityType.Builder
+                    .of(FactoryControllerPanelBlockEntity::new, IfnBlocks.FACTORY_CONTROLLER_PANEL.get())
+                    .build(null));
+
+    public static final Supplier<BlockEntityType<RootControllerUnitBlockEntity>> ROOT_CONTROLLER_UNIT =
+            BLOCK_ENTITIES.register("root_controller_unit", () -> BlockEntityType.Builder
+                    .of(RootControllerUnitBlockEntity::new, IfnBlocks.ROOT_CONTROLLER_UNIT.get())
+                    .build(null));
+
+    public static final Supplier<BlockEntityType<DhcpBlockEntity>> NETWORK_DHCP =
+            BLOCK_ENTITIES.register("network_dhcp", () -> BlockEntityType.Builder
+                    .of(DhcpBlockEntity::new, IfnBlocks.NETWORK_DHCP.get(), IfnBlocks.FACTORY_DHCP.get())
+                    .build(null));
+
+    public static final Supplier<BlockEntityType<NetworkRouterBlockEntity>> NETWORK_ROUTER =
+            BLOCK_ENTITIES.register("network_router", () -> BlockEntityType.Builder
+                    .of(NetworkRouterBlockEntity::new,
+                            IfnBlocks.NETWORK_ROUTER_L3.get(),
+                            IfnBlocks.NETWORK_ROUTER_L6.get(),
+                            IfnBlocks.NETWORK_ROUTER_L9.get(),
+                            IfnBlocks.NETWORK_ROUTER_MAX.get())
+                    .build(null));
+
+    public static final Supplier<BlockEntityType<NetworkSwitchBlockEntity>> NETWORK_SWITCH =
+            BLOCK_ENTITIES.register("network_switch", () -> BlockEntityType.Builder
+                    .of(NetworkSwitchBlockEntity::new, IfnBlocks.NETWORK_SWITCH.get())
+                    .build(null));
+
+    public static final Supplier<BlockEntityType<com.covalent.ifn.block.FactoryDriveBlockEntity>> FACTORY_DRIVE =
+            BLOCK_ENTITIES.register("factory_drive", () -> BlockEntityType.Builder
+                    .of(com.covalent.ifn.block.FactoryDriveBlockEntity::new, IfnBlocks.FACTORY_DRIVE.get())
+                    .build(null));
+
+    public static final Supplier<BlockEntityType<com.covalent.ifn.block.MemorySlotBlockEntity>> MEMORY_SLOT =
+            BLOCK_ENTITIES.register("memory_slot", () -> BlockEntityType.Builder
+                    .of(com.covalent.ifn.block.MemorySlotBlockEntity::new, IfnBlocks.MEMORY_SLOT.get())
+                    .build(null));
+
+    public static final Supplier<BlockEntityType<com.covalent.ifn.block.EnergyHatchBlockEntity>> ENERGY_HATCH =
+            BLOCK_ENTITIES.register("energy_hatch", () -> BlockEntityType.Builder
+                    .of(com.covalent.ifn.block.EnergyHatchBlockEntity::new,
+                            IfnBlocks.ENERGY_INPUT_HATCH.get(),
+                            IfnBlocks.ENERGY_INPUT_HATCH_L4.get(),
+                            IfnBlocks.ENERGY_INPUT_HATCH_L6.get(),
+                            IfnBlocks.ENERGY_INPUT_HATCH_L8.get(),
+                            IfnBlocks.ENERGY_INPUT_HATCH_L10.get(),
+                            IfnBlocks.ENERGY_INPUT_HATCH_MAX.get(),
+                            IfnBlocks.ENERGY_OUTPUT_HATCH.get(),
+                            IfnBlocks.ENERGY_OUTPUT_HATCH_L4.get(),
+                            IfnBlocks.ENERGY_OUTPUT_HATCH_L6.get(),
+                            IfnBlocks.ENERGY_OUTPUT_HATCH_L8.get(),
+                            IfnBlocks.ENERGY_OUTPUT_HATCH_L10.get(),
+                            IfnBlocks.ENERGY_OUTPUT_HATCH_MAX.get())
+                    .build(null));
+
+    public static final Supplier<BlockEntityType<com.covalent.ifn.block.FactoryRouterBlockEntity>> FACTORY_ROUTER =
+            BLOCK_ENTITIES.register("factory_router", () -> BlockEntityType.Builder
+                    .of(com.covalent.ifn.block.FactoryRouterBlockEntity::new,
+                            IfnBlocks.FACTORY_ROUTER_L3.get(),
+                            IfnBlocks.FACTORY_ROUTER_L6.get(),
+                            IfnBlocks.FACTORY_ROUTER_L9.get(),
+                            IfnBlocks.FACTORY_ROUTER_MAX.get())
+                    .build(null));
+
+    public static final Supplier<BlockEntityType<FactoryCableBlockEntity>> FACTORY_CABLE =
+            BLOCK_ENTITIES.register("factory_cable", () -> BlockEntityType.Builder
+                    .of(FactoryCableBlockEntity::new,
+                            IfnBlocks.FACTORY_CABLES.stream()
+                                    .map(Supplier::get)
+                                    .toArray(Block[]::new))
+                    .build(null));
+
+    public static final Supplier<BlockEntityType<com.covalent.ifn.pool.PoolControllerBlockEntity>> POOL_CONTROLLER =
+            BLOCK_ENTITIES.register("pool_controller", () -> BlockEntityType.Builder
+                    .of(com.covalent.ifn.pool.PoolControllerBlockEntity::new, IfnBlocks.POOL_CONTROLLER.get())
+                    .build(null));
+
+    public static final Supplier<BlockEntityType<com.covalent.ifn.pool.PoolConnectorBlockEntity>> POOL_CONNECTOR =
+            BLOCK_ENTITIES.register("pool_connector", () -> BlockEntityType.Builder
+                    .of(com.covalent.ifn.pool.PoolConnectorBlockEntity::new,
+                            IfnBlocks.POOL_CONNECTORS.stream().map(Supplier::get).toArray(Block[]::new))
+                    .build(null));
+
+    public static final Supplier<BlockEntityType<com.covalent.ifn.sequence.SequenceMachine>> SEQUENCE=BLOCK_ENTITIES.register("sequence",
+            ()->BlockEntityType.Builder.of(com.covalent.ifn.sequence.SequenceMachine::new,IfnBlocks.SEQUENCE.values().stream().map(Supplier::get).toArray(Block[]::new)).build(null));
+    private IfnBlockEntities() {
+    }
+}

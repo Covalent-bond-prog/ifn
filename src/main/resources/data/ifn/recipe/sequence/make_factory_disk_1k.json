@@ -1,0 +1,18 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 2,
+      "item": "ifn:factory_disk_component_1k"
+    },
+    {
+      "face": 1,
+      "item": "ifn:factory_disk_housing"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:factory_disk_1k"
+  }
+}

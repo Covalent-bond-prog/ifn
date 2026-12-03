@@ -1,0 +1,7 @@
+{
+  "parent": "ifn:block/factory_shell",
+  "textures": {
+    "front": "ifn:block/factory_dhcp",
+    "bottom": "ifn:block/factory_bus_pad"
+  }
+}

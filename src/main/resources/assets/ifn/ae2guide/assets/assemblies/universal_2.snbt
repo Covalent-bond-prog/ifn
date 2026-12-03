@@ -1,0 +1,11 @@
+{
+    DataVersion: 3955,
+    size: [3, 1, 2],
+    data: [
+        {pos: [2, 0, 1], state: "ifn:sequence_universal{formed:true,down:true}"}
+    ],
+    entities: [],
+    palette: [
+        "ifn:sequence_universal{formed:true,down:true}"
+    ]
+}

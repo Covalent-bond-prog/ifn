@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "ifn:factory_disk_housing"
+    },
+    {
+      "item": "ifn:factory_disk_component_4k"
+    }
+  ],
+  "result": {
+    "id": "ifn:factory_disk_4k",
+    "count": 1
+  }
+}

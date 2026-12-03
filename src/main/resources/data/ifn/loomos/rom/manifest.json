@@ -1,0 +1,26 @@
+{
+  "directories": [
+    "/",
+    "/os",
+    "/os/etc",
+    "/os/lib",
+    "/os/help",
+    "/data",
+    "/tmp",
+    "/jobs"
+  ],
+  "files": [
+    "/os/kernel",
+    "/os/rc.loom",
+    "/os/etc/compute.json",
+    "/os/etc/router.json",
+    "/os/etc/dhcp.json",
+    "/os/lib/stock.loom",
+    "/os/help/start.txt",
+    "/os/lib/glass.loom",
+    "/os/lib/sequence.loom",
+    "/os/lib/hello.ls",
+    "/os/lib/stock-service.ls",
+    "/os/lib/stock-client.ls"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "display": {
+    "icon": {
+      "id": "ae2:certus_quartz_cutting_knife"
+    },
+    "title": {
+      "translate": "adv.ifn.carving_knife"
+    },
+    "description": {
+      "translate": "adv.ifn.carving_knife.desc"
+    },
+    "frame": "task",
+    "hidden": false
+  },
+  "criteria": {
+    "used_knife": {
+      "trigger": "minecraft:item_used_on_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": {
+              "block": {
+                "blocks": "ifn:rubber_duck"
+              }
+            }
+          },
+          {
+            "condition": "minecraft:match_tool",
+            "predicate": {
+              "items": "ae2:certus_quartz_cutting_knife"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "parent": "ifn:factory/duck_debug"
+}

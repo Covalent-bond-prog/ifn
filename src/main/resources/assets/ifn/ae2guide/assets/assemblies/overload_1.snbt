@@ -1,0 +1,27 @@
+{
+    DataVersion: 3955,
+    size: [3, 1, 3],
+    data: [
+        {pos: [0, 0, 0], state: "ifn:sequence_frame{formed:true,east:true,up:true,south:true}"},
+        {pos: [1, 0, 0], state: "ifn:sequence_supply{formed:true,west:true,east:true,up:true,south:true}"},
+        {pos: [2, 0, 0], state: "ifn:sequence_frame{formed:true,west:true,up:true,south:true}"},
+        {pos: [0, 0, 1], state: "ifn:sequence_supply{formed:true,east:true,up:true,north:true,south:true}"},
+        {pos: [1, 0, 1], state: "ifn:sequence_frame{formed:true,west:true,east:true,up:true,north:true,south:true}"},
+        {pos: [2, 0, 1], state: "ifn:sequence_supply{formed:true,west:true,up:true,north:true,south:true}"},
+        {pos: [0, 0, 2], state: "ifn:sequence_frame{formed:true,east:true,up:true,north:true}"},
+        {pos: [1, 0, 2], state: "ifn:sequence_supply{formed:true,west:true,east:true,up:true,north:true}"},
+        {pos: [2, 0, 2], state: "ifn:sequence_frame{formed:true,west:true,up:true,north:true}"}
+    ],
+    entities: [],
+    palette: [
+        "ifn:sequence_frame{formed:true,east:true,up:true,north:true}",
+        "ifn:sequence_frame{formed:true,east:true,up:true,south:true}",
+        "ifn:sequence_frame{formed:true,west:true,east:true,up:true,north:true,south:true}",
+        "ifn:sequence_frame{formed:true,west:true,up:true,north:true}",
+        "ifn:sequence_frame{formed:true,west:true,up:true,south:true}",
+        "ifn:sequence_supply{formed:true,east:true,up:true,north:true,south:true}",
+        "ifn:sequence_supply{formed:true,west:true,east:true,up:true,north:true}",
+        "ifn:sequence_supply{formed:true,west:true,east:true,up:true,south:true}",
+        "ifn:sequence_supply{formed:true,west:true,up:true,north:true,south:true}"
+    ]
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ifn:block/pool_connector_overload"
+    },
+    "facing=east": {
+      "model": "ifn:block/pool_connector_overload",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ifn:block/pool_connector_overload",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ifn:block/pool_connector_overload",
+      "y": 270
+    }
+  }
+}

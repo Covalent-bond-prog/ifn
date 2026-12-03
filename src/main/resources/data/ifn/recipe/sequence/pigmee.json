@@ -1,0 +1,24 @@
+{
+  "type": "ifn:sequence",
+  "tier": "pigmee",
+  "steps": [
+    {
+      "face": 1,
+      "item": "minecraft:slime_ball"
+    },
+    {
+      "face": 1,
+      "item": "minecraft:blaze_powder"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "minecraft:magma_cream"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2lt"
+    }
+  ]
+}

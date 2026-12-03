@@ -1,0 +1,22 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:ip_configurator"
+    },
+    {
+      "face": 2,
+      "item": "ae2:certus_quartz_crystal"
+    },
+    {
+      "face": 1,
+      "item": "minecraft:iron_ingot"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:network_tool"
+  }
+}

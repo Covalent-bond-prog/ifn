@@ -1,0 +1,4 @@
+{
+  "loader": "ifn:factory_drive",
+  "parent": "ifn:block/factory_drive"
+}

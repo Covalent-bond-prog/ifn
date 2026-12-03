@@ -1,0 +1,27 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 2,
+      "item": "ae2:quartz_glass"
+    },
+    {
+      "face": 1,
+      "item": "minecraft:iron_ingot",
+      "count": 2
+    },
+    {
+      "face": 2,
+      "item": "ae2:fluix_crystal"
+    },
+    {
+      "face": 1,
+      "item": "minecraft:redstone"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:factory_disk_housing"
+  }
+}

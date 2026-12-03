@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "FLF",
+    " C "
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "F": {
+      "item": "ae2:fluix_glass_cable"
+    },
+    "L": {
+      "item": "ifn:factory_casing"
+    }
+  },
+  "result": {
+    "id": "ifn:network_switch"
+  }
+}

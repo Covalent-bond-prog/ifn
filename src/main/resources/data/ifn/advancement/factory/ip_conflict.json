@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "ifn:network_tool"
+    },
+    "title": {
+      "translate": "adv.ifn.ip_conflict"
+    },
+    "description": {
+      "translate": "adv.ifn.ip_conflict.desc"
+    },
+    "frame": "task",
+    "hidden": false
+  },
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "ifn:factory/root"
+}

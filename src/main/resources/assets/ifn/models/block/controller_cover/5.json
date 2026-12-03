@@ -1,0 +1,15 @@
+{
+  "parent": "ifn:block/controller_cover/segment",
+  "textures": {
+    "north": "ifn:block/factory_casing_formed",
+    "north_lit": "ifn:block/factory_casing_formed_lights",
+    "south": "ifn:block/controller_cover/rear_1",
+    "south_lit": "ifn:block/controller_cover/rear_1_lit",
+    "west": "ifn:block/controller_cover/left_2",
+    "west_lit": "ifn:block/controller_cover/left_2_lit",
+    "east": "ifn:block/factory_casing_formed",
+    "east_lit": "ifn:block/factory_casing_formed_lights",
+    "up": "ifn:block/controller_cover/top_5",
+    "up_lit": "ifn:block/controller_cover/top_5_lit"
+  }
+}

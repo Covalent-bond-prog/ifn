@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "ifn:network_router_max"
+    },
+    "title": {
+      "translate": "adv.ifn.network_master"
+    },
+    "description": {
+      "translate": "adv.ifn.network_master.desc"
+    },
+    "frame": "challenge",
+    "hidden": false
+  },
+  "criteria": {
+    "occupied": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "ifn:factory/root"
+}

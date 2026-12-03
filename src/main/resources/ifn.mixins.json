@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.covalent.ifn.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "PathingCalculationMixin",
+    "PoolMemoryCardMixin",
+    "GridWorkAdmissionMixin",
+    "AdHocChannelCountMixin",
+    "AdHocChannelUpdaterMixin",
+    "FactoryTerminalSettingsMixin",
+    "ControllerBlockMixin",
+    "GridNodeStateDataProviderMixin",
+    "GridNodeStateProviderMixin",
+    "LegacySequenceRecipesMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

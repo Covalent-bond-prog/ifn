@@ -1,0 +1,27 @@
+{
+  "type": "ifn:sequence",
+  "tier": "certus",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:energy_input_hatch"
+    },
+    {
+      "face": 2,
+      "item": "ae2:energy_cell",
+      "count": 1
+    },
+    {
+      "face": 3,
+      "item": "ae2:annihilation_core"
+    },
+    {
+      "face": 4,
+      "item": "ae2:engineering_processor"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:energy_input_hatch_l4"
+  }
+}

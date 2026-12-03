@@ -1,0 +1,26 @@
+{
+  "type": "ifn:sequence",
+  "tier": "certus",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ae2:crafting_accelerator"
+    },
+    {
+      "face": 2,
+      "item": "ifn:factory_casing"
+    },
+    {
+      "face": 3,
+      "item": "ae2:calculation_processor"
+    },
+    {
+      "face": 4,
+      "item": "ifn:program_data"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:pool_parallel"
+  }
+}

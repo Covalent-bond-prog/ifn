@@ -1,0 +1,373 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "OR": [
+          {
+            "north": "false",
+            "south": "false",
+            "west": "false",
+            "east": "false",
+            "up": "false",
+            "down": "false"
+          },
+          {
+            "north": "true",
+            "south": "false",
+            "west": "false",
+            "east": "false",
+            "up": "false",
+            "down": "false"
+          },
+          {
+            "north": "false",
+            "south": "true",
+            "west": "false",
+            "east": "false",
+            "up": "false",
+            "down": "false"
+          },
+          {
+            "north": "false",
+            "south": "false",
+            "west": "true",
+            "east": "false",
+            "up": "false",
+            "down": "false"
+          },
+          {
+            "north": "false",
+            "south": "false",
+            "west": "false",
+            "east": "true",
+            "up": "false",
+            "down": "false"
+          },
+          {
+            "north": "false",
+            "south": "false",
+            "west": "false",
+            "east": "false",
+            "up": "true",
+            "down": "false"
+          },
+          {
+            "north": "false",
+            "south": "false",
+            "west": "false",
+            "east": "false",
+            "up": "false",
+            "down": "true"
+          },
+          {
+            "AND": [
+              {
+                "OR": [
+                  {
+                    "north": "true"
+                  },
+                  {
+                    "south": "true"
+                  }
+                ]
+              },
+              {
+                "OR": [
+                  {
+                    "west": "true"
+                  },
+                  {
+                    "east": "true"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "AND": [
+              {
+                "OR": [
+                  {
+                    "north": "true"
+                  },
+                  {
+                    "south": "true"
+                  }
+                ]
+              },
+              {
+                "OR": [
+                  {
+                    "up": "true"
+                  },
+                  {
+                    "down": "true"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "AND": [
+              {
+                "OR": [
+                  {
+                    "west": "true"
+                  },
+                  {
+                    "east": "true"
+                  }
+                ]
+              },
+              {
+                "OR": [
+                  {
+                    "up": "true"
+                  },
+                  {
+                    "down": "true"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "ifn:block/factory_cable_purple_core"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "east": "false",
+        "up": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "ifn:block/factory_cable_purple_straight"
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "north": "true"
+          },
+          {
+            "OR": [
+              {
+                "south": "false"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "east": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "true"
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "ifn:block/factory_cable_purple_arm"
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "south": "true"
+          },
+          {
+            "OR": [
+              {
+                "north": "false"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "east": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "true"
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "ifn:block/factory_cable_purple_arm",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "south": "false",
+        "west": "true",
+        "east": "true",
+        "up": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "ifn:block/factory_cable_purple_straight",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "west": "true"
+          },
+          {
+            "OR": [
+              {
+                "east": "false"
+              },
+              {
+                "north": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "true"
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "ifn:block/factory_cable_purple_arm",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "east": "true"
+          },
+          {
+            "OR": [
+              {
+                "west": "false"
+              },
+              {
+                "north": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "true"
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "ifn:block/factory_cable_purple_arm",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "south": "false",
+        "west": "false",
+        "east": "false",
+        "up": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "ifn:block/factory_cable_purple_straight",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "up": "true"
+          },
+          {
+            "OR": [
+              {
+                "down": "false"
+              },
+              {
+                "north": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "east": "true"
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "ifn:block/factory_cable_purple_arm",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "down": "true"
+          },
+          {
+            "OR": [
+              {
+                "up": "false"
+              },
+              {
+                "north": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "east": "true"
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "ifn:block/factory_cable_purple_arm",
+        "x": 90
+      }
+    }
+  ]
+}

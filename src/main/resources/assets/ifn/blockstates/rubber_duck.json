@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ifn:block/rubber_duck"
+    },
+    "facing=east": {
+      "model": "ifn:block/rubber_duck",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ifn:block/rubber_duck",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ifn:block/rubber_duck",
+      "y": 270
+    }
+  }
+}

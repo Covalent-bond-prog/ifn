@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "aba",
+    "beb",
+    "cdc"
+  ],
+  "key": {
+    "a": {
+      "item": "ae2:quartz_glass"
+    },
+    "b": {
+      "tag": "c:dusts/redstone"
+    },
+    "c": {
+      "tag": "c:ingots/iron"
+    },
+    "d": {
+      "item": "ae2:fluix_crystal"
+    },
+    "e": {
+      "item": "ifn:factory_disk_component_1k"
+    }
+  },
+  "result": {
+    "id": "ifn:factory_disk_1k",
+    "count": 1
+  }
+}

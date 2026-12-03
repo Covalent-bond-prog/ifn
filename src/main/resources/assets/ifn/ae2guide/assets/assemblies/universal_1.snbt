@@ -1,0 +1,17 @@
+{
+    DataVersion: 3955,
+    size: [3, 1, 2],
+    data: [
+        {pos: [0, 0, 0], state: "ifn:sequence_universal{formed:true,east:true}"},
+        {pos: [1, 0, 0], state: "ifn:sequence_universal{formed:true,west:true,east:true}"},
+        {pos: [2, 0, 0], state: "ifn:sequence_universal{formed:true,west:true,south:true}"},
+        {pos: [2, 0, 1], state: "ifn:sequence_universal{formed:true,up:true,north:true}"}
+    ],
+    entities: [],
+    palette: [
+        "ifn:sequence_universal{formed:true,east:true}",
+        "ifn:sequence_universal{formed:true,up:true,north:true}",
+        "ifn:sequence_universal{formed:true,west:true,east:true}",
+        "ifn:sequence_universal{formed:true,west:true,south:true}"
+    ]
+}

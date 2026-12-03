@@ -1,0 +1,26 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 2,
+      "item": "minecraft:crafting_table"
+    },
+    {
+      "face": 1,
+      "item": "minecraft:piston"
+    },
+    {
+      "face": 2,
+      "item": "ae2:certus_quartz_crystal"
+    },
+    {
+      "face": 1,
+      "item": "minecraft:iron_ingot"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:sequence_basic"
+  }
+}

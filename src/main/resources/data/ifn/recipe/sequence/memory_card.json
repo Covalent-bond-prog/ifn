@@ -1,0 +1,23 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": "alpha",
+      "item": "ae2:printed_silicon",
+      "count": 2
+    },
+    {
+      "face": "beta",
+      "item": "ae2:logic_processor"
+    },
+    {
+      "face": "alpha",
+      "item": "minecraft:glass_pane"
+    }
+  ],
+  "output": {
+    "face": "beta",
+    "item": "ifn:memory_card_1k"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "display": {
+    "icon": {
+      "id": "ifn:root_controller_unit"
+    },
+    "title": {
+      "translate": "adv.ifn.root"
+    },
+    "description": {
+      "translate": "adv.ifn.root.desc"
+    },
+    "frame": "task",
+    "hidden": false,
+    "background": "minecraft:textures/gui/advancements/backgrounds/stone.png",
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "first_device": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ifn:root_controller_unit",
+              "ifn:sequence_basic",
+              "ifn:sequence_fluix",
+              "ifn:rubber_duck",
+              "ifn:strange_assembly"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

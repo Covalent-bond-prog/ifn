@@ -1,0 +1,40 @@
+{
+  "type": "ifn:sequence",
+  "tier": "fluix",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:sequence_fluix"
+    },
+    {
+      "face": 2,
+      "item": "ae2lt:overload_circuit_board"
+    },
+    {
+      "face": 3,
+      "item": "ifn:pool_parallel"
+    },
+    {
+      "face": 4,
+      "item": "ae2:engineering_processor"
+    },
+    {
+      "face": 5,
+      "item": "ifn:factory_casing"
+    },
+    {
+      "face": 6,
+      "item": "ae2:fluix_pearl"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:sequence_overload"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2lt"
+    }
+  ]
+}

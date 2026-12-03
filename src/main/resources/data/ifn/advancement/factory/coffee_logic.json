@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "ifn:program_data"
+    },
+    "title": {
+      "translate": "adv.ifn.coffee_logic"
+    },
+    "description": {
+      "translate": "adv.ifn.coffee_logic.desc"
+    },
+    "frame": "task",
+    "hidden": false
+  },
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "ifn:factory/root"
+}

@@ -1,0 +1,10 @@
+{
+  "parent": "ifn:block/memory_slot",
+  "textures": {
+    "side": "ifn:block/service_side",
+    "6": "ifn:block/factory_casing_formed",
+    "front": "ifn:block/memory_slot/front_formed",
+    "particle": "ifn:block/memory_slot/front_formed",
+    "lights": "ifn:block/memory_slot/front_formed_lights"
+  }
+}

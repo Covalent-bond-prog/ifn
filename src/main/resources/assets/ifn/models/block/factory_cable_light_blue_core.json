@@ -1,0 +1,6 @@
+{
+  "parent": "ifn:block/factory_link_core",
+  "textures": {
+    "base": "ae2:part/cable/core/dense_smart/light_blue"
+  }
+}

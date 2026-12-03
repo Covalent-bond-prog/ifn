@@ -1,0 +1,26 @@
+{
+  "type": "ifn:sequence",
+  "tier": "certus",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:pool_storage"
+    },
+    {
+      "face": 2,
+      "item": "ifn:pool_parallel"
+    },
+    {
+      "face": 3,
+      "item": "ifn:network_router_l3"
+    },
+    {
+      "face": 4,
+      "item": "ae2:engineering_processor"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:pool_controller"
+  }
+}

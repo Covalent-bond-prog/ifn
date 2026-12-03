@@ -1,0 +1,36 @@
+{
+  "type": "ifn:sequence",
+  "tier": "fluix",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:pool_connector"
+    },
+    {
+      "face": 2,
+      "item": "ifn:pool_parallel",
+      "count": 2
+    },
+    {
+      "face": 3,
+      "item": "ifn:pool_storage"
+    },
+    {
+      "face": 4,
+      "item": "ae2:fluix_pearl"
+    },
+    {
+      "face": 5,
+      "item": "ae2:capacity_card",
+      "count": 2
+    },
+    {
+      "face": 6,
+      "item": "ae2:engineering_processor"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:pool_connector_overload"
+  }
+}

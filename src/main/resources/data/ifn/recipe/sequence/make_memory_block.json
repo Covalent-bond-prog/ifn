@@ -1,0 +1,23 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ae2:cell_component_1k"
+    },
+    {
+      "face": 2,
+      "item": "ifn:factory_casing"
+    },
+    {
+      "face": 1,
+      "item": "ae2:printed_silicon",
+      "count": 2
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:memory_block"
+  }
+}

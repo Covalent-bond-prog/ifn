@@ -1,0 +1,26 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 2,
+      "item": "ae2:semi_dark_monitor"
+    },
+    {
+      "face": 1,
+      "item": "ifn:factory_casing"
+    },
+    {
+      "face": 2,
+      "item": "ae2:engineering_processor"
+    },
+    {
+      "face": 1,
+      "item": "ifn:program_data"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:factory_controller_panel"
+  }
+}

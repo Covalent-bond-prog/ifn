@@ -1,0 +1,16 @@
+import "std/pattern_provider" as pp
+import "std/sequence" as sq
+
+fn rod(order: pp.Order) -> Int {
+    let m = bind("type:ifn:sequence_basic").one()
+    sq.put(m, "alpha", "minecraft:copper_ingot")
+    sq.put(m, "beta", "minecraft:redstone")
+    sq.take(m, "alpha", "minecraft:lightning_rod")
+    return 1
+}
+
+step publish {
+    pp.requires(rod, "minecraft:copper_ingot", 1)
+    pp.requires(rod, "minecraft:redstone", 1)
+    pp.provide("minecraft:lightning_rod", false, rod)
+}

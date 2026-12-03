@@ -1,0 +1,22 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:memory_block"
+    },
+    {
+      "face": 2,
+      "item": "ae2:quartz_fiber"
+    },
+    {
+      "face": 1,
+      "item": "ifn:factory_casing"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:memory_slot"
+  }
+}

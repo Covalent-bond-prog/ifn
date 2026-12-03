@@ -1,0 +1,24 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:factory_disk_component_1k",
+      "count": 3
+    },
+    {
+      "face": 2,
+      "item": "ae2:calculation_processor"
+    },
+    {
+      "face": 1,
+      "item": "minecraft:redstone",
+      "count": 2
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:factory_disk_component_4k"
+  }
+}

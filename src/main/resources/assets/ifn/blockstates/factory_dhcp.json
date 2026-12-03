@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "formed=false,service_front=north": {
+      "model": "ifn:block/factory_dhcp"
+    },
+    "formed=true,service_front=north": {
+      "model": "ifn:block/factory_dhcp_formed"
+    },
+    "formed=false,service_front=east": {
+      "model": "ifn:block/factory_dhcp",
+      "y": 90
+    },
+    "formed=true,service_front=east": {
+      "model": "ifn:block/factory_dhcp_formed",
+      "y": 90
+    },
+    "formed=false,service_front=south": {
+      "model": "ifn:block/factory_dhcp",
+      "y": 180
+    },
+    "formed=true,service_front=south": {
+      "model": "ifn:block/factory_dhcp_formed",
+      "y": 180
+    },
+    "formed=false,service_front=west": {
+      "model": "ifn:block/factory_dhcp",
+      "y": 270
+    },
+    "formed=true,service_front=west": {
+      "model": "ifn:block/factory_dhcp_formed",
+      "y": 270
+    }
+  }
+}

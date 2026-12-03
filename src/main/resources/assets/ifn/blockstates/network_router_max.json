@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ifn:block/network_router_max"
+    },
+    "facing=east": {
+      "model": "ifn:block/network_router_max",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ifn:block/network_router_max",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ifn:block/network_router_max",
+      "y": 270
+    }
+  }
+}

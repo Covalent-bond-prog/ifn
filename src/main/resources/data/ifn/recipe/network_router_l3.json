@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "PLP",
+    " Q "
+  ],
+  "key": {
+    "C": {
+      "item": "ifn:factory_casing"
+    },
+    "P": {
+      "item": "ae2:fluix_glass_cable"
+    },
+    "L": {
+      "item": "ae2:logic_processor"
+    },
+    "Q": {
+      "item": "ae2:certus_quartz_crystal"
+    }
+  },
+  "result": {
+    "id": "ifn:network_router_l3"
+  }
+}

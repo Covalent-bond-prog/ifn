@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "  Q",
+    " IC",
+    "I  "
+  ],
+  "key": {
+    "Q": {
+      "item": "ae2:certus_quartz_crystal"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "ifn:ip_configurator"
+    }
+  },
+  "result": {
+    "id": "ifn:network_tool"
+  }
+}

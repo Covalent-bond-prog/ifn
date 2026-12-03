@@ -1,0 +1,10 @@
+{
+  "parent": "ifn:block/network_shell/cabinet",
+  "textures": {
+    "front": "ifn:block/pool_connector_overload",
+    "back": "ifn:block/network_shell/lan_back",
+    "flank": "ifn:block/network_shell/lan_side",
+    "top": "ifn:block/network_shell/uplink_top",
+    "bottom": "ifn:block/network_shell/lan_base"
+  }
+}

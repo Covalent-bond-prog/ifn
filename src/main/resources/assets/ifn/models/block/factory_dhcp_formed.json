@@ -1,0 +1,8 @@
+{
+  "parent": "ifn:block/factory_lit_shell",
+  "textures": {
+    "front": "ifn:block/factory_dhcp_formed",
+    "front_lights": "ifn:block/factory_dhcp_formed_lights",
+    "bottom": "ifn:block/factory_bus_pad"
+  }
+}

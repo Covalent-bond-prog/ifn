@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " R ",
+    "QPQ",
+    " R "
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "Q": {
+      "item": "ae2:certus_quartz_crystal"
+    },
+    "P": {
+      "item": "ae2:blank_pattern"
+    }
+  },
+  "result": {
+    "id": "ifn:program_data"
+  }
+}

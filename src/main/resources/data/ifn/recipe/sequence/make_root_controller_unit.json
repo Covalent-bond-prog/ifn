@@ -1,0 +1,23 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ae2:controller"
+    },
+    {
+      "face": 2,
+      "item": "ae2:charged_certus_quartz_crystal",
+      "count": 2
+    },
+    {
+      "face": 1,
+      "item": "ae2:logic_processor"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:root_controller_unit"
+  }
+}

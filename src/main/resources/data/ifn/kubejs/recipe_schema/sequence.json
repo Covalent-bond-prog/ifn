@@ -1,0 +1,61 @@
+{
+  "keys": [
+    {
+      "name": "tier",
+      "type": "string"
+    },
+    {
+      "name": "steps",
+      "type": {
+        "type": "list",
+        "component": {
+          "type": "custom_object",
+          "keys": [
+            {
+              "name": "face",
+              "component": {
+                "type": "either",
+                "left": "string",
+                "right": "int"
+              }
+            },
+            {
+              "name": "item",
+              "component": "string"
+            },
+            {
+              "name": "count",
+              "component": "int",
+              "optional": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output",
+      "type": {
+        "type": "custom_object",
+        "keys": [
+          {
+            "name": "face",
+            "component": {
+              "type": "either",
+              "left": "string",
+              "right": "int"
+            }
+          },
+          {
+            "name": "item",
+            "component": "string"
+          },
+          {
+            "name": "count",
+            "component": "int",
+            "optional": true
+          }
+        ]
+      }
+    }
+  ]
+}

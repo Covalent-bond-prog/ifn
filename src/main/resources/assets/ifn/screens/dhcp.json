@@ -1,0 +1,62 @@
+{
+  "generatedBackground": {
+    "width": 195,
+    "height": 214
+  },
+  "helpTopic": "ifn:network/dhcp.md",
+  "palette": {
+    "DEFAULT_TEXT_COLOR": "#413f54",
+    "MUTED_TEXT_COLOR": "#878fa5",
+    "SELECTION_COLOR": "#ace9ff",
+    "TEXTFIELD_PLACEHOLDER": "#dedfe3",
+    "TEXTFIELD_SELECTION": "#FF0000FF",
+    "TEXTFIELD_ERROR": "#FF1900",
+    "TEXTFIELD_TEXT": "#f2f2f2",
+    "ERROR": "#CE2401"
+  },
+  "text": {
+    "dialog_title": {
+      "position": {
+        "left": 6,
+        "top": 6
+      }
+    },
+    "page_title": {
+      "position": {
+        "left": 8,
+        "top": 26
+      }
+    },
+    "status": {
+      "position": {
+        "left": 8,
+        "top": 160
+      },
+      "maxWidth": 180
+    }
+  },
+  "widgets": {
+    "verticalToolbar": {
+      "left": 3,
+      "top": 1
+    },
+    "add": {
+      "right": 52,
+      "top": 20,
+      "width": 44,
+      "height": 18
+    },
+    "cancel": {
+      "right": 102,
+      "bottom": 26,
+      "width": 44,
+      "height": 18
+    },
+    "save": {
+      "right": 52,
+      "bottom": 26,
+      "width": 44,
+      "height": 18
+    }
+  }
+}

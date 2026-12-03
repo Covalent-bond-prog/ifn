@@ -1,0 +1,26 @@
+{
+  "includes": [
+    "common/common.json",
+    "common/player_inventory.json"
+  ],
+  "generatedBackground": {
+    "width": 246,
+    "height": 218
+  },
+  "slots": {
+    "STORAGE_CELL": {
+      "left": 149,
+      "top": 64,
+      "grid": "HORIZONTAL"
+    }
+  },
+  "text": {
+    "dialog_title": {
+      "position": {
+        "left": 13,
+        "top": 6
+      }
+    }
+  },
+  "helpTopic": "ifn:network/pool.md"
+}

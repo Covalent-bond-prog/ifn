@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "formed=false,service_front=north": {
+      "model": "ifn:block/energy_input_hatch"
+    },
+    "formed=true,service_front=north": {
+      "model": "ifn:block/energy_input_hatch_formed"
+    },
+    "formed=false,service_front=east": {
+      "model": "ifn:block/energy_input_hatch",
+      "y": 90
+    },
+    "formed=true,service_front=east": {
+      "model": "ifn:block/energy_input_hatch_formed",
+      "y": 90
+    },
+    "formed=false,service_front=south": {
+      "model": "ifn:block/energy_input_hatch",
+      "y": 180
+    },
+    "formed=true,service_front=south": {
+      "model": "ifn:block/energy_input_hatch_formed",
+      "y": 180
+    },
+    "formed=false,service_front=west": {
+      "model": "ifn:block/energy_input_hatch",
+      "y": 270
+    },
+    "formed=true,service_front=west": {
+      "model": "ifn:block/energy_input_hatch_formed",
+      "y": 270
+    }
+  }
+}

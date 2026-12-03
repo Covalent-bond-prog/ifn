@@ -1,0 +1,28 @@
+{
+  "type": "ifn:sequence",
+  "tier": "certus",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:memory_card_16k",
+      "count": 3
+    },
+    {
+      "face": 2,
+      "item": "ae2:calculation_processor"
+    },
+    {
+      "face": 3,
+      "item": "ae2:quartz_glass"
+    },
+    {
+      "face": 4,
+      "item": "minecraft:glowstone_dust",
+      "count": 2
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:memory_card_64k"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "parent": "ifn:block/factory_shell",
+  "textures": {
+    "front": "ifn:block/factory_router_l3",
+    "left": "ifn:block/router_wan_edge",
+    "right": "ifn:block/router_wan_edge",
+    "top": "ifn:block/router_wan_lid",
+    "bottom": "ifn:block/router_wan_base",
+    "back": "ifn:block/router_wan_rear"
+  }
+}

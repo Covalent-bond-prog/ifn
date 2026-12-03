@@ -1,0 +1,18 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 1,
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "face": 2,
+      "item": "minecraft:redstone"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "minecraft:lightning_rod"
+  }
+}

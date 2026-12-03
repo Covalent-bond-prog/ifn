@@ -1,0 +1,28 @@
+{
+  "type": "ifn:sequence",
+  "tier": "certus",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ae2:molecular_assembler"
+    },
+    {
+      "face": 2,
+      "item": "ae2:fluix_crystal",
+      "count": 4
+    },
+    {
+      "face": 3,
+      "item": "ifn:factory_casing",
+      "count": 2
+    },
+    {
+      "face": 4,
+      "item": "ae2:engineering_processor"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:sequence_fluix"
+  }
+}

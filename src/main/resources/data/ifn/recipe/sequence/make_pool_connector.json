@@ -1,0 +1,26 @@
+{
+  "type": "ifn:sequence",
+  "tier": "certus",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:network_switch"
+    },
+    {
+      "face": 2,
+      "item": "ae2:interface"
+    },
+    {
+      "face": 3,
+      "item": "ifn:ip_configurator"
+    },
+    {
+      "face": 4,
+      "item": "ifn:factory_casing"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:pool_connector"
+  }
+}

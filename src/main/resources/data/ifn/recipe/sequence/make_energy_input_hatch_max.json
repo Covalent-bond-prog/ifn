@@ -1,0 +1,36 @@
+{
+  "type": "ifn:sequence",
+  "tier": "fluix",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:energy_input_hatch_l10"
+    },
+    {
+      "face": 2,
+      "item": "ae2:dense_energy_cell",
+      "count": 8
+    },
+    {
+      "face": 3,
+      "item": "ae2:annihilation_core"
+    },
+    {
+      "face": 4,
+      "item": "ae2:engineering_processor"
+    },
+    {
+      "face": 5,
+      "item": "ae2:fluix_crystal",
+      "count": 4
+    },
+    {
+      "face": 6,
+      "item": "ifn:factory_casing"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:energy_input_hatch_max"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ae2:certus_quartz_crystal",
+      "count": 4
+    },
+    {
+      "face": 2,
+      "item": "ifn:factory_casing"
+    },
+    {
+      "face": 1,
+      "item": "ae2:calculation_processor"
+    },
+    {
+      "face": 2,
+      "item": "minecraft:piston"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:sequence_certus"
+  }
+}

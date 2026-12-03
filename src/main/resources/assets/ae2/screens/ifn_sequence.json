@@ -1,0 +1,30 @@
+{
+  "includes": [
+    "common/common.json",
+    "common/player_inventory.json"
+  ],
+  "generatedBackground": {
+    "width": 176,
+    "height": 196
+  },
+  "text": {
+    "dialog_title": {
+      "position": {
+        "left": 8,
+        "top": 6
+      }
+    },
+    "state": {
+      "position": {
+        "left": 8,
+        "top": 74
+      }
+    },
+    "progress": {
+      "position": {
+        "top": 89,
+        "left": 103
+      }
+    }
+  }
+}

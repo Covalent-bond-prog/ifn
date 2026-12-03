@@ -1,0 +1,22 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 2,
+      "item": "ae2:blank_pattern"
+    },
+    {
+      "face": 1,
+      "item": "ae2:certus_quartz_crystal"
+    },
+    {
+      "face": 2,
+      "item": "minecraft:redstone"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:program_data"
+  }
+}

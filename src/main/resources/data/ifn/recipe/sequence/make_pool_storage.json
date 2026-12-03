@@ -1,0 +1,26 @@
+{
+  "type": "ifn:sequence",
+  "tier": "certus",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ae2:storage_bus"
+    },
+    {
+      "face": 2,
+      "item": "ifn:factory_casing"
+    },
+    {
+      "face": 3,
+      "item": "ae2:capacity_card"
+    },
+    {
+      "face": 4,
+      "item": "ae2:quartz_fiber"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:pool_storage"
+  }
+}

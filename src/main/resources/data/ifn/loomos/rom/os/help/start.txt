@@ -1,0 +1,40 @@
+help
+run /os/lib/hello.ls
+ps
+ps <job-id>
+kill <job-id>
+ping <IPv4>
+firewall list
+route list
+tunnel list
+pwd
+cd /os
+ls
+cat kernel
+cd ..
+ls /os
+cat /os/kernel
+nano /os/etc/compute.json
+compute
+print time.tick()
+plan minecraft:glass 1
+devices
+inspect <ip> <side>
+resources [filter]
+nano /data/refill.loom
+Tab: complete   Ctrl+S: save   Ctrl+X: exit editor
+dmesg
+cancel
+run /os/lib/glass.loom publish
+orders
+unpublish /os/lib/glass.loom
+recover <order-uuid>
+deliver <order-uuid>  (hold missing product)
+passwd (first boot at the local router, then enter the root password)
+ssh root@<router-ip> (wireless terminal); exit ends the remote session
+power
+power output on
+power send north 256
+power reserve-first off
+run /os/lib/sequence.loom publish
+std/sequence: faces(device), physical(device,"north"), put(device,face,item), take(device,face,item)

@@ -1,0 +1,8 @@
+{
+  "parent": "ifn:block/factory_shell",
+  "textures": {
+    "front": "ifn:block/energy_input_hatch",
+    "back": "ifn:block/hatch_back",
+    "top": "ifn:block/hatch_power_socket"
+  }
+}

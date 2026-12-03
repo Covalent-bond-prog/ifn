@@ -1,0 +1,22 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 1,
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "face": 2,
+      "item": "ifn:factory_casing"
+    },
+    {
+      "face": 1,
+      "item": "ae2:fluix_glass_cable"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:network_switch"
+  }
+}

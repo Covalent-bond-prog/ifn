@@ -1,0 +1,22 @@
+{
+  "generatedBackground": {
+    "width": 320,
+    "height": 218
+  },
+  "palette": {
+    "DEFAULT_TEXT_COLOR": "#413f54",
+    "MUTED_TEXT_COLOR": "#b39cc6",
+    "SELECTION_COLOR": "#ff913b",
+    "TEXTFIELD_PLACEHOLDER": "#dedfe3",
+    "TEXTFIELD_SELECTION": "#5b4766",
+    "TEXTFIELD_ERROR": "#FF1900",
+    "TEXTFIELD_TEXT": "#f1eaf5",
+    "ERROR": "#CE2401"
+  },
+  "widgets": {
+    "verticalToolbar": {
+      "left": 3,
+      "top": 1
+    }
+  }
+}

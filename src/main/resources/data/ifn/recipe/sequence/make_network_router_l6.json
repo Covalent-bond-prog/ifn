@@ -1,0 +1,27 @@
+{
+  "type": "ifn:sequence",
+  "tier": "certus",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:network_router_l3"
+    },
+    {
+      "face": 2,
+      "item": "ae2:logic_processor",
+      "count": 2
+    },
+    {
+      "face": 3,
+      "item": "ae2:fluix_smart_cable"
+    },
+    {
+      "face": 4,
+      "item": "ifn:program_data"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:network_router_l6"
+  }
+}

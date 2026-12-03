@@ -1,0 +1,39 @@
+{
+  "display": {
+    "icon": {
+      "id": "ifn:strange_assembly"
+    },
+    "title": {
+      "translate": "adv.ifn.works_here"
+    },
+    "description": {
+      "translate": "adv.ifn.works_here.desc"
+    },
+    "frame": "task",
+    "hidden": true
+  },
+  "criteria": {
+    "showed_prototype": {
+      "trigger": "minecraft:item_used_on_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": {
+              "block": {
+                "blocks": "ifn:rubber_duck"
+              }
+            }
+          },
+          {
+            "condition": "minecraft:match_tool",
+            "predicate": {
+              "items": "ifn:strange_assembly"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "parent": "ifn:factory/duck_debug"
+}

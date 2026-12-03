@@ -1,0 +1,25 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ae2:smooth_sky_stone_block",
+      "count": 3
+    },
+    {
+      "face": 2,
+      "item": "minecraft:iron_ingot",
+      "count": 2
+    },
+    {
+      "face": 1,
+      "item": "ae2:quartz_glass"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:factory_casing",
+    "count": 4
+  }
+}

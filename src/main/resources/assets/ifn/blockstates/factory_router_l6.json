@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "formed=false,service_front=north": {
+      "model": "ifn:block/factory_router_l6"
+    },
+    "formed=true,service_front=north,right_port=false": {
+      "model": "ifn:block/factory_router_l6_formed"
+    },
+    "formed=true,service_front=north,right_port=true": {
+      "model": "ifn:block/factory_router_l6_formed_right"
+    },
+    "formed=false,service_front=east": {
+      "model": "ifn:block/factory_router_l6",
+      "y": 90
+    },
+    "formed=true,service_front=east,right_port=false": {
+      "model": "ifn:block/factory_router_l6_formed",
+      "y": 90
+    },
+    "formed=true,service_front=east,right_port=true": {
+      "model": "ifn:block/factory_router_l6_formed_right",
+      "y": 90
+    },
+    "formed=false,service_front=south": {
+      "model": "ifn:block/factory_router_l6",
+      "y": 180
+    },
+    "formed=true,service_front=south,right_port=false": {
+      "model": "ifn:block/factory_router_l6_formed",
+      "y": 180
+    },
+    "formed=true,service_front=south,right_port=true": {
+      "model": "ifn:block/factory_router_l6_formed_right",
+      "y": 180
+    },
+    "formed=false,service_front=west": {
+      "model": "ifn:block/factory_router_l6",
+      "y": 270
+    },
+    "formed=true,service_front=west,right_port=false": {
+      "model": "ifn:block/factory_router_l6_formed",
+      "y": 270
+    },
+    "formed=true,service_front=west,right_port=true": {
+      "model": "ifn:block/factory_router_l6_formed_right",
+      "y": 270
+    }
+  }
+}

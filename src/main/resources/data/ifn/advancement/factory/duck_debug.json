@@ -1,0 +1,33 @@
+{
+  "display": {
+    "icon": {
+      "id": "ifn:rubber_duck"
+    },
+    "title": {
+      "translate": "adv.ifn.duck_debug"
+    },
+    "description": {
+      "translate": "adv.ifn.duck_debug.desc"
+    },
+    "frame": "goal",
+    "hidden": false
+  },
+  "criteria": {
+    "consulted": {
+      "trigger": "minecraft:item_used_on_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": {
+              "block": {
+                "blocks": "ifn:rubber_duck"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "parent": "ifn:factory/root"
+}

@@ -1,0 +1,23 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 2,
+      "item": "minecraft:leather"
+    },
+    {
+      "face": 1,
+      "item": "ae2:quartz_glass",
+      "count": 2
+    },
+    {
+      "face": 2,
+      "item": "ae2:logic_processor"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:network_goggles"
+  }
+}
