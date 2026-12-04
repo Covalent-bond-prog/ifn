@@ -3,6 +3,7 @@ package com.covalent.ifn.client;
 import appeng.client.gui.AEBaseScreen;
 import appeng.client.gui.style.BackgroundGenerator;
 import appeng.client.gui.style.ScreenStyle;
+import com.covalent.ifn.loom.EditorDeviceInfo;
 import com.covalent.ifn.loom.LoomBuiltins;
 import com.covalent.ifn.menu.FactoryLoomShellMenu;
 import com.covalent.ifn.terminal.FactoryTerminalMode;
@@ -30,12 +31,9 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     private static final List<String> COMMAND_KEYS = List.of("devices", "compute", "orders", "dmesg", "ls /");
     private static final List<String> SYSTEM_PATHS = List.of("/os","/os/kernel","/os/etc/compute.json","/os/lib/hello.ls","/os/lib/stock-service.ls",
             "/os/lib/stock-client.ls","/os/lib/glass.loom","/os/lib/sequence.loom","/os/rc.loom","/data","/jobs");
-    private static final List<String> KEYWORDS=List.of("import","param","step","retry","timeout","let","if","else","for",
-            "return","print","fail","io","supply","craft","wait","fn","struct","class","constructor","function","new","this","const","while","break","continue","try","catch","finally","of","true","false","null","as","with","to","x");
-    private static final Pattern LIB_IMPORT=Pattern.compile("(?m)^\\s*import\\s+\"std/pattern_provider\"(?:\\s+as\\s+([A-Za-z_][A-Za-z_0-9]*))?");
-    private static final Pattern HANDLER=Pattern.compile("\\bfn\\s+([A-Za-z_][A-Za-z_0-9]*)\\s*\\(\\s*([A-Za-z_][A-Za-z_0-9]*)\\s*:\\s*([A-Za-z_][A-Za-z_0-9]*)\\.Order\\s*\\)\\s*->\\s*Int\\b");
-    private static final Pattern DECLARATION = Pattern.compile("\\b(?:fn|function|class|let|const|struct|param)\\s+([A-Za-z_][A-Za-z_0-9]*)");
-    private static final Pattern TOKEN=Pattern.compile("//[^\n]*|\"(?:\\\\.|[^\"\\\\])*(?:\"|$)|[a-zA-Z_][a-zA-Z_0-9.]*|[0-9]+|.",Pattern.DOTALL);
+    private static final List<String> KEYWORDS=List.of("import","step","timeout","let","if","else","for",
+            "return","print","io","supply","craft","wait","fn","class","constructor","function","new","this","const","while","break","continue","try","catch","finally","of","true","false","null","as","with","to","x");
+    private static final Pattern TOKEN=Pattern.compile("//[^\n]*|\"(?:\\\\.|[^\"\\\\])*+(?:\"|$)|'(?:\\\\.|[^'\\\\])*+(?:'|$)|[a-zA-Z_][a-zA-Z_0-9.]*|[0-9]+|.",Pattern.DOTALL);
     private record Token(int begin, int end, int color) { }
 
     private static final class TextBuffer extends MultilineTextField {
@@ -70,7 +68,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
                 var spans = new ArrayList<Token>();
                 while (matches.find()) {
                     String word = matches.group();
-                    int color = word.startsWith("//") ? 0xffa5b49e : word.startsWith("\"") ? 0xffffc785 :
+                    int color = word.startsWith("//") ? 0xffa5b49e : (word.startsWith("\"") || word.startsWith("'")) ? 0xffffc785 :
                             KEYWORDS.contains(word) ? 0xffcfaee9 : Character.isDigit(word.charAt(0)) ? 0xffefaa95 :
                             LoomBuiltins.NAMES.contains(word) ? 0xff9edcd2 : LIGHT;
                     spans.add(new Token(matches.start(), matches.end(), color));
@@ -129,7 +127,16 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     private List<Candidate> candidates = List.of();
     private int tokenStart, tokenEnd, selected;
     private boolean explicit;
-    private int candidateLimit() { return Math.clamp((imageHeight - BODY - 32) / 23, 1, 9); }
+    private NanoCompletion nano;
+    private final NanoDevicePreview preview = new NanoDevicePreview();
+    private String deviceQuery = "", lastSnapshot = "";
+    private EditorDeviceInfo snapshot = EditorDeviceInfo.EMPTY;
+    private int slotPage;
+    private int rowHeight() { return opened.isEmpty() ? 23 : 15; }
+    private int detailTop() { return BODY + candidateLimit() * rowHeight() + 3; }
+    private int rightEdge() { return imageWidth - INSET - 4; }
+    private static MutableComponent help(String key) { return Component.translatable("gui.ifn.nano." + key); }
+    private int candidateLimit() { return Math.clamp(opened.isEmpty() ? (imageHeight - BODY - 32) / 23 : (imageHeight - BODY - 20) / 32, 1, 9); }
     private int firstCandidate() { return selected / candidateLimit() * candidateLimit(); }
 
     private final TerminalSwitchButton modeButton;
@@ -152,8 +159,8 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         return Component.translatable("gui.ifn.loomshell." + key, args);
     }
 
-    private boolean wide() { return imageWidth >= 420 && imageHeight >= 210; }
-    private int panelRight() { return imageWidth - INSET - (wide() ? 113 : 0); }
+    private boolean wide() { return imageWidth >= 265 && imageHeight >= 135; }
+    private int panelRight() { return imageWidth - INSET - (wide() ? Math.clamp(imageWidth / 3, 97, 190) : 0); }
     private int textX() { return INSET + 5; }
     private int textWidth() { return Math.max(1, panelRight() - textX() - 7); }
     private int rows() { return Math.max(1, (promptTop() - 6 - BODY) / ROW); }
@@ -202,7 +209,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
 
         shortcutButtons.clear();
         if (wide()) {
-            for (int i = 0; i < candidateLimit(); i++) {
+            for (int i = 0; i < 9; i++) {
                 final int row = i;
                 int x = leftPos + panelRight() + 9;
                 int y = topPos + BODY + i * 23;
@@ -219,7 +226,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
                         g.fill(x, y, x + 2, y + height - 1, active ? ORANGE : PURPLE);
                         g.drawString(font, Integer.toString(row + 1), x + 5, y + 2, PURPLE, false);
                         g.drawString(font, font.plainSubstrByWidth(candidate.value(), width - 18), x + 15, y + 2, LIGHT, false);
-                        g.drawString(font, font.plainSubstrByWidth(candidate.hint().getString(), width - 9), x + 5, y + 12, MUTED, false);
+                        if (opened.isEmpty()) g.drawString(font, font.plainSubstrByWidth(candidate.hint().getString(), width - 9), x + 5, y + 12, MUTED, false);
                     }
                 };
                 shortcutButtons.add(addRenderableWidget(button));
@@ -251,6 +258,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
             diskDisplayText = displayText(diskText);
         }
         if (!opened.equals(menu.fileName)) {
+            resetPreview();
             opened = menu.fileName;
             search = Search.CLOSED;
             layoutSearch();
@@ -264,6 +272,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
             setFocused(input.visible ? input : null);
         }
         if (!activePage.equals(menu.pageId)) {
+            resetPreview();
             activePage = menu.pageId;
             lastView = null;
             authOutput = null;
@@ -283,13 +292,16 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         for (int i = 0; i < shortcutButtons.size(); i++) {
             var button = shortcutButtons.get(i);
             int index = firstCandidate() + i;
-            button.visible = index < candidates.size();
+            button.visible = i < candidateLimit() && index < candidates.size();
+            button.setY(topPos + BODY + i * rowHeight());
+            button.setHeight(rowHeight());
+            button.setWidth(rightEdge() - panelRight() - 9);
             if (button.visible) {
                 var c = candidates.get(index);
                 var description = Component.literal(c.value()).append("  ").append(c.hint());
                 if (!description.equals(button.getMessage())) {
                     button.setMessage(description);
-                    button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(description));
+                    button.setTooltip(opened.isEmpty() ? net.minecraft.client.gui.components.Tooltip.create(description) : null);
                 }
             }
         }
@@ -479,10 +491,27 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         String heading = menu.passwordPrompt ? "session" : search != Search.CLOSED ? "find" : quick ? "shortcuts" : "completions";
         g.drawString(font, label(heading), x, 24, LIGHT, false);
         int y = BODY + Math.min(candidateLimit(), candidates.size() - firstCandidate()) * 23 + 4;
-        if (editing && y + ROW < imageHeight - INSET) {
-            int line = editor.sourceLine(editor.cursor());
-            g.drawString(font, label("row", line + 1, editor.lineStarts.length), x, y, MUTED, false);
-            if (y + 2 * ROW < imageHeight - INSET) g.drawString(font, label(editor.value().equals(diskDisplayText) ? "saved" : "modified"), x, y + ROW, ORANGE, false);
+        if (editing) {
+            y = detailTop();
+            g.hLine(x, rightEdge(), y - 2, 0xff765773);
+            if (nano == null || search != Search.CLOSED) return;
+            var choice = candidates.isEmpty() ? null : candidates.get(selected);
+            var ctx = nano.preview;
+            if (ctx.mode() == NanoCompletion.Mode.DEVICE || ctx.mode() == NanoCompletion.Mode.FACE || ctx.mode() == NanoCompletion.Mode.SLOT) {
+                String value = choice == null || ctx != nano.context ? ctx.prefix() : choice.value();
+                String selector = ctx.mode() == NanoCompletion.Mode.DEVICE ? value : ctx.selector();
+                var device = snapshot.devices().stream().filter(d -> NanoDevicePreview.matches(d, selector)).findFirst().orElse(null);
+                if (device != null && (ctx.mode() == NanoCompletion.Mode.DEVICE || snapshot.devices().size()==1)) {
+                    preview.draw(g, font, x, y, rightEdge(), imageHeight - INSET - 3, leftPos, topPos, device, snapshot, ctx, value);
+                    return;
+                }
+            }
+            Component description = choice == null ? help("idle") : choice.hint();
+            for (var line : font.split(description, rightEdge() - x)) {
+                if (y + ROW > imageHeight - INSET) break;
+                g.drawString(font, line, x, y + 2, LIGHT, false);
+                y += ROW;
+            }
         } else if (menu.passwordPrompt) {
             for (var line : font.split(label("hidden_input"), 94)) {
                 g.drawString(font, line, x, y, MUTED, false);
@@ -504,6 +533,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
 
     private void refreshCandidates() {
         if (menu.passwordPrompt || search != Search.CLOSED) {
+            query("");
             candidates = List.of();
             selected = 0;
             lastContext = null;
@@ -515,6 +545,10 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         int cursor = editing ? editor.cursor() : input.getCursorPosition();
         var context = new CompletionContext(text, cursor, opened, menu.paths, menu.directory, menu.knownHosts,
                 menu.remoteConnected, explicit);
+        if (editing) {
+            refreshNano(context);
+            return;
+        }
         if (context.equals(lastContext)) return;
         lastContext = context;
         selected = 0;
@@ -524,19 +558,19 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         String prefix = text.substring(tokenStart, cursor);
         String before = text.substring(0, tokenStart).strip();
         boolean local = !menu.wireless() || menu.remoteConnected;
-        if (!editing && text.isBlank()) {
+        if (text.isBlank()) {
             candidates = (local ? COMMAND_KEYS : List.of("ssh", "ping")).stream()
                     .map(v -> new Candidate(v, label("cmd." + v.split(" ")[0]))).toList();
             return;
         }
         var choices = new ArrayList<String>();
-        boolean command = !editing && before.isEmpty();
+        boolean command = before.isEmpty();
         String category = "symbol";
         if (command) {
             if (local) choices.addAll(FactoryLoomShellMenu.COMMANDS);
             if (menu.wireless()) choices.addAll(List.of("ssh", "ping"));
             if (menu.remoteConnected) choices.add("exit");
-        } else if (!editing) {
+        } else {
             String verb = before.split("\\s+", 2)[0].toLowerCase(java.util.Locale.ROOT);
             if (List.of("cd","ls","cat","nano","run","deps","unpublish").contains(verb) && local) {
                 category = "path";
@@ -555,64 +589,92 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
                 for (String host : menu.knownHosts.split("\\n")) if (!host.isBlank())
                     choices.add(prefix.startsWith("root@") && verb.equals("ssh") ? "root@" + host : host);
             }
-        } else if (prefix.startsWith("/")) {
-            category = "path";
-            choices.addAll(SYSTEM_PATHS);
-            choices.addAll(List.of(menu.paths.split("\\n")));
-        } else if (!prefix.isEmpty() || explicit) {
-            choices.addAll(KEYWORDS);
-            choices.addAll(LoomBuiltins.NAMES);
-            choices.addAll(List.of("vm.readU8","vm.writeU8","me.count","me.has","bind","bindAll"));
-            var declarations = DECLARATION.matcher(text);
-            while (declarations.find()) choices.add(declarations.group(1));
-            var netImport=Pattern.compile("(?m)^\\s*import\\s+\"std/net\"(?:\\s+as\\s+([A-Za-z_][A-Za-z_0-9]*))?").matcher(text);
-            if(netImport.find()){
-                String alias=netImport.group(1)==null?"net":netImport.group(1);
-                choices.add(alias+".connect");choices.add(alias+".listen");
-            }
-            choices.add("std/pattern_provider");choices.add("std/sequence");choices.add("std/net");
-            choices.add("std/transfer");
-            var transfer = Pattern.compile("(?m)^\\s*import\\s+\"std/transfer\"(?:\\s+as\\s+([A-Za-z_][A-Za-z_0-9]*))?").matcher(text);
-            if (transfer.find()) {
-                String alias = transfer.group(1) == null ? "transfer" : transfer.group(1);
-                for (String method : List.of("item", "fluid", "chemical", "energy")) choices.add(alias + "." + method);
-            }
-            var assembly=java.util.regex.Pattern.compile("(?m)^\\s*import\\s+\"std/sequence\"(?:\\s+as\\s+([A-Za-z_][A-Za-z_0-9]*))?").matcher(text);
-            if(assembly.find()){
-                String a=assembly.group(1)==null?"sequence":assembly.group(1);
-                for(String method:List.of("faces","physical","put","take"))choices.add(a+"."+method);
-            }
-            var lib=LIB_IMPORT.matcher(text);
-            if(lib.find()) {
-                String alias=lib.group(1)==null?"pattern_provider":lib.group(1);
-                for(String member:List.of("provide","requires","held","Order")) choices.add(alias+"."+member);
-                var handlers=HANDLER.matcher(text);
-                while(handlers.find()) if(handlers.group(3).equals(alias)) {
-                    choices.add(handlers.group(1));
-                    for(String field:List.of("id","target","input","output")) choices.add(handlers.group(2)+"."+field);
-                }
-                if(prefix.contains(":")) net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet().stream()
-                        .map(Object::toString).filter(id->id.startsWith(prefix)).forEach(choices::add);
-            }
         }
         final String hint = category;
         candidates = choices.stream().filter(v -> !v.isBlank() && (command
                         ? v.regionMatches(true, 0, prefix, 0, prefix.length()) : v.startsWith(prefix)))
-                .distinct().sorted().limit(128).map(v -> new Candidate(v, label(command ? "cmd." + v : hint))).toList();
+                .distinct().sorted().limit(128).map(v -> new Candidate(v, LoomBuiltins.NAMES.contains(v) ? help(v) : !command && hint.equals("symbol") ? help("shell." + v) : label(command ? "cmd." + v : hint))).toList();
+    }
+
+    private void resetPreview() {
+        nano = null;
+        preview.clear();
+        lastContext = null;
+        slotPage = 0;
+        query("");
+        snapshot = EditorDeviceInfo.EMPTY;
+        lastSnapshot = "";
+    }
+
+    private void query(String request) {
+        if (!deviceQuery.equals(request)) {
+            deviceQuery = request;
+            menu.previewDevices(request);
+        }
+    }
+
+    private void refreshNano(CompletionContext context) {
+        boolean changed = !context.equals(lastContext);
+        boolean received = !lastSnapshot.equals(menu.editorDevices);
+        if (!changed && !received) return;
+        String previous = !changed && selected < candidates.size() ? candidates.get(selected).value() : "";
+        if (changed) {
+            var old = nano == null ? null : nano.context;
+            nano = new NanoCompletion(context.text(), context.cursor());
+            var ctx = nano.context;
+            if (!ctx.equals(old)) {
+                slotPage = 0;
+                if (ctx.mode() == NanoCompletion.Mode.SLOT && !ctx.prefix().isEmpty()) {
+                    try { slotPage = Math.clamp(Integer.parseInt(ctx.prefix()), 0, 65535) / EditorDeviceInfo.PAGE; }
+                    catch (NumberFormatException ignored) {}
+                }
+            }
+            tokenStart = ctx.start();
+            tokenEnd = ctx.end();
+            ctx = nano.preview;
+            String request = switch (ctx.mode()) {
+                case DEVICE -> ctx.prefix() + "\t\t0";
+                case FACE -> ctx.selector().isEmpty() ? "" : ctx.selector() + "\tmodel\t0";
+                case SLOT -> ctx.selector().isEmpty() ? "" : ctx.selector() + "\t" + ctx.face() + "\t" + slotPage * EditorDeviceInfo.PAGE;
+                default -> "";
+            };
+            query(request);
+        }
+        lastSnapshot = menu.editorDevices;
+        snapshot = lastSnapshot.isEmpty() ? EditorDeviceInfo.EMPTY : EditorDeviceInfo.JSON.fromJson(lastSnapshot, EditorDeviceInfo.class);
+        if (!snapshot.request().equals(deviceQuery)) snapshot = EditorDeviceInfo.EMPTY;
+        var paths = new ArrayList<>(SYSTEM_PATHS);
+        paths.addAll(menu.paths.lines().toList());
+        candidates = nano.choices(KEYWORDS, paths, snapshot, explicit).stream()
+                .map(c -> new Candidate(c.value(), c.detail().isBlank() ? help(c.help()) : help(c.help()).append("\n").append(c.detail()))).toList();
+        selected = 0;
+        for (int i = 0; i < candidates.size(); i++) if (candidates.get(i).value().equals(previous)) selected = i;
+        lastContext = context;
     }
 
     private void accept(int index) {
         refreshCandidates();
         if (index < 0 || index >= candidates.size()) return;
-        String value = candidates.get(index).value();
+        insertCompletion(candidates.get(index).value());
+    }
+
+    private void insertCompletion(String value) {
         if (opened.isEmpty()) {
             input.moveCursorTo(tokenStart, false);
             input.moveCursorTo(tokenEnd, true);
             input.insertText(value);
             setFocused(input);
         } else {
-            editor.selectRange(tokenStart, tokenEnd);
-            editor.insertText(value);
+            boolean quotedArgument = nano != null && (nano.context.mode() == NanoCompletion.Mode.DEVICE
+                    || nano.context.mode() == NanoCompletion.Mode.FACE);
+            if (quotedArgument && (tokenStart == 0 || "\"'".indexOf(editor.value().charAt(tokenStart - 1)) < 0)) {
+                editor.selectRange(tokenStart, tokenEnd);
+                editor.insertText("\"" + value + "\"");
+                editor.seekCursor(Whence.RELATIVE, -1);
+            } else {
+                editor.selectRange(tokenStart, tokenEnd);
+                editor.insertText(value);
+            }
             setFocused(null);
         }
         explicit = false;
@@ -729,7 +791,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
             if (row < candidateLimit()) accept(firstCandidate() + row);
             return true;
         }
-        if (explicit && (key == GLFW.GLFW_KEY_DOWN || key == GLFW.GLFW_KEY_UP || enter)) {
+        if ((explicit || !opened.isEmpty() && !enter && !hasShiftDown() && !ctrl) && (key == GLFW.GLFW_KEY_DOWN || key == GLFW.GLFW_KEY_UP || enter)) {
             refreshCandidates();
             if (!candidates.isEmpty()) {
                 if (enter) accept(selected);
@@ -746,7 +808,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
             if (ctrl && key == GLFW.GLFW_KEY_X && editor.selectionStart() == editor.selectionEnd()) { menu.leaveEditor(); return true; }
             boolean handled = editor.keyPressed(key);
             if (handled) showCaret();
-            return handled || super.keyPressed(key, scan, modifiers);
+            return true;
         }
         if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
             String line = input.getValue();
@@ -797,8 +859,33 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         editor.setSelecting(false);
     }
 
+    private boolean overPreview(double mx, double my) {
+        return search == Search.CLOSED && wide() && !opened.isEmpty() && nano != null
+                && mx >= leftPos + panelRight() + 9 && mx < leftPos + rightEdge()
+                && my >= topPos + detailTop() && my < topPos + imageHeight - INSET;
+    }
+
+    @Override
+    public void mouseMoved(double mx, double my) {
+        super.mouseMoved(mx, my);
+        if (opened.isEmpty() || search != Search.CLOSED) return;
+        for (int i = 0; i < shortcutButtons.size(); i++) {
+            var b = shortcutButtons.get(i);
+            if (b.visible && b.isMouseOver(mx, my)) { selected = firstCandidate() + i; break; }
+        }
+        preview.hover(overPreview(mx, my) ? mx - leftPos : -1, my - topPos);
+    }
+
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if (button == 0 && overPreview(mx, my)) {
+            if (nano.context.mode() == NanoCompletion.Mode.SLOT) {
+                int index = preview.hit(mx - leftPos, my - topPos);
+                if (snapshot.request().equals(deviceQuery) && snapshot.cells().stream().anyMatch(c -> c.index() == index))
+                    insertCompletion(Integer.toString(index));
+            }
+            return true;
+        }
         if (search == Search.CLOSED && button == 0 && !opened.isEmpty() && overText(mx, my)) {
             pointCaret(mx, my, hasShiftDown());
             return true;
@@ -811,6 +898,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
 
     @Override
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (button == 0 && overPreview(mx, my)) { preview.rotate(dx, dy); return true; }
         if (search == Search.CLOSED && button == 0 && !opened.isEmpty() && overText(mx, my)) {
             pointCaret(mx, my, true);
             return true;
@@ -820,6 +908,18 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
 
     @Override
     public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        if (overPreview(x, y) && vertical != 0) {
+            if (nano.context.mode() == NanoCompletion.Mode.SLOT) {
+                slotPage = Math.clamp(slotPage - (int)Math.signum(vertical), 0, Math.max(0, (snapshot.slots() - 1) / EditorDeviceInfo.PAGE));
+                lastContext = null;
+            } else preview.zoom(vertical);
+            return true;
+        }
+        if (wide() && !opened.isEmpty() && !candidates.isEmpty() && x > leftPos + panelRight()
+                && x < leftPos + rightEdge() && y >= topPos + BODY && y < topPos + detailTop()) {
+            selected = Math.clamp(selected - (int)Math.signum(vertical), 0, candidates.size()-1);
+            return true;
+        }
         if (overText(x, y) && vertical != 0) {
             int delta = (int) Math.signum(vertical) * 3;
             if (opened.isEmpty()) outputScroll = Math.clamp(outputScroll + delta, 0, Math.max(0, outputLines.size() - rows()));

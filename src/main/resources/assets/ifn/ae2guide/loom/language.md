@@ -31,6 +31,12 @@ Run `run /os/lib/hello.ls` in LoomShell, then `ps JOB_ID`. The example uses a cl
 
 Register ME order callbacks with the pattern provider library, or use the network library to handle another factory's requests. See the [two-factory walkthrough](network.md).
 
+## Complete a factory script in nano
+
+Open `nano /data/test.ls` in LoomShell. Type `i` to see candidates such as `import`, `if` and `io` above the selected entry's description. Use the arrow keys to select, Tab to insert, or Alt and a row number to pick directly. Ctrl + Space opens suggestions on demand. Type a dot after `math`, a library alias or an object to inspect its members.
+
+Start typing `let m = bind("ip:` and select a device address. Drag its model to rotate, or scroll to zoom. Finish the declaration as `let m = bind("ip:actual-address").one();`, then type `m.input.side("north").slot(` on the next line. Directions are world faces. Click an accessible slot in the preview to insert its zero-based index on this face. Some faces expose no item slots. Machines without a native panel adapter show a grid of port slots. The preview only edits the script.
+
 ## Read a complete script
 
 The boot disk includes this file at `/os/lib/sequence.loom`. Connect a Basic Sequence Assembler and assign α and β. Put one copper ingot and one redstone dust in the main network and provide memory and compute for the factory.

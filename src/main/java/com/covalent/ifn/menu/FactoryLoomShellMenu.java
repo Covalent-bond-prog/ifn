@@ -40,6 +40,35 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     @GuiSync(24) public int restoredTop;
     @GuiSync(25) public int restoredScroll;
     @GuiSync(26) public boolean hasRestoredDraft;
+    @GuiSync(27) public String editorDevices = "";
+    private String editorQuery = "";
+    private int nextEditorProbe;
+    private int editorRefresh;
+    private String inspectedQuery = "";
+
+    public void previewDevices(String query) { sendClientAction("editorDevices", query); }
+
+    private void syncEditorDevices() {
+        if (editorQuery.isEmpty() || fileName.isEmpty() || passwordPrompt) {
+            editorDevices = "";
+            inspectedQuery = "";
+            return;
+        }
+        int tick = getPlayer().getServer().getTickCount();
+        if (tick < nextEditorProbe || editorQuery.equals(inspectedQuery) && tick < editorRefresh) return;
+        inspectedQuery = editorQuery;
+        editorRefresh = tick + 20;
+        nextEditorProbe = tick + 5;
+        try {
+            var host = machine();
+            if (!root(host) || !host.panel().machine().equals(editedMachine)) {
+                editorDevices = "";
+                return;
+            }
+            var snapshot = EditorDeviceInfo.inspect(host, editorQuery);
+            editorDevices = EditorDeviceInfo.JSON.toJson(snapshot);
+        } catch (IOException invalid) { editorDevices = ""; }
+    }
     private java.nio.file.Path localPage;
     private net.minecraft.nbt.CompoundTag remotePage;
     private com.covalent.ifn.net.ShellViewPayload view;
@@ -78,6 +107,8 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         registerClientAction("line",String.class,this::handle);
         registerClientAction("saveText",String.class,this::save);
         registerClientAction("closeFile",this::closeFile);
+        registerClientAction("editorDevices",String.class, query -> editorQuery =
+                !fileName.isEmpty() && query.length() <= 160 ? query : "");
         if(isServerSide()){
             String playerName=getPlayer().getGameProfile().getName();
             identity=playerName+(wireless()?"@wireless":"@local");
@@ -225,7 +256,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         sendClientAction("saveText",value);
     }
     public void leaveEditor() { sendClientAction("closeFile"); }
-    private void closeFile() { view=null; fileName=""; fileText=""; edited=null; original=null; }
+    private void closeFile() { view=null; fileName=""; fileText=""; edited=null; original=null; editorQuery=""; editorDevices=""; }
 
     private void trimLocalRam(int reservedBytes){
         if(mobile==null || remoteConnected)return;
@@ -610,6 +641,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             }
         }
         if (isServerSide() && getPlayer().getServer().getTickCount()%100==0) checkpoint();
+        if (isServerSide()) syncEditorDevices();
         super.broadcastChanges();
     }
 

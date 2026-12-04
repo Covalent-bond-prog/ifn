@@ -4,6 +4,8 @@ An Applied Energistics 2 add-on for Minecraft 1.21.1 on NeoForge. Assign IPv4 ad
 
 给 ME 网络接入根服务器，在工厂子网中用 LoomScript 调度机器，让 ME 终端直接下单脚本制作的物品。游戏中将鼠标放在根服务器控制器单元上，长按 G 打开分步指南。
 
+[IFN 0.2 changelog / 更新说明](CHANGELOG.md)
+
 ## Play
 
 Install on the client and server. Use Minecraft 1.21.1, NeoForge 21.1.250 or newer for that Minecraft version, and Applied Energistics 2 19.2.18 or newer with its required GuideME dependency.

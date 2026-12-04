@@ -2,7 +2,7 @@
 
 当前游戏中的独立作业、类、虚拟地址、网络库和路由命令，见[LS 实机语法表](../src/main/resources/assets/ifn/ae2guide/loom/language.md)、[LoomOS 命令](../src/main/resources/assets/ifn/ae2guide/loom/os.md)及[双厂通信](../src/main/resources/assets/ifn/ae2guide/loom/network.md)。以下保留该版本设计稿的范围和示例。
 
-适用构建为 Minecraft 1.21.1、NeoForge 21.1.250、AE2 19.2.18 的 IFN 0.1.0。当前入口是成型集成工厂的 LoomShell。完整的 [LoomScript 语言语法与基本 IO 表](loom-v1.md)、[LoomOS 命令表](loomos-v1.md) 描述目标规格；下文列出本版实际入口。脚本样板发布协议见 [样板供应函数库](loom-pattern-provider-v1.md)。
+适用构建为 Minecraft 1.21.1、NeoForge 21.1.250、AE2 19.2.18 的 IFN 0.2。当前入口是成型集成工厂的 LoomShell。完整的 [LoomScript 语言语法与基本 IO 表](loom-v1.md)、[LoomOS 命令表](loomos-v1.md) 描述目标规格；下文列出本版实际入口。脚本样板发布协议见 [样板供应函数库](loom-pattern-provider-v1.md)。
 
 ## 当前可操作的命令
 

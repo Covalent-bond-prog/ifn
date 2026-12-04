@@ -128,7 +128,10 @@ public final class FactoryBus {
     }
 
     public boolean locallyAddressable(BlockPos pos) {
-        Member member = memberAt(pos);
+        return locallyAddressable(memberAt(pos));
+    }
+
+    public boolean locallyAddressable(Member member) {
         return member != null && member.address() != 0 && channelsUsed <= CONTROLLER_CHANNELS;
     }
 

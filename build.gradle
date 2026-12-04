@@ -84,3 +84,10 @@ var checkLoomScript = tasks.register('checkLoomScript', JavaExec) {
     mainClass = 'com.covalent.ifn.loom.LoomScriptChecks'
 }
 tasks.named('check') { dependsOn checkLoomScript }
+
+var checkNanoCompletion = tasks.register('checkNanoCompletion', JavaExec) {
+    dependsOn loomChecksClasses
+    classpath = sourceSets.loomChecks.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass = 'com.covalent.ifn.client.NanoCompletionChecks'
+}
+tasks.named('check') { dependsOn checkNanoCompletion }
