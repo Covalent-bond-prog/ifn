@@ -47,7 +47,7 @@ public class PoolConnectorBlockEntity extends AENetworkedBlockEntity implements 
                 .setFlags(GridFlags.DENSE_CAPACITY)
                 .addService(IEnergyOverlayGridConnection.class, () -> energyOf(getMainNode().getGrid()))
                 .addService(IFactoryChannelSource.class, new IFactoryChannelSource() {
-                    public int channelBudget() { return poolBudget(); }
+                    public int channelBudget() { return sharedBudget(); }
                     public java.util.List<IGridNode> admittedNodes() {
                         var result = new java.util.ArrayList<IGridNode>();
                         for (var member : admission().nodes()) {
@@ -56,7 +56,10 @@ public class PoolConnectorBlockEntity extends AENetworkedBlockEntity implements 
                         return result;
                     }
                     public boolean sourceActive() {
-                        return getMainNode().isActive() && isolatedSubnet();
+                        var ports = PoolEthernet.members(subnet());
+                        if (ports.isEmpty() || ports.getFirst() != PoolConnectorBlockEntity.this) return false;
+                        return ports.size() == 1 ? getMainNode().isActive()
+                                : ports.stream().anyMatch(PoolConnectorBlockEntity::hasEthernetUplink);
                     }
                 });
         exposeLocal(getOrientation());
@@ -70,12 +73,14 @@ public class PoolConnectorBlockEntity extends AENetworkedBlockEntity implements 
 
     public IGrid subnet() { return local.getGrid(); }
 
-    private boolean isolatedSubnet() {
-        IGrid grid = subnet();
-        return grid != null && grid != getMainNode().getGrid()
-                && grid.getMachines(PoolConnectorBlockEntity.class).size() == 1
-                && grid.getPathingService().getControllerState()
-                        == appeng.api.networking.pathing.ControllerState.NO_CONTROLLER;
+    IGridNode localNode() { return local.getNode(); }
+
+    public int sharedBudget() { return availableBudget(PoolEthernet.members(subnet())); }
+
+    private int availableBudget(java.util.List<PoolConnectorBlockEntity> ports) {
+        if (ports.size() == 1) return poolBudget();
+        return ports.stream().filter(PoolConnectorBlockEntity::hasEthernetUplink)
+                .mapToInt(PoolConnectorBlockEntity::poolBudget).sum();
     }
 
     @Override
@@ -180,24 +185,31 @@ public class PoolConnectorBlockEntity extends AENetworkedBlockEntity implements 
 
     private long admissionTick = Long.MIN_VALUE;
     private IGrid admissionGrid;
+    private int admissionBudget;
     private Admission admissionSnapshot = Admission.EMPTY;
 
     public Admission admission() {
         var grid = subnet();
-        if (level == null || !isolatedSubnet()) return Admission.EMPTY;
+        var ports = PoolEthernet.members(grid);
+        if (level == null || ports.isEmpty()) return Admission.EMPTY;
+        return ports.getFirst().cachedAdmission(grid, availableBudget(ports));
+    }
+
+    private Admission cachedAdmission(IGrid grid, int budget) {
         long now = level.getGameTime();
-        if (now != admissionTick || admissionGrid != grid) {
-            admissionSnapshot = measure(grid);
+        if (now != admissionTick || admissionGrid != grid || admissionBudget != budget) {
+            admissionSnapshot = measure(grid, budget);
             admissionGrid = grid;
             admissionTick = now;
+            admissionBudget = budget;
         }
         return admissionSnapshot;
     }
 
-    private Admission measure(IGrid grid) {
+    private Admission measure(IGrid grid, int budget) {
         var nodes = new java.util.ArrayList<IGridNode>();
         for (var node : grid.getNodes()) {
-            if (node.getOwner() != this && (node.hasFlag(GridFlags.REQUIRE_CHANNEL)
+            if (!(node.getOwner() instanceof PoolConnectorBlockEntity) && (node.hasFlag(GridFlags.REQUIRE_CHANNEL)
                     || node.getService(appeng.api.networking.ticking.IGridTickable.class) != null
                     && com.covalent.ifn.factory.ChannelGate.addressEndpoint(node))) nodes.add(node);
         }
@@ -225,7 +237,7 @@ public class PoolConnectorBlockEntity extends AENetworkedBlockEntity implements 
             int cost = entry.getKey() instanceof appeng.me.cluster.IAECluster cluster
                     ? PoolSlotCost.of(cluster) : 1;
             demand = Math.toIntExact(Math.min(Integer.MAX_VALUE, (long) demand + cost));
-            if (cost <= poolBudget() - occupied) {
+            if (cost <= budget - occupied) {
                 occupied += cost;
                 admitted.addAll(entry.getValue());
             }
@@ -260,10 +272,23 @@ public class PoolConnectorBlockEntity extends AENetworkedBlockEntity implements 
     }
 
     public boolean onlineInPool() {
+        var ports = PoolEthernet.members(subnet());
+        return ports.size() == 1 ? hasPoolUplink() : !ports.isEmpty() && hasEthernetUplink();
+    }
+
+    private boolean hasEthernetUplink() {
+        if (!hasPoolUplink()) return false;
+        if (quantumPaired()) return true;
+        var node = getMainNode().getNode();
+        return node.getConnections().stream().anyMatch(edge -> edge.isInWorld()
+                && !(edge.getOtherSide(node).getOwner() instanceof PoolConnectorBlockEntity));
+    }
+
+    private boolean hasPoolUplink() {
         var pool = controller();
         return pool != null && inPool() && getMainNode().isActive()
                 && pool.getMainNode().getGrid() == getMainNode().getGrid()
-                && pool.statusKey().equals("online") && isolatedSubnet();
+                && pool.statusKey().equals("online");
     }
 
 

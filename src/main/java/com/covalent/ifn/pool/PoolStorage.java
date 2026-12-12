@@ -62,7 +62,7 @@ public class PoolStorage implements MEStorage {
         var grids = new java.util.HashSet<IGrid>();
         for (var connector : controller.loadedConnectors()) {
             IGrid subnet = connector.subnet();
-            if (subnet != null && grids.add(subnet)) {
+            if (subnet != null && connector.onlineInPool() && grids.add(subnet)) {
                 MEStorage inventory = connector.admittedStorage();
                 if (inventory != null) result.add(inventory);
             }

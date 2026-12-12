@@ -79,14 +79,15 @@ public final class GogglesPanel {
 
         int barX = x + BAR_X;
         int barY = y + 3;
-        graphics.fill(barX - 1, barY - 1, barX + BAR_WIDTH + 1, barY + BAR_HEIGHT + 1, BAR_SHADOW);        graphics.fill(barX, barY, barX + BAR_WIDTH, barY + BAR_HEIGHT, BAR_BG);
+        graphics.fill(barX - 1, barY - 1, barX + BAR_WIDTH + 1, barY + BAR_HEIGHT + 1, BAR_SHADOW);
+        graphics.fill(barX, barY, barX + BAR_WIDTH, barY + BAR_HEIGHT, BAR_BG);
         int filled = Math.round(BAR_WIDTH * row.ratio());
         if (filled > 0) {
             graphics.fill(barX, barY, barX + filled, barY + BAR_HEIGHT, row.color());
             graphics.fill(barX, barY, barX + filled, barY + 1, brighten(row.color()));
         }
 
-        String value = fit(font, row.value(), WIDTH - VALUE_X - PADDING);
+        String value = fit(font, row.value(), WIDTH - BAR_X - BAR_WIDTH - 4 - PADDING);
         graphics.drawString(font, value, x + WIDTH - PADDING - font.width(value), y + 1, VALUE, true);
     }
 
@@ -120,7 +121,8 @@ public final class GogglesPanel {
 
     private static void fillRounded(GuiGraphics graphics, int x, int y, int width, int height, int radius, int color) {
         graphics.fill(x + radius, y, x + width - radius, y + height, color);
-        graphics.fill(x, y + radius, x + width, y + height - radius, color);
+        graphics.fill(x, y + radius, x + radius, y + height - radius, color);
+        graphics.fill(x + width - radius, y + radius, x + width, y + height - radius, color);
     }
 
 

@@ -1,7 +1,7 @@
 import "std/pattern_provider" as pp
 
 fn makeGlass(order: pp.Order) -> Int {
-    let furnace = bind("type:minecraft:furnace").one()
+    let furnace = bind("ip:192.168.0.7").one()
     io order.input to furnace.input with "minecraft:sand" x 1 timeout 100
     wait(furnace.output.count("minecraft:glass") >= 1, 400)
     io furnace.output to order.output with "minecraft:glass" x 1 timeout 100

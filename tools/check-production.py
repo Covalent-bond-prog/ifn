@@ -18,9 +18,12 @@ LABELS = dict(zip(("alpha", "beta", "gamma", "delta", "epsilon", "omega"), range
 
 def check(mods):
     expected = set()
-    for page in (RESOURCES / "assets/ifn/ae2guide").rglob("*.md"):
-        header = page.read_text("utf8").split("---", 2)[1]
-        expected.update(re.findall(r"^  - (ifn:\w+)$", header, re.MULTILINE))
+    guide_roots = [RESOURCES / "assets/ifn/ae2guide"]
+    guide_roots.extend(RESOURCES / "resourcepacks" / f"guide_{mod}" / "assets/ifn/ae2guide" for mod in mods)
+    for root in guide_roots:
+        for page in root.rglob("*.md"):
+            header = page.read_text("utf8").split("---", 2)[1]
+            expected.update(re.findall(r"^  - (ifn:\w+)$", header, re.MULTILINE))
     expected -= {item for item, mod in OPTIONAL.items() if mod not in mods}
     external = {"minecraft", "ae2"} | mods
     routes = []

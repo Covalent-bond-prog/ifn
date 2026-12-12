@@ -30,6 +30,7 @@ public final class LoomPing {
 
     public static String probe(LoomMachine local, IGrid grid, int ip) throws IOException {
         String dest = DeviceAddress.text(ip);
+        if ((ip >>> 24)==127) return dest + " · loopback";
         if (local != null) {
             var bus = local.panel().bus();
             var matching =

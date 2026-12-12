@@ -221,6 +221,14 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
         setChanged();
     }
     public ItemStack insert(int face,ItemStack stack,boolean simulate) {
+        return insert(face, stack, stack.getCount(), simulate, false);
+    }
+
+    public ItemStack insertStep(int face, ItemStack stack, long remaining, boolean simulate) {
+        return insert(face, stack, remaining, simulate, true);
+    }
+
+    private ItemStack insert(int face, ItemStack stack, long remaining, boolean simulate, boolean scripted) {
         if(stack.isEmpty() || !ready() || working() || !output.isEmpty() || batch > parallelLimit()
                 || com.covalent.ifn.factory.ChannelGate.blocksWork(getMainNode().getNode()))return stack;
         var recipes=SequenceRecipes.available(level.getRecipeManager());
@@ -237,18 +245,18 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
         }
         int consumed=1;
         if(match==null){
+            consumed = SequenceBatch.accepted(stack.getCount(), remaining, 1, scripted);
             if(!simulate)fail();
         }else{
             var step=match.value().steps().get(index);
             int multiplier = batch;
             if (index == 0 && partial == null) {
-                int requested = selectedBatch == 0 ? Math.max(1, stack.getCount() / step.count()) : selectedBatch;
-                multiplier = Math.min(parallelLimit(), requested);
+                multiplier = SequenceBatch.firstMultiplier(remaining, step.count(), selectedBatch, parallelLimit());
             }
             int cost = kind().cost * multiplier;
             if (energy < cost) return stack;
             int required = step.count() * multiplier;
-            consumed = Math.min(stack.getCount(), required - partialCount);
+            consumed = SequenceBatch.accepted(stack.getCount(), remaining, required - partialCount, scripted);
             if(!simulate){
                 batch=multiplier;partial=step;partialCount+=consumed;
                 if(partialCount==required){

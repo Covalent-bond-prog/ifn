@@ -1,5 +1,7 @@
 package com.covalent.ifn.sequence;
 
+import appeng.api.orientation.IOrientationStrategy;
+import appeng.api.orientation.OrientationStrategies;
 import appeng.block.AEBaseEntityBlock;
 import com.covalent.ifn.registry.IfnBlockEntities;
 import appeng.menu.MenuOpener;
@@ -38,6 +40,11 @@ public class SequenceBlock extends AEBaseEntityBlock<SequenceMachine> {
     }
     public final Kind kind;
     public SequenceBlock(Kind kind) {super(Properties.of().strength(4).sound(SoundType.METAL));this.kind=kind;}
+    @Override
+    public IOrientationStrategy getOrientationStrategy() {
+        return OrientationStrategies.horizontalFacing();
+    }
+
     public void bind() {setBlockEntity(SequenceMachine.class,IfnBlockEntities.SEQUENCE.get(),null,(world,pos,state,m)->m.tick());}
     @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,BlockHitResult hit) {
         if(!level.isClientSide && level.getBlockEntity(pos) instanceof SequenceMachine m) {

@@ -89,7 +89,7 @@ public class RootControllerUnitBlockEntity extends ControllerBlockEntity impleme
     }
 
     public int nextFreeAddress() {
-        return table.nextFree(SUBNET);
+        return table.nextFree(SUBNET, prefixLength());
     }
 
     public int leaseCount() {

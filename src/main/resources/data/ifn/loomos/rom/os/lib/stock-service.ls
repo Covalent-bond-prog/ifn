@@ -7,7 +7,7 @@ class StockService {
     }
 }
 
-const barrel = bind("type:minecraft:barrel").one();
+const barrel = bind("ip:192.168.0.7").one();
 const stock = new StockService(barrel);
 const server = net.listen("stock", 1);
 server.handle("count", request => stock.count(request));

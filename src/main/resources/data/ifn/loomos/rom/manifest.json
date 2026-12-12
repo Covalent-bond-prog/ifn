@@ -13,6 +13,7 @@
     "/os/kernel",
     "/os/rc.loom",
     "/os/etc/compute.json",
+    "/os/etc/environment.json",
     "/os/etc/router.json",
     "/os/etc/dhcp.json",
     "/os/lib/stock.loom",

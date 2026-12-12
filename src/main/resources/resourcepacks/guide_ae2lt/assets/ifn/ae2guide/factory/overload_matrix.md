@@ -2,15 +2,18 @@
 navigation:
   title: Overload Sequence Assembly Matrix
   icon: ifn:sequence_overload
-  parent: index.md
+  parent: ifn:index.md
   position: 13
 item_ids:
   - ifn:sequence_overload
   - ifn:sequence_frame
+  - ifn:sequence_pigmee
   - ifn:sequence_supply
 ---
 
 # Overload Sequence Assembly Matrix
+
+The matrix offers **36 logical faces**. Scripts select these by number, independently of which casing faces east. IFN supplies recipes to manufacture the structure, and modpacks supply recipes to run inside it.
 
 With AE2 Lightning Tech (`ae2lt`) installed, gather **14 Overload Assembly Blocks, 12 Overload Supply Units and 1 Overload Assembly Core** for a **3×3×3** matrix. Drag each model to rotate it.
 
@@ -61,6 +64,21 @@ Place the controller in the center. Surround its four horizontal faces with asse
 
 Fit every block inside the [factory floor's work area](floor.md). Touch a connected factory cable to an outer block. The matrix uses **27 channels and one IP**. Right-click its shell to open the controller. If it fails to form, check the four supply units at the corners of the middle layer.
 
-The matrix exposes **36 fixed logical faces** to scripts. Import `"std/sequence" as sq`, bind the matrix and call `sq.faces(machine)`. Follow the JEI recipe with `sq.put`, then collect the result from the specified face with `sq.take`. Hoppers and item pipes cannot access these faces.
+The matrix exposes **36 fixed logical faces** to scripts. Import `"std/sequence" as sq`, bind the matrix and call `sq.faces(machine)`. Follow the modpack recipe with `sq.put`, then collect the result from the specified face with `sq.take`. Hoppers and item pipes cannot access these faces.
 
-With Lightning Tech present, the Fluix assembler makes the controller, assembly blocks and supply units. Modpacks supply the matrix's processing recipes through data packs or KubeJS.
+A matrix runs up to 16 copies of one recipe together. The first step sets the batch size. Scale the remaining steps by the same factor and pass the batch quantities to `sq.put` and `sq.take`. See [assembly batches](sequence.md) and the [sequence library](../loom/libraries.md).
+
+## Structure component recipes
+
+<Recipe id="ifn:sequence/make_sequence_frame" fallbackText="" />
+
+<Recipe id="ifn:sequence/make_sequence_supply" fallbackText="" />
+
+<Recipe id="ifn:sequence/make_sequence_overload" fallbackText="" />
+
+
+## Pigmee Sequence Assembler
+
+The Pigmee assembler has one logical face. Its steps and final assembly finish instantly, and it can process up to 64 copies of one recipe at once.
+
+<RecipesFor id="ifn:sequence_pigmee" />

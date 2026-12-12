@@ -18,6 +18,7 @@ public interface AddressAuthority extends appeng.me.helpers.IGridConnectedBlockE
     void setChanged();
 
     default boolean lease(long mac, int ip) {
+        if (subnet() == 0 || !new Ipv4Subnet(subnet(),prefixLength()).assignable(ip)) return false;
         LeaseTable table = leases();
         boolean alreadyConflicted = table.isConflicted(ip);
         boolean accepted = table.lease(mac, ip, capacity());
@@ -26,6 +27,19 @@ public interface AddressAuthority extends appeng.me.helpers.IGridConnectedBlockE
         }
         setChanged();
         return accepted;
+    }
+
+    default int availableSubnet() {
+        var grid = getMainNode().getGrid();
+        if (grid == null) return 0;
+        var authorities = com.covalent.ifn.factory.ChannelGate.authorities(grid);
+        for (int octet = 1; octet <= 255; octet++) {
+            int base = (10 << 24) | (octet << 16);
+            boolean overlap = authorities.stream().anyMatch(a -> a != this && a.subnetRaw() != 0 &&
+                    DeviceAddress.sameSubnet(a.subnetRaw(), base, Math.min(16, a.prefixLength())));
+            if (!overlap) return base;
+        }
+        return 0;
     }
 
     void release(long mac);

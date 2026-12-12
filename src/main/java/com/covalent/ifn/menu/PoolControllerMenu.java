@@ -31,6 +31,7 @@ public class PoolControllerMenu extends AEBaseMenu {
 
     @GuiSync(15) public int bound;
     @GuiSync(16) public long used;
+    @GuiSync(17) public long ethernetGroups;
     private long nextNetworkSample;
 
     public PoolControllerMenu(MenuType<PoolControllerMenu> type, int id, Inventory inventory, PoolControllerBlockEntity host) {
@@ -72,6 +73,7 @@ public class PoolControllerMenu extends AEBaseMenu {
             long now = getPlayer().level().getGameTime();
             if (now >= nextNetworkSample) {
                 nextNetworkSample = now + 10;
+                ethernetGroups = host.ethernetGroups();
                 bound = host.boundConnectorCount();
                 members = host.connectedCount();
                 var sources = LoomCompute.pooledSources(host.loadedConnectors());

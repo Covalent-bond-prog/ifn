@@ -19,7 +19,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     public static final MenuType<FactoryLoomShellMenu> TYPE = MenuTypeBuilder
             .create(FactoryLoomShellMenu::new, ITerminalHost.class)
             .buildUnregistered(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "loom_shell"));
-    public static final List<String> COMMANDS = List.of("help","pwd","cd","ls","cat","nano","compute","print","dmesg","plan","resources","devices","inspect","cancel","run","ps","top","deps","kill","ping","firewall","route","tunnel","unpublish","orders","recover","deliver","power","passwd");
+    public static final List<String> COMMANDS = List.of("help","pwd","cd","ls","cat","nano","compute","print","dmesg","plan","resources","devices","inspect","cancel","run","ps","top","deps","kill","ping","resolve","firewall","route","tunnel","unpublish","orders","recover","deliver","power","passwd","factory-reset","mpm","env");
     @GuiSync(10) public String output = "LoomShell";
     @GuiSync(11) public String fileName = "";
     @GuiSync(12) public String fileText = "";
@@ -41,6 +41,11 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     @GuiSync(25) public int restoredScroll;
     @GuiSync(26) public boolean hasRestoredDraft;
     @GuiSync(27) public String editorDevices = "";
+    @GuiSync(28) public String mpmTools = "";
+    @GuiSync(29) public String mpmLibraries = "";
+    @GuiSync(30) public String mpmHelp = "{}";
+    private List<String> packageIndex = List.of();
+
     private String editorQuery = "";
     private int nextEditorProbe;
     private int editorRefresh;
@@ -74,6 +79,8 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     private com.covalent.ifn.net.ShellViewPayload view;
     private net.minecraft.nbt.CompoundTag savedPage;
     private boolean setPassword;
+    private UUID resetDisk;
+    private UUID resetMachine;
     public boolean wireless(){return mobile!=null;}
     public boolean authorized(LoomMachine m) {
         if(mobile==null || mobile.network()==null || !stillValid(getPlayer()))return false;
@@ -87,7 +94,9 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     private UUID editedMachine;
     private String original;
     private LoomBuiltins vm;
-    private LoomBuiltins.Call pending;
+    @FunctionalInterface
+    private interface PendingCall { String run(LoomMachine host) throws IOException; }
+    private PendingCall pending;
     private int due;
     private int checkAfter;
     private LoomPlanner preview;
@@ -137,8 +146,17 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         restoredTop=restoredCaret=restoredScroll=0;
     }
 
+    private void updateMpmIndex() {
+        var registry = MpmRegistry.current();
+        packageIndex = registry.index();
+        mpmHelp = registry.functionHelp();
+        mpmTools = String.join("\n", registry.tools().keySet());
+        mpmLibraries = String.join("\n", packageIndex.stream().map(p -> "/os/lib/mpm/" + p + ".mpm").toList());
+    }
+
     private void openPage(LoomMachine host) throws IOException {
         detachPage();
+        updateMpmIndex();
         if (mobile == null) localPage = ShellPageStore.local(host, getPlayer().getUUID());
         else remotePage = LoomLogin.session(getPlayer().getUUID()).page();
         pageId = UUID.randomUUID().toString();
@@ -229,6 +247,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     private void leaveRemote() {
         detachPage();
         output="IFN SSH · ssh root@<router-ip>";
+        packageIndex=List.of(); mpmTools=""; mpmLibraries=""; mpmHelp="{}";
         remoteConnected=false;
         identity=getPlayer().getGameProfile().getName()+"@wireless";
         directory="/";
@@ -308,6 +327,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         if (bytes<2048) throw new IOException("E_NO_MEMORY");
         if (vm==null) {
             read(host.mount("/os/kernel"));
+            updateMpmIndex();
             vm = new LoomBuiltins(bytes);
         }
     }
@@ -319,6 +339,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         lastRequest=now;
         var pair=raw.strip().split("\\s+",2);
         String cmd=pair[0].toLowerCase(Locale.ROOT), arg=pair.length==2 ? pair[1].strip() : "";
+        if (!cmd.equals("factory-reset")) { resetDisk = null; resetMachine = null; }
         try {
             if(beforeTop!=null){output=beforeTop;beforeTop=null;if(cmd.equals("q")||cmd.equals("cancel"))return;}
             if(mobile!=null && !remoteConnected){
@@ -347,26 +368,56 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             }
             if(mobile!=null && cmd.equals("ssh")){
                 if(arg.contains("@") && !arg.startsWith("root@"))throw new IOException("E_LOGIN");
-                try{loginIp=com.covalent.ifn.net.DeviceAddress.parse(arg.startsWith("root@")?arg.substring(5):arg);}catch(IllegalArgumentException ex){throw new IOException("E_IP");}
+                loginIp=com.covalent.ifn.block.DnsServerBlockEntity.resolve(mobile.network(),arg.startsWith("root@")?arg.substring(5):arg);
+                if ((loginIp >>> 24)==127) throw new IOException("E_NO_SSH_SERVER · localhost");
                 var h=LoomMachine.at(LoomLogin.find(mobile.network(),loginIp));
                 if(!LoomLogin.configured(h))throw new IOException("WAIT_ROOT_SETUP");
                 passwordPrompt=true;report("请输入 root 密码");return;
             }
-            if(cmd.equals("ping") && mobile!=null && !remoteConnected){
-                report("收到应答 "+LoomPing.probe(null,mobile.network(),LoomPing.ipv4(arg)));return;
+            if((cmd.equals("ping") || cmd.equals("resolve")) && mobile!=null && !remoteConnected){
+                int ip=com.covalent.ifn.block.DnsServerBlockEntity.resolve(mobile.network(),arg);
+                report(cmd.equals("resolve") ? arg+" → "+DeviceAddress.text(ip) : "收到应答 "+LoomPing.probe(null,mobile.network(),ip));return;
             }
             if(mobile!=null && LoomLogin.session(getPlayer().getUUID())==null)throw new IOException("ssh root@<router-ip>");
-            if (cmd.equals("help")) { report("文件：pwd、cd <目录>、ls、cat <路径>、nano <路径>\nLoomScript：run <文件> 运行，ps <作业号> 查看输出，run <文件> publish 发布样板\n网络：ping <IPv4>、firewall list、tunnel list、route list\n全部命令：" + String.join(" ",COMMANDS)); return; }
+            if (cmd.equals("help")) { report("文件：pwd、cd <目录>、ls、cat <路径>、nano <路径>\nLoomScript：run <文件> 运行，ps <作业号> 查看输出，run <文件> publish 发布样板\n网络：resolve <域名>、ping <IPv4 或域名>、firewall list、tunnel list、route list\n全部命令：" + String.join(" ",COMMANDS)); return; }
             var host=machine();
+            if (cmd.equals("factory-reset")) {
+                factoryReset(host, arg);
+                return;
+            }
             checkSession(host);
             if(cmd.equals("passwd") && mobile==null && host.canWrite(getPlayer().getUUID())) {
                 setPassword=true;passwordPrompt=true;report("请输入新的 root 密码");return;
             }
             if(!LoomLogin.configured(host))throw new IOException("首次启动，请工厂所有者在本地输入 passwd 设置 root 密码");
+            if (cmd.startsWith("$") || arg.contains("$")) {
+                var env = new MpmEnvironment(host);
+                cmd = env.expand(pair[0]).toLowerCase(Locale.ROOT);
+                arg = env.expand(arg);
+            }
+            if (cmd.startsWith("/os/bin/")) {
+                cmd = cmd.substring(8);
+                if (!cmd.equals("mpm") && !MpmRegistry.current().tools().containsKey(cmd)) throw new IOException("E_COMMAND");
+            }
+            cmd = MpmRegistry.expandIndex(packageIndex, cmd);
             switch (cmd) {
+                case "mpm" -> {
+                    if (arg.equalsIgnoreCase("index")) {
+                        report("MPM · " + packageIndex.size());
+                        for (int i=0; i<packageIndex.size(); i++) report("@" + (i+1) + "  " + packageIndex.get(i));
+                    } else if (arg.equalsIgnoreCase("list") && !packageIndex.isEmpty()) {
+                        for (String id : packageIndex) report(MpmRegistry.current().summary(id));
+                    } else {
+                        var request = arg.split("\\s+", 2);
+                        report(MpmRegistry.current().manage(request.length == 2
+                                ? request[0] + " " + MpmRegistry.expandIndex(packageIndex, request[1]) : arg));
+                    }
+                }
+                case "env" -> report(new MpmEnvironment(host).command(arg,root(host)));
+                case "resolve" -> report(arg+" → "+DeviceAddress.text(com.covalent.ifn.block.DnsServerBlockEntity.resolve(host.mainGrid(),arg)));
                 case "ping" -> {
-                    int ip=LoomPing.ipv4(arg);
-                    if(router.scriptNetwork().gateway(ip)!=null && !DeviceAddress.sameSubnet(ip,com.covalent.ifn.factory.FactoryNumbers.SUBNET,com.covalent.ifn.factory.FactoryNumbers.PREFIX)){
+                    int ip=com.covalent.ifn.block.DnsServerBlockEntity.resolve(host.mainGrid(),arg);
+                    if((ip >>> 24)!=127 && router.scriptNetwork().gateway(ip)!=null && !DeviceAddress.sameSubnet(ip,com.covalent.ifn.factory.FactoryNumbers.SUBNET,com.covalent.ifn.factory.FactoryNumbers.PREFIX)){
                         ScriptNetworkConfig.resolve(host,ip);
                         report("收到应答 "+DeviceAddress.text(ip)+" · 路由");
                     }else report("收到应答 "+LoomPing.probe(host,host.mainGrid(),ip));
@@ -386,8 +437,8 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                         if(parts.length==3 && parts[0].equals("send")){
                             if(!root(host))throw new IOException("E_PERM");
                             var side=net.minecraft.core.Direction.byName(parts[1]);
-                            int amount;
-                            try{amount=Integer.parseInt(parts[2]);}catch(NumberFormatException e){throw new IOException("E_AMOUNT");}
+                            long amount;
+                            try{amount=Long.parseLong(parts[2]);}catch(NumberFormatException e){throw new IOException("E_AMOUNT");}
                             if(side==null || amount<=0)throw new IOException("power send <side> <FE>");
                             report("sent "+power.send(side,amount)+" FE");
                             return;
@@ -514,13 +565,81 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                 }
                 case "print" -> {
                     if (pending!=null) throw new IOException("E_BUSY");
-                    pending=LoomBuiltins.parse(arg); due=pending.cost(); checkAfter=0;
+                    var call=LoomBuiltins.parse(arg);
+                    pending=m -> vm.execute(call,(ServerLevel)m.router().getLevel()); due=call.cost(); checkAfter=0;
                     report("["+due+" CU] "+arg);
                 }
                 case "dmesg" -> report(vm.execute(new LoomBuiltins.Call("log.tail",List.of("12")),(ServerLevel)router.getLevel()));
-                default -> throw new IOException("E_COMMAND");
+                default -> {
+                    var f = MpmRegistry.current().tools().get(cmd);
+                    if (f == null) throw new IOException("E_COMMAND");
+                    if (pending != null) throw new IOException("E_BUSY");
+                    var args = MpmRegistry.arguments(arg);
+                    if (args.size()!=f.arity()) throw new IOException("E_ARITY " + f.help());
+                    if (f.rootOnly() && !root(host)) throw new IOException("E_PERM");
+                    pending = m -> LoomScript.display(MpmRegistry.invoke(f, root(m), MpmRegistry.context(m), args));
+                    due = f.cost(); checkAfter = 0;
+                    report("[" + due + " CU] " + cmd);
+                }
             }
         } catch(IOException ex) { report(hint(ex.getMessage())); }
+    }
+
+    private String message(String zh, String en) {
+        return ((net.minecraft.server.level.ServerPlayer)getPlayer()).clientInformation().language().startsWith("zh") ? zh : en;
+    }
+
+    private void factoryReset(LoomMachine host, String arg) throws IOException {
+        if (mobile != null || !host.canWrite(getPlayer().getUUID()))
+            throw new IOException(message("请由工厂所有者在本地终端恢复出厂设置。", "Use the owner's local factory terminal."));
+        var slots = host.drive().getInternalInventory();
+        var stack = slots.getStackInSlot(0);
+        UUID disk = diskId(host);
+        if (disk == null || !(stack.getItem() instanceof com.covalent.ifn.item.FactoryDiskItem boot))
+            throw new IOException("NO VOLUME A:");
+        if (disk.equals(com.covalent.ifn.item.FactoryDiskItem.id(slots.getStackInSlot(1))))
+            throw new IOException("E_DUP_VOLUME");
+        UUID machine = host.panel().machine();
+        if (arg.isEmpty()) {
+            resetDisk = disk;
+            resetMachine = machine;
+            report(message("恢复出厂会擦除 A 盘上的自建文件和设置，清除密码、会话、作业和已发布的样板，重置软件路由与供电策略。B 数据盘保留。确认请输入 factory-reset --confirm。其他命令可取消。",
+                    "Erase custom files and settings on A, credentials, sessions, jobs and published patterns. Reset software routes and power policy. B is preserved. Type factory-reset --confirm to proceed. Any other command cancels."));
+            return;
+        }
+        boolean confirmed = arg.equalsIgnoreCase("--confirm") && disk.equals(resetDisk) && machine.equals(resetMachine);
+        resetDisk = null;
+        resetMachine = null;
+        if (!confirmed) throw new IOException(message("请先输入 factory-reset，查看当前启动盘的清除范围。", "Run factory-reset first to review the current boot disk."));
+        if (host.router().loom().isBusy()) throw new IOException(message("ME 订单尚未结清。输入 orders 检查订单，完成交付或回收材料后再重试。",
+                "An ME order is outstanding. Check orders, then deliver or recover its contents before retrying."));
+
+        var server = getPlayer().getServer();
+        ShellPageStore.clearLocalPages(ShellPageStore.local(host, getPlayer().getUUID()).getParent());
+        com.covalent.ifn.storage.FactoryVolumes.restoreBootImage(com.covalent.ifn.storage.FactoryVolumes.image(server, disk), boot.capacity());
+        ScriptJobs.reset(host);
+        host.router().loom().clear();
+        host.router().scriptNetwork().load(new net.minecraft.nbt.CompoundTag());
+        host.router().setChanged();
+        host.panel().power().configure(true, false);
+        host.panel().power().configure(false, false);
+        for (var player : server.getPlayerList().getPlayers()) {
+            if (player != getPlayer() && player.containerMenu instanceof FactoryLoomShellMenu other
+                    && other.router == host.router()) {
+                other.detachPage();
+                player.closeContainer();
+            }
+        }
+        closeFile();
+        cancelPlan();
+        pending = null;
+        vm = null;
+        directory = "/";
+        paths = "";
+        output = "LoomShell";
+        openPage(host);
+        LoomLogin.reset(host);
+        report(message("已恢复出厂设置。输入 passwd 为 root 设置新密码。", "Factory settings restored. Run passwd to set a new root password."));
     }
 
     private static String sourceName(String route) {
@@ -565,6 +684,10 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
 
     private static void scriptDeps(LoomMachine host,String path,Set<String> seen,List<String> rows)throws IOException{
         if(!seen.add(path))return;
+        if (path.startsWith("/os/lib/mpm/") && MpmRegistry.current().index().stream().anyMatch(k -> path.equals("/os/lib/mpm/" + k + ".mpm"))) {
+            rows.add(path + " · MPM");
+            return;
+        }
         if(seen.size()>32)throw new IOException("E_MODULE_LIMIT");
         try{
             var imports=LoomScript.imports(read(host.mount(path)));
@@ -634,7 +757,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                         if (due==0) {
                             var completed=pending;
                             pending=null;
-                            report(vm.execute(completed,level));
+                            report(completed.run(host));
                         }
                     }
                 } catch(IOException ex) { pending=null; report(hint(ex.getMessage())); }
@@ -654,6 +777,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             if (!host.panel().machine().equals(editedMachine) || !root(host)) throw new IOException("E_PERM");
             var m=host.mount(fileName);
             if (!m.id().equals(edited.id()) || !Objects.equals(m.volume().read(m.name()),original)) throw new IOException("E_FILE_CHANGED");
+            if (fileName.equals(MpmEnvironment.FILE)) MpmEnvironment.parse(text);
             if (fileName.equals("/os/etc/compute.json")) LoomCompute.Policy.parse(text);
             m.volume().save(m.name(),text);
             original=text; fileText=text;

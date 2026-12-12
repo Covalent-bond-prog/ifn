@@ -1,6 +1,6 @@
 ---
 navigation:
-  title: Data Disks and Working Memory
+  title: Factory Data Storage Cells and Working Memory
   icon: ifn:factory_disk_1k
   parent: ifn:index.md
   position: 15
@@ -26,11 +26,19 @@ item_ids:
   - ifn:memory_block
 ---
 
-# Data Disks and Working Memory
+# Factory Data Storage Cells and Working Memory
+
+Two capacities matter to a program. Its source file occupies space on a data cell in the drive. Its variables and temporary data occupy working memory on cards in the memory slot. A missing volume points to the drive, while a failed memory allocation calls for checking the available RAM.
 
 ## Make a disk for the drive
 
-Craft a housing and a 1K or 4K component, then combine them in a shapeless recipe. Basic assembly offers cheaper housing and starter components. The 16K and 64K components and disks require Certus, while 256K and 1M require Fluix. Each higher component uses three of the previous tier. To assemble a disk, insert its component at β, fit the housing at α and collect at α. See [Survival Progression](production.md) for ingredients.
+<Row>
+  <ItemImage id="ifn:factory_disk_component_1k" scale="2" />
+  <ItemImage id="ifn:factory_disk_housing" scale="2" />
+  <ItemImage id="ifn:factory_disk_1k" scale="2" />
+</Row>
+
+Combine a **1k ME Factory Data Storage Component** and an **ME Factory Data Cell Housing** in a shapeless recipe to make a **1k ME Factory Data Storage Cell**. The 4k tier also supports crafting-table assembly. Basic assembly offers cheaper housing and starter components. The 16K and 64K components and disks require Certus, while 256K and 1M require Fluix. Each higher component uses three of the previous tier. To assemble a disk, insert its component at β, fit the housing at α and collect at α. See [Survival Progression](production.md) for ingredients.
 
 Sneak-use an uninitialized empty disk to recover its housing and original component. An initialized volume keeps its identity and files. Prepare a new disk for expansion and keep the original for later use.
 
@@ -40,4 +48,14 @@ In a formed factory, insert the boot disk in drive slot A and the data disk in B
 
 Install **Factory Memory Cards** in the separate memory slot. A 1K card provides 1024 bytes. The kernel and services reserve 640 bytes. Longer jobs need more memory. In the shell, try `print vm.alloc("buf", 16)`, then `print vm.free("buf")`. The Factory Memory Block does not fit in a card slot.
 
-To make your first card, follow the [memory card walkthrough](../loom/card.md) for face assignments and a complete script.
+To make memory cards orderable at an ME terminal, see [publishing a factory recipe](../loom/card.md).
+
+## 1K data cell and memory card recipes
+
+<RecipesFor id="ifn:factory_disk_housing" />
+
+<RecipesFor id="ifn:factory_disk_component_1k" />
+
+<RecipesFor id="ifn:factory_disk_1k" />
+
+<RecipesFor id="ifn:memory_card_1k" />

@@ -25,6 +25,10 @@ public final class SequenceRecipes {
     });
     public static final Supplier<RecipeSerializer<Assembly>> SERIALIZER=SERIALIZERS.register("sequence",Serializer::new);
     private static final List<String> NAMES=List.of("alpha","beta","gamma","delta","epsilon","omega");
+    private static final List<String> FACE_LABELS = List.of("α", "β", "γ", "δ", "ε", "Ω");
+    public static String faceLabel(int face) {
+        return face >= 1 && face <= FACE_LABELS.size() ? FACE_LABELS.get(face - 1) : Integer.toString(face);
+    }
     public static int face(String name){
         int i=NAMES.indexOf(name);
         if(i>=0)return i+1;

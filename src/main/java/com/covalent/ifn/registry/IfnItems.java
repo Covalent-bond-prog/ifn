@@ -71,6 +71,7 @@ public final class IfnItems {
     public static final Supplier<Item> NETWORK_ROUTER_L9 = blockItem("network_router_l9", IfnBlocks.NETWORK_ROUTER_L9);
     public static final Supplier<Item> NETWORK_ROUTER_MAX = blockItem("network_router_max", IfnBlocks.NETWORK_ROUTER_MAX);
     public static final Supplier<Item> NETWORK_SWITCH = blockItem("network_switch", IfnBlocks.NETWORK_SWITCH);
+    public static final Supplier<Item> NETWORK_DNS = blockItem("network_dns", IfnBlocks.NETWORK_DNS);
     public static final Supplier<Item> NETWORK_DHCP = blockItem("network_dhcp", IfnBlocks.NETWORK_DHCP);
 
     public static final Supplier<Item> FACTORY_DISK_HOUSING = simple("factory_disk_housing");

@@ -87,7 +87,7 @@ public final class FactoryDiskCell implements StorageCell {
 
     @Override
     public Component getDescription() {
-        return Component.translatable("ifn.cell.factory_disk");
+        return stack.getHoverName();
     }
 
     @Override

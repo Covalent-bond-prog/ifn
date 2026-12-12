@@ -2,7 +2,8 @@
   "multipart": [
     {
       "when": {
-        "formed": "false"
+        "formed": "false",
+        "facing": "north"
       },
       "apply": {
         "model": "ifn:block/sequence_overload"
@@ -10,10 +11,71 @@
     },
     {
       "when": {
-        "formed": "true"
+        "formed": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "ifn:block/sequence_overload",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "ifn:block/sequence_overload",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "ifn:block/sequence_overload",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north"
       },
       "apply": {
         "model": "ifn:block/sequence_shell/overload"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "ifn:block/sequence_shell/overload",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "ifn:block/sequence_shell/overload",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "ifn:block/sequence_shell/overload",
+        "y": 270
       }
     },
     {

@@ -8,6 +8,8 @@ navigation:
 
 # LoomOS
 
+LoomOS runs on the [factory controller](../factory/controller.md). LoomShell is the command interface you see at a local panel or on a connected wireless terminal. Enter commands there to inspect a machine, open a file or check a job. For a repeatable process, save a script with nano and ask the system to run it.
+
 ## Start from the panel
 
 Install the boot disk in A, the data disk in B and the memory cards in the memory slot. Right-click a formed controller panel. On first use the owner runs `passwd` and enters a new password at the separate prompt. Use `help` for commands, Tab to complete names and paths, and Up to recall the last command.
@@ -32,10 +34,7 @@ Use `cd /data`, `pwd` and `ls` to enter the data volume, display your location a
 
 Run standalone scripts with `run PATH`. Try `run /os/lib/hello.ls`, then `ps` for the job list and `ps 1` for job 1's output. `top` refreshes every second. Exit with `q` or Ctrl+C. Use `kill 1` to stop job 1 and `deps PATH` to list dependencies. Jobs continue after closing the terminal and stop when the factory unloads or the server restarts.
 
-1. Open `nano /data/test.loom` and enter the complete program from [Part I](language.md). The editor highlights strings, numbers and keywords. Tab completes library names, functions and item IDs.
-2. Press **Ctrl+S**, check that the save succeeded, then **Ctrl+X** to exit. Verify with `cat /data/test.loom`.
-3. Run `run /data/test.loom publish`. Correct compiler errors at the reported lines and publish again after editing. You can also publish `run /os/lib/sequence.loom publish`. Both examples export the same product, so publish one.
-4. Preview the plan with `plan minecraft:lightning_rod 1`. Request one rod in an ME terminal, confirm and follow it with `orders`. Use `unpublish /data/test.loom` to withdraw that file's entry for new orders.
+As root, use `nano <path>` to open or create a file. Press **Ctrl+S** to save and use `cat <path>` to check it after leaving the editor. `run <path>` starts a standalone job. Use the job number it prints with `ps <job>` to read its output. For a file declaring an ME pattern, use `run <path> publish`. This registers an orderable target. Processing begins when ME dispatches the order. Publish again after editing. See [factory patterns](card.md) for a complete file and how to withdraw it.
 
 ## Operation, diagnostics and recovery
 
@@ -43,6 +42,12 @@ Run standalone scripts with `run PATH`. Try `run /os/lib/hello.ls`, then `ps` fo
 - `resources quartz` searches main-network inventory. `devices` lists local machines and `inspect IP east` checks the east face. Use `dmesg` for recent session messages and `cancel` to cancel interactive waiting or planning.
 - `orders` shows order UUIDs and factory buffers. For a missing product, check the machine output first. After a successful callback, hold a matching product and run `deliver UUID` to supply it. `recover UUID` ends this factory's order and retrieves the remaining buffered items. Check the machine for ingredients it already received.
 - See [Wireless Terminal](../factory/wireless.md) for remote access and [Energy Hatches](../factory/power.md) for power commands.
+
+## Network and extension commands
+
+`resolve <name>` queries an A record. `ping <address-or-name>` checks reachability. Use `route list` for next hops, `firewall list` for methods this factory allows and `tunnel list` for saved remote services. See [cross-factory communication](network.md) for arguments and permissions at each end.
+
+`mpm index` lists packages discovered in this session, `mpm tools` lists executables and `env` shows environment variables. Available machine commands depend on the modpack. Use `mpm info <package-or-index>` to inspect the local registration. See [MPM package management](mpm.md).
 
 ## Keyboard controls
 
@@ -57,3 +62,9 @@ Both editors support **Ctrl+A** to select all, **Ctrl+C** to copy a selection an
 Reopening the same factory's local LoomShell restores your directory, output, last command, unfinished input and scroll position. Nano also restores its draft and cursor. The world saves the session across game restarts. Press **Ctrl+S** to write a draft to disk. Saving checks the original file in case a disk was swapped or another terminal edited it.
 
 SSH pages last for the current login. Reopening the wireless terminal resumes the session. Type `exit` or leave the game to end it. Closing a password prompt cancels password entry.
+
+## Restore factory settings
+
+At the factory's local terminal, the owner can run `factory-reset` to review the scope and then `factory-reset --confirm` to proceed. This erases custom files and settings on A and restores the ROM system files. Save production scripts you want to keep to `/data` on B first. The data disk, inventories and stored energy are preserved.
+
+Resetting stops this factory's scripts and SSH sessions, clears local terminal drafts, published patterns, software routes, firewall rules and tunnels, and restores the default power policy. Use `orders` to check outstanding ME orders and deliver or recover their materials before retrying. After reset, run `passwd` locally to set a new root password.

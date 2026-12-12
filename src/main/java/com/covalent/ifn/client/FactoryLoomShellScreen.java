@@ -22,6 +22,8 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
@@ -29,7 +31,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     private static final int GRAPHITE = 0xff24212a, HEADER = 0xff36303e, LIGHT = 0xfff1eaf5;
     private static final int MUTED = 0xffc6b8cc, ORANGE = 0xffff913b, PURPLE = 0xffb39cc6;
     private static final List<String> COMMAND_KEYS = List.of("devices", "compute", "orders", "dmesg", "ls /");
-    private static final List<String> SYSTEM_PATHS = List.of("/os","/os/kernel","/os/etc/compute.json","/os/lib/hello.ls","/os/lib/stock-service.ls",
+    private static final List<String> SYSTEM_PATHS = List.of("/os","/os/bin","/os/lib/mpm","/os/etc/environment.json","/os/kernel","/os/etc/compute.json","/os/lib/hello.ls","/os/lib/stock-service.ls",
             "/os/lib/stock-client.ls","/os/lib/glass.loom","/os/lib/sequence.loom","/os/rc.loom","/data","/jobs");
     private static final List<String> KEYWORDS=List.of("import","step","timeout","let","if","else","for",
             "return","print","io","supply","craft","wait","fn","class","constructor","function","new","this","const","while","break","continue","try","catch","finally","of","true","false","null","as","with","to","x");
@@ -122,12 +124,26 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     private int consoleMatch = -1, matchRow = -1;
     private record Candidate(String value, Component hint) {}
     private record CompletionContext(String text, int cursor, String file, String paths, String directory,
-                                     String hosts, boolean remote, boolean explicit) {}
+                                     String hosts, String packages, boolean remote, boolean explicit) {}
     private CompletionContext lastContext;
     private List<Candidate> candidates = List.of();
     private int tokenStart, tokenEnd, selected;
     private boolean explicit;
     private NanoCompletion nano;
+    private String cachedMpmHelp = "";
+    private final Map<String,Map<String,String>> mpmHelp = new TreeMap<>();
+
+    private void syncMpmHelp() {
+        if (cachedMpmHelp.equals(menu.mpmHelp)) return;
+        cachedMpmHelp = menu.mpmHelp;
+        mpmHelp.clear();
+        var metadata = com.google.gson.JsonParser.parseString(cachedMpmHelp).getAsJsonObject();
+        metadata.entrySet().forEach(pkg -> {
+            var functions = new java.util.TreeMap<String,String>();
+            pkg.getValue().getAsJsonObject().entrySet().forEach(f -> functions.put(f.getKey(), f.getValue().getAsString()));
+            mpmHelp.put(pkg.getKey(), functions);
+        });
+    }
     private final NanoDevicePreview preview = new NanoDevicePreview();
     private String deviceQuery = "", lastSnapshot = "";
     private EditorDeviceInfo snapshot = EditorDeviceInfo.EMPTY;
@@ -540,11 +556,12 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
             explicit = false;
             return;
         }
+        syncMpmHelp();
         boolean editing = !opened.isEmpty();
         String text = editing ? editor.value() : input.getValue();
         int cursor = editing ? editor.cursor() : input.getCursorPosition();
         var context = new CompletionContext(text, cursor, opened, menu.paths, menu.directory, menu.knownHosts,
-                menu.remoteConnected, explicit);
+                menu.mpmHelp, menu.remoteConnected, explicit);
         if (editing) {
             refreshNano(context);
             return;
@@ -559,7 +576,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         String before = text.substring(0, tokenStart).strip();
         boolean local = !menu.wireless() || menu.remoteConnected;
         if (text.isBlank()) {
-            candidates = (local ? COMMAND_KEYS : List.of("ssh", "ping")).stream()
+            candidates = (local ? COMMAND_KEYS : List.of("ssh", "ping", "resolve")).stream()
                     .map(v -> new Candidate(v, label("cmd." + v.split(" ")[0]))).toList();
             return;
         }
@@ -567,8 +584,19 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         boolean command = before.isEmpty();
         String category = "symbol";
         if (command) {
-            if (local) choices.addAll(FactoryLoomShellMenu.COMMANDS);
-            if (menu.wireless()) choices.addAll(List.of("ssh", "ping"));
+            if (local) {
+                choices.addAll(FactoryLoomShellMenu.COMMANDS);
+                choices.addAll(menu.mpmTools.lines().toList());
+                if (prefix.startsWith("@")) {
+                    var packages = new ArrayList<>(mpmHelp.keySet());
+                    menu.mpmTools.lines().forEach(tool -> {
+                        int dot = tool.indexOf('.');
+                        int index = packages.indexOf(tool.substring(0, dot)) + 1;
+                        if (index > 0) choices.add("@" + index + tool.substring(dot));
+                    });
+                }
+            }
+            if (menu.wireless()) choices.addAll(List.of("ssh", "ping", "resolve"));
             if (menu.remoteConnected) choices.add("exit");
         } else {
             String verb = before.split("\\s+", 2)[0].toLowerCase(java.util.Locale.ROOT);
@@ -583,7 +611,16 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
                 if (verb.equals("run") && before.contains(" ")) { choices.clear(); choices.add("publish"); category = "symbol"; }
             } else if (before.equalsIgnoreCase(verb) && List.of("firewall", "route", "tunnel").contains(verb)) {
                 choices.addAll(verb.equals("firewall") ? List.of("list","allow","deny") : List.of("list","add","del"));
-            } else if (verb.equals("print")) choices.addAll(LoomBuiltins.NAMES);
+            } else if (verb.equals("mpm") && local) {
+                if (before.equalsIgnoreCase(verb)) choices.addAll(List.of("index","list","info","import","tools"));
+                else if (before.equalsIgnoreCase("mpm info") || before.equalsIgnoreCase("mpm import")) {
+                    choices.addAll(mpmHelp.keySet());
+                    for (int i=1; i<=mpmHelp.size(); i++) choices.add("@" + i);
+                    category = "mpm_package";
+                }
+            }
+            else if (verb.equals("env")) choices.addAll(List.of("get","set","unset","list"));
+            else if (verb.equals("print")) choices.addAll(LoomBuiltins.NAMES);
             else if (verb.equals("ssh") || verb.equals("ping")) {
                 category = "host";
                 for (String host : menu.knownHosts.split("\\n")) if (!host.isBlank())
@@ -593,7 +630,18 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         final String hint = category;
         candidates = choices.stream().filter(v -> !v.isBlank() && (command
                         ? v.regionMatches(true, 0, prefix, 0, prefix.length()) : v.startsWith(prefix)))
-                .distinct().sorted().limit(128).map(v -> new Candidate(v, LoomBuiltins.NAMES.contains(v) ? help(v) : !command && hint.equals("symbol") ? help("shell." + v) : label(command ? "cmd." + v : hint))).toList();
+                .distinct().sorted().limit(128).map(v -> {
+                    Component detail;
+                    if (command && v.contains(".")) {
+                        int dot = v.indexOf('.');
+                        String pkg = v.substring(0, dot);
+                        if (pkg.startsWith("@")) pkg = new ArrayList<>(mpmHelp.keySet()).get(Integer.parseInt(pkg.substring(1))-1);
+                        detail = Component.literal(mpmHelp.getOrDefault(pkg, Map.of()).getOrDefault(v.substring(dot+1), v));
+                    } else if (LoomBuiltins.NAMES.contains(v)) detail = help(v);
+                    else if (!command && hint.equals("symbol")) detail = help("shell." + v);
+                    else detail = label(command ? "cmd." + v : hint);
+                    return new Candidate(v, detail);
+                }).toList();
     }
 
     private void resetPreview() {
@@ -645,7 +693,8 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         if (!snapshot.request().equals(deviceQuery)) snapshot = EditorDeviceInfo.EMPTY;
         var paths = new ArrayList<>(SYSTEM_PATHS);
         paths.addAll(menu.paths.lines().toList());
-        candidates = nano.choices(KEYWORDS, paths, snapshot, explicit).stream()
+        paths.addAll(menu.mpmLibraries.lines().toList());
+        candidates = nano.choices(KEYWORDS, paths, snapshot, explicit, mpmHelp).stream()
                 .map(c -> new Candidate(c.value(), c.detail().isBlank() ? help(c.help()) : help(c.help()).append("\n").append(c.detail()))).toList();
         selected = 0;
         for (int i = 0; i < candidates.size(); i++) if (candidates.get(i).value().equals(previous)) selected = i;

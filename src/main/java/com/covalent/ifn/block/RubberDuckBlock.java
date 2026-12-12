@@ -26,8 +26,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class RubberDuckBlock extends Block {
-    private static final VoxelShape NORTH_SOUTH = box(3, 0, 1, 13, 12, 15);
-    private static final VoxelShape EAST_WEST = box(1, 0, 3, 15, 12, 13);
+    private static final VoxelShape NORTH_SOUTH = box(4.25, 0, 2.75, 11.75, 9, 13.25);
+    private static final VoxelShape EAST_WEST = box(2.75, 0, 4.25, 13.25, 9, 11.75);
 
     public RubberDuckBlock() {
         super(Properties.of().strength(0.35F).sound(SoundType.WOOL).noOcclusion());
@@ -71,8 +71,7 @@ public final class RubberDuckBlock extends Block {
             } else {
                 line = Integer.toString(level.random.nextInt(7));
             }
-            level.playSound(null, pos, IfnSounds.QUACK.get(), SoundSource.BLOCKS, 0.65F,
-                    0.95F + level.random.nextFloat() * 0.12F);
+            level.playSound(null, pos, IfnSounds.QUACK.get(), SoundSource.BLOCKS, 0.65F, 1.0F);
             player.sendSystemMessage(Component.translatable("chat.ifn.duck.says", Component.translatable("chat.ifn.duck." + line)));
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide);

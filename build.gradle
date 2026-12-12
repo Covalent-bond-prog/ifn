@@ -75,7 +75,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 sourceSets.create('loomChecks') {
-    compileClasspath += sourceSets.main.output
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
     runtimeClasspath += sourceSets.main.output
 }
 var checkLoomScript = tasks.register('checkLoomScript', JavaExec) {
@@ -91,3 +91,11 @@ var checkNanoCompletion = tasks.register('checkNanoCompletion', JavaExec) {
     mainClass = 'com.covalent.ifn.client.NanoCompletionChecks'
 }
 tasks.named('check') { dependsOn checkNanoCompletion }
+
+var checkLoomOrderQuantities = tasks.register('checkLoomOrderQuantities', JavaExec) {
+    dependsOn loomChecksClasses
+    classpath = sourceSets.loomChecks.runtimeClasspath + sourceSets.main.runtimeClasspath + sourceSets.main.compileClasspath
+    workingDir = layout.buildDirectory.get().asFile
+    mainClass = 'com.covalent.ifn.loom.LoomOrderQuantityChecks'
+}
+tasks.named('check') { dependsOn checkLoomOrderQuantities }

@@ -97,6 +97,17 @@ public final class ScriptJobs {
         return j.state + "\n" + j.log();
     }
 
+    public static void reset(LoomMachine m) {
+        var group = on(m);
+        group.rpc.forgetMachine(m.panel().machine(), m.router().getLevel().getServer().getTickCount());
+        group.jobs.values().removeIf(job -> {
+            if (!job.machine.equals(m.panel().machine())) return false;
+            job.stop("E_FACTORY_RESET");
+            group.rpc.remove(job);
+            return true;
+        });
+    }
+
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post event) {
         var group = servers.get(event.getServer());
@@ -146,6 +157,7 @@ public final class ScriptJobs {
         boolean detached;
         boolean startedExecution;
         final Map<String, Object> globals = new HashMap<>();
+        final List<String> packageIndex = MpmRegistry.current().index();
         final Map<String, Obj> modules = new HashMap<>();
         final Set<String> loading = new HashSet<>();
         volatile Task<?> task;
@@ -263,9 +275,28 @@ public final class ScriptJobs {
         }
 
         public Object library(String name) {
+            if (name.equals("std/env")) return (Obj)key -> {
+                if (!key.equals("get")) throw fault("E_FUNCTION env." + key);
+                return fn(1, args -> world(m -> new MpmEnvironment(m).get(string(args.getFirst()))));
+            };
             if (name.equals("std/net")) return group.rpc.library(this);
             if (name.equals("std/sequence")) return io.sequence();
             if (name.equals("std/transfer")) return new ScriptTransfer(this, io.me);
+            if (name.startsWith("@")) {
+                try {
+                    return library(MpmRegistry.LIB + MpmRegistry.expandIndex(packageIndex, name) + ".mpm");
+                } catch (IOException ex) { throw fault(ex.getMessage()); }
+            }
+            if (name.startsWith(MpmRegistry.LIB)) {
+                return modules.computeIfAbsent(name, path -> MpmRegistry.current().library(path, f -> args -> {
+                    var values = new ArrayList<String>();
+                    for (var a : args) {
+                        if (!(a instanceof String || a instanceof Number || a instanceof Boolean)) throw fault("E_ARGUMENT");
+                        values.add(LoomScript.display(a));
+                    }
+                    return world(f.cost(), m -> MpmRegistry.invoke(f, privileged, MpmRegistry.context(m), values));
+                }));
+            }
             if (!name.startsWith("/")) throw fault("E_LIBRARY " + name);
             if (modules.containsKey(name)) return modules.get(name);
             check(modules.size() + loading.size() < 32, "E_MODULE_LIMIT");
@@ -403,6 +434,7 @@ public final class ScriptJobs {
                     world(
                             m -> {
                                 DeviceSet matches = new DeviceSet();
+                                Integer named = selector.startsWith("dns:") ? com.covalent.ifn.block.DnsServerBlockEntity.resolve(m.mainGrid(),selector.substring(4)) : null;
                                 var bus = m.panel().bus();
                                 var level = router.getLevel();
                                 for (var entry : bus.members()) {
@@ -418,6 +450,7 @@ public final class ScriptJobs {
                                     if (selector.equals("*")
                                             || selector.equals("type:" + type)
                                             || selector.equals("name:" + entry.name())
+                                            || named != null && named == entry.address()
                                             || selector.equals("ip:" + ip)
                                             || selector.equals("pos:" + pos.getX() + "," + pos.getY() + "," + pos.getZ())
                                             || selector.startsWith("cap:")

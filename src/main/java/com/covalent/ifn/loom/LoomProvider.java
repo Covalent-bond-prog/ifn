@@ -76,9 +76,9 @@ public final class LoomProvider implements ICraftingProvider {
                 || !job.state.equals("DELIVER")) throw new IOException("E_ORDER");
         var target=job.entry.pattern().target();
         var held=player.getMainHandItem();
-        if(job.output.getOrDefault(target,0)>0 || !target.equals(AEItemKey.of(held))) throw new IOException("E_DELIVERY_ITEM");
+        if(job.output.getOrDefault(target,0L)>0 || !target.equals(AEItemKey.of(held))) throw new IOException("E_DELIVERY_ITEM");
         held.shrink(1);player.getInventory().setChanged();
-        job.output.put(target,1);router.setChanged();
+        job.output.put(target,1L);router.setChanged();
     }
     public void recover(LoomMachine host,Player player,String id) throws IOException {
         owner(host,player);
@@ -188,5 +188,5 @@ public final class LoomProvider implements ICraftingProvider {
         }
     }
     public void drops(List<ItemStack> drops) { if(job!=null) job.drops(drops); }
-    public void clear() { modules.clear();job=null;detach(); }
+    public void clear() { modules.clear();job=null;last="";policy=null;computeRetry=0;detach(); }
 }

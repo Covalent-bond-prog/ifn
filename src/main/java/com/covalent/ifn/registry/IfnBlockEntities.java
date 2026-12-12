@@ -28,6 +28,9 @@ public final class IfnBlockEntities {
                     .of(RootControllerUnitBlockEntity::new, IfnBlocks.ROOT_CONTROLLER_UNIT.get())
                     .build(null));
 
+    public static final Supplier<BlockEntityType<com.covalent.ifn.block.DnsServerBlockEntity>> NETWORK_DNS =
+            BLOCK_ENTITIES.register("network_dns", () -> BlockEntityType.Builder.of(com.covalent.ifn.block.DnsServerBlockEntity::new,IfnBlocks.NETWORK_DNS.get()).build(null));
+
     public static final Supplier<BlockEntityType<DhcpBlockEntity>> NETWORK_DHCP =
             BLOCK_ENTITIES.register("network_dhcp", () -> BlockEntityType.Builder
                     .of(DhcpBlockEntity::new, IfnBlocks.NETWORK_DHCP.get(), IfnBlocks.FACTORY_DHCP.get())

@@ -2,7 +2,7 @@
 navigation:
   title: 集成工厂控制器
   icon: ifn:factory_controller_panel
-  parent: index.md
+  parent: ifn:index.md
   position: 10
 item_ids:
   - ifn:factory_controller_panel
@@ -14,21 +14,11 @@ item_ids:
   - ifn:factory_router_l6
   - ifn:factory_router_l9
   - ifn:factory_router_max
-  - ifn:energy_input_hatch
-  - ifn:energy_input_hatch_l4
-  - ifn:energy_input_hatch_l6
-  - ifn:energy_input_hatch_l8
-  - ifn:energy_input_hatch_l10
-  - ifn:energy_input_hatch_max
-  - ifn:energy_output_hatch
-  - ifn:energy_output_hatch_l4
-  - ifn:energy_output_hatch_l6
-  - ifn:energy_output_hatch_l8
-  - ifn:energy_output_hatch_l10
-  - ifn:energy_output_hatch_max
 ---
 
 # 集成工厂控制器
+
+打开工厂面板时，你操作的是整座控制器上的同一台计算机。驱动器里的盘保存系统和文件，内存插槽里的卡提供运行空间，能源仓维持整机供电。路由器把工厂接到上游 ME 网，DHCP 单元给厂内机器发地址。面板和机壳将这些部件组成一台机器。
 
 控制器占地 **4×2**，高 **2** 格。先铺好[工厂地板](floor.md)。示例在 4×4 地板的一端安装控制器，另外两排留给设备和操作通道。
 
@@ -85,3 +75,21 @@ item_ids:
 放下最后一块后约一秒，八块顶盖会拼成完整图案。右键任一面板打开 LoomShell。若未成型，右键面板会在聊天栏列出有问题的坐标、该放的部件或需要调整的朝向。
 
 控制器的机器编号保存在主面板里。需要迁移工厂时，保留带编号的主面板，重建时先放它，再放另一块面板。
+
+顶盖拼合后，在驱动器 A 槽装启动盘，在内存插槽装内存卡。接上输入仓的电源，再由所有者到面板设置密码。要保存自己的脚本，在 B 槽装数据盘。盘的区别见[存储与内存](storage.md)，登录步骤见 [LoomOS](../loom/os.md)。
+
+## 配方
+
+<RecipesFor id="ifn:factory_casing" />
+
+<RecipesFor id="ifn:factory_controller_panel" />
+
+<RecipesFor id="ifn:factory_drive" />
+
+<RecipesFor id="ifn:memory_block" />
+
+<RecipesFor id="ifn:memory_slot" />
+
+<RecipesFor id="ifn:factory_dhcp" />
+
+<RecipesFor id="ifn:factory_router_l3" />

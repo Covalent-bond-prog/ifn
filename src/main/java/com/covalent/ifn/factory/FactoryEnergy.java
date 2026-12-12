@@ -100,17 +100,17 @@ public final class FactoryEnergy {
         }
         return moved;
     }
-    public int send(Direction side,int amount) {
+    public long send(Direction side,long amount) {
         update();
         if(!enabled || servicing || amount<=0)return 0;
-        int delivered=0;
+        long delivered=0;
         for(var hatch:outputs){
             if(delivered==amount)break;
             var target=hatch.getBlockPos().relative(side);
             if(!panel.getLevel().isLoaded(target) || panel.getLevel().getBlockEntity(target) instanceof EnergyHatchBlockEntity)continue;
             var sink=panel.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK,target,side.getOpposite());
             if(sink==null || !sink.canReceive())continue;
-            int available=extract(hatch,amount-delivered,true);
+            int available=extract(hatch,(int)Math.min(Integer.MAX_VALUE,amount-delivered),true);
             int requested=Math.clamp(sink.receiveEnergy(available,true),0,available);
             int offered=extract(hatch,requested,false);
             if(offered==0)continue;

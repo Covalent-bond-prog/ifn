@@ -14,6 +14,7 @@ public final class IfnCapabilities {
     public static void register(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
                 IfnBlockEntities.NETWORK_ROUTER.get(), (host, context) -> (IInWorldGridNodeHost) host);
+        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,IfnBlockEntities.NETWORK_DNS.get(),(host,side)->host);
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
                 IfnBlockEntities.NETWORK_DHCP.get(), (host, context) -> (IInWorldGridNodeHost) host);
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,

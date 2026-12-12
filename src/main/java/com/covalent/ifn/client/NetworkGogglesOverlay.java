@@ -7,7 +7,10 @@ import net.minecraft.network.chat.Component;
 import com.covalent.ifn.net.NetInfoBuilder;
 import com.covalent.ifn.item.NetworkGogglesItem;
 import com.covalent.ifn.net.AskNetInfoPayload;
-import com.covalent.ifn.net.NetInfoPayload;
+import net.minecraft.Util;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,47 +25,95 @@ import java.util.ArrayList;
 import java.util.List;
 
 
+@net.neoforged.fml.common.EventBusSubscriber(modid = "ifn", value = net.neoforged.api.distmarker.Dist.CLIENT)
 public final class NetworkGogglesOverlay {
+    private static ClientLevel world;
     private static BlockPos lastPos;
-    private static long lastRequest;
     private static int lastPart;
-    private static BlockPos dataPos;
+    private static long lastRequest;
     private static CompoundTag data;
 
+    private record Display(BlockPos pos, int part, ItemStack icon, Panel panel) {}
+    private static Display shown, candidate;
+    private static CompoundTag cachedData;
+    private static BlockState cachedState;
+    private static boolean cachedDetails;
+    private static net.minecraft.core.Direction cachedFace;
+    private static long frameTime;
+    private static float opacity;
+
     public static void accept(BlockPos pos, CompoundTag tag) {
-        dataPos = pos;
-        data = tag;
+        if (world == Minecraft.getInstance().level && pos.equals(lastPos) && lastPart == tag.getInt("targetPart"))
+            data = tag;
+    }
+
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void logout(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        reset();
+        GogglesPanelFade.release();
+    }
+
+    private static void reset() {
+        world = null;
+        shown = candidate = null;
+        cachedState = null;
+        data = cachedData = null;
+        lastPos = null;
+        frameTime = 0;
+        opacity = 0;
+    }
+
+    private static Display target(Minecraft mc, long now) {
+        if (!(mc.player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof NetworkGogglesItem)
+                || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+            lastPos = null;
+            data = cachedData = null;
+            candidate = null;
+            return null;
+        }
+        var pos = hit.getBlockPos();
+        int part = NetInfoBuilder.selectedPart(mc.level.getBlockEntity(pos), hit.getLocation());
+        boolean changed = !pos.equals(lastPos) || lastPart != part;
+        if (changed || now - lastRequest >= 1000L) {
+            if (changed) { candidate = null; data = cachedData = null; }
+            lastPos = pos;
+            lastPart = part;
+            lastRequest = now;
+            PacketDistributor.sendToServer(new AskNetInfoPayload(pos, part));
+        }
+        if (data == null) return null;
+        var state = mc.level.getBlockState(pos);
+        boolean details = mc.player.isShiftKeyDown();
+        if (cachedData != data || cachedState != state || cachedDetails != details || cachedFace != hit.getDirection()) {
+            cachedState = state;
+            cachedData = data;
+            cachedDetails = details;
+            cachedFace = hit.getDirection();
+            Panel panel = buildPanel(mc, pos, data);
+            candidate = panel == null || panel.rows().isEmpty() ? null : new Display(pos, part, new ItemStack(state.getBlock().asItem()), panel);
+        }
+        return candidate;
     }
 
     public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || mc.options.hideGui) {
-            return;
+        if (world != mc.level || mc.options.hideGui || mc.player == null) reset();
+        if (mc.player == null || mc.level == null || mc.options.hideGui) return;
+        world = mc.level;
+        long now = Util.getMillis();
+        long elapsed = frameTime == 0 ? 0 : Math.max(0, now - frameTime);
+        frameTime = now;
+        Display next = target(mc, now);
+        boolean same = next != null && shown != null && next.pos().equals(shown.pos()) && next.part() == shown.part();
+        if (shown == null || same) {
+            shown = next;
+            if (next != null) opacity = Math.min(1f, opacity + elapsed / 160f);
+        } else {
+            opacity = Math.max(0f, opacity - elapsed / 130f);
+            if (opacity == 0) shown = next;
         }
-        if (!(mc.player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof NetworkGogglesItem)) {
-            return;
-        }
-        if (!(mc.hitResult instanceof BlockHitResult hit)) {
-            return;
-        }
-        BlockPos pos = hit.getBlockPos();
-        long now = System.currentTimeMillis();
-        int part = NetInfoBuilder.selectedPart(mc.level.getBlockEntity(pos), hit.getLocation());
-        if (!pos.equals(lastPos) || part != lastPart || now - lastRequest > 1000L) {
-            lastPart = part;
-            PacketDistributor.sendToServer(new AskNetInfoPayload(pos, part));
-            lastPos = pos;
-            lastRequest = now;
-        }
-        if (data == null || !pos.equals(dataPos) || data.getInt("targetPart") != part) {
-            return;
-        }
-
-        Panel panel = buildPanel(mc, pos, data);
-        if (panel == null || panel.rows().isEmpty()) {
-            return;
-        }
-        ItemStack icon = new ItemStack(mc.level.getBlockState(pos).getBlock().asItem());
+        if (shown == null || opacity <= 0) return;
+        Panel panel = shown.panel();
         IfnConfig.GogglesCorner corner = IfnConfig.gogglesCorner();
         int panelHeight = GogglesPanel.height(panel.rows().size());
         int x;
@@ -75,7 +126,12 @@ public final class NetworkGogglesOverlay {
             y = corner.isBottom()
                     ? Math.max(6, graphics.guiHeight() - panelHeight - 6) : 6;
         }
-        GogglesPanel.draw(graphics, mc.font, x, y, icon, panel.title(), panel.rows());
+        float alpha = opacity * opacity * (3f - 2f * opacity);
+        if (alpha >= 1f) {
+            GogglesPanel.draw(graphics, mc.font, x, y, shown.icon(), panel.title(), panel.rows());
+        } else {
+            GogglesPanelFade.draw(graphics, x, y, shown.icon(), panel.title(), panel.rows(), alpha);
+        }
     }
 
     private record Panel(String title, List<Row> rows) {

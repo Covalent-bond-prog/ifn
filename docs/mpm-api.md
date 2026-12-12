@@ -1,0 +1,55 @@
+# LoomOS MPM · Java API v1
+
+An IFN addon registers native LoomScript functions, shell tools and factory endpoints through `RegisterMpmPackagesEvent` on `NeoForge.EVENT_BUS`. The logical server posts this event once at startup, including singleplayer. Compile against the IFN 0.4 JAR and declare IFN as a dependency in your mod metadata. Optional integrations should register only when their owning mod is loaded.
+
+附属模组监听逻辑服务器启动时发出的 `RegisterMpmPackagesEvent`。每个包声明稳定 ID、版本、说明、环境常量和函数列表。仅提供控制接口的方块也可登记为厂内设备，接上工厂线缆后由厂内 DHCP 寻址。注册监听器使用 NeoForge 游戏事件总线。
+
+```java
+import com.covalent.ifn.api.mpm.MpmPackage;
+import com.covalent.ifn.api.mpm.RegisterMpmPackagesEvent;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+
+@EventBusSubscriber(modid = "example")
+public final class ExampleTools {
+    @SubscribeEvent
+    public static void register(RegisterMpmPackagesEvent event) {
+        event.device(ResourceLocation.parse("example:adjustable_machine"));
+        var speed = new MpmPackage.Function("speed", "<ip> <rpm> — set speed",
+                2, 16, true, true, (context, args) -> {
+                    if (!(context.device(args.getFirst()) instanceof AdjustableMachine machine))
+                        throw new IOException("E_MACHINE_TYPE");
+                    long rpm;
+                    try { rpm = Long.parseLong(args.get(1)); }
+                    catch (NumberFormatException e) { throw new IOException("E_SPEED"); }
+                    if (rpm < 0 || rpm > machine.maxRpm()) throw new IOException("E_SPEED");
+                    machine.setRpm(rpm);
+                    machine.setChanged();
+                    return rpm;
+                });
+        event.register(new MpmPackage("example_motor", "1.2.0", "Adjustable motor",
+                Map.of("UNIT", "rpm"), List.of(speed)));
+    }
+}
+```
+
+`AdjustableMachine` represents the addon's own block entity. The function constructor arguments after help are arity, compute units, root-only, expose-as-shell-tool, and handler. Every function is exported by the library. A library-only function uses `shellTool = false`. Shell and script calls pay the declared compute cost, enforce arity and permissions, then run the same handler on the server tick thread. Keep handlers synchronous and short. Inputs are immutable strings. Integer LS values retain all 64 bits in decimal form. A handler returns a string, long, boolean, or null and can report a domain error using `IOException`.
+
+包 ID 与函数名使用小写 ASCII 字母开头，后续可含数字、字母和分隔单词的单下划线。包 ID 全局唯一，建议以自家模组 ID 开头。一个包导出一个库，其版本供 `mpm info` 查询。环境常量使用大写键，工具和常量共用包前缀，例如 `EXAMPLE_MOTOR__SPEED` 与 `EXAMPLE_MOTOR__UNIT`。声明中的重复名称会触发注册错误。示例中前一个 `true` 指需要 root，后一个 `true` 指同时导出 Shell 工具。
+
+| Declaration | Result in LoomOS |
+| --- | --- |
+| Package | `mpm info example_motor` |
+| Shell tool | `example_motor.speed 192.168.0.20 300` |
+| Executable variable | `$EXAMPLE_MOTOR__SPEED 192.168.0.20 300` |
+| Library | `import "/os/lib/mpm/example_motor.mpm" as motor;` |
+| Function | `motor.speed("192.168.0.20", 300);` |
+| Session shorthand | `mpm index`, then e.g. `mpm info @1`, `@1.speed ...`, `import "@1" as motor;` |
+
+MPM builds its catalog from installed server mods. It mounts tool and library descriptors read-only on every boot volume, including existing volumes. Removing an addon and restarting removes its exports. Custom environment values stay on the boot disk. Index numbers follow sorted package IDs for the current mod set. Use `mpm import @1` to generate a stable declaration for a saved script. The standalone `run` interpreter executes these libraries. ME pattern-provider recipes use their own order callback instruction set.
+
+`context.device(ip)` resolves an addressed, loaded endpoint on the invoking factory's local bus at execution time. The addon validates its block entity type, machine state, valid parameter range and any additional machine-specific permissions. The first bundled example, `mek_fission`, adapts Mekanism Generators when present.

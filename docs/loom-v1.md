@@ -358,7 +358,7 @@ step main retry 3 timeout 2400 {
     let stock = me.count(gear);
     if (stock < batch) { craft gear x (batch - stock) timeout 600; }
 
-    let p = bind("type:ifn:assembler").one();
+    let p = bind("ip:192.168.0.7").one();
     if (p.process.busy()) { wait(!p.process.busy(), 400); }
 
     supply p.input with gear x batch timeout 200;

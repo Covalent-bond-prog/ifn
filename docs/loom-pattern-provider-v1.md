@@ -1,21 +1,23 @@
 # LoomScript 样板供应函数库
 
-适用于 Minecraft 1.21.1、NeoForge 21.1.250、AE2 19.2.18。此版可从原生 ME 终端订购 LoomScript 脚本发布的物品。第一次可直接运行系统盘附带的玻璃脚本。
+适用于 Minecraft 1.21.1、NeoForge 21.1.250、AE2 19.2.18。可以从原生 ME 终端订购 LoomScript 脚本发布的物品。系统盘附带一份烧制玻璃的脚本。
 
 ## 在世界里下第一单
 
-1. 在成型集成工厂装入启动盘和至少 2 KiB 的内存卡。用工厂线缆在地板范围内接一座原版熔炉，在炉子里预放燃料。终端的 `devices` 应列出熔炉。示例按方块 ID 选炉，因此这条总线上只放一座 `minecraft:furnace`。多个炉子可以改用 `ip:地址` 或自定义名称。
+1. 在成型集成工厂装入启动盘和至少 2 KiB 的内存卡。用工厂线缆在地板范围内接一座原版熔炉，在炉子里预放燃料。在本厂终端运行 `devices`，记下准备接单的那座熔炉的 IP。用 `nano /os/lib/glass.loom` 打开脚本，把绑定语句里的地址换成这个 IP，按 Ctrl+S 保存。
 2. 接通工厂的 ME 上行，给网络放入沙子，为 AE2 下单准备合成 CPU，并确保工厂在 CPU 接单以后仍有 CU 可用。只用 AE2 合成存储器时，可以用两座独立的合成 CPU，一座跑 ME 订单，另一座给 LoomScript 供算力。池、Neo ECO 或 AdvancedAE 也可按 `compute` 显示的优先级供给算力。
 3. 用机器所有者身份打开 LoomShell，执行 `run /os/lib/glass.loom publish`，再输入 `orders`。看到 `online minecraft:glass` 后就能关闭界面。需要改示例时，可以用 `nano /data/glass.loom` 在 B 盘保存自己的脚本，再发布自己的路径。发布同一目标前先撤下原示例。
 4. 在该网上的 ME 终端选可合成的玻璃并下单。每件消耗一份沙子，执行一次函数。两件会先后烧制两次。产物通过本单交货缓冲回到 AE 的合成流程。
 
 ## 一份完整脚本
 
+在本厂的 LoomShell 输入 `devices`，把下面的示例地址换成用于烧制玻璃的熔炉的 IP。
+
 ```loom
 import "std/pattern_provider" as pp
 
 fn makeGlass(order: pp.Order) -> Int {
-    let furnace = bind("type:minecraft:furnace").one()
+    let furnace = bind("ip:192.168.0.7").one()
     io order.input to furnace.input with "minecraft:sand" x 1 timeout 100
     wait(furnace.output.count("minecraft:glass") >= 1, 400)
     io furnace.output to order.output with "minecraft:glass" x 1 timeout 100
@@ -34,7 +36,7 @@ step publish {
 | --- | --- |
 | `pp.provide("mod:item", matchNbt, make)` | 校验完整注册 ID 和函数名，向 ME 发布默认堆栈，每次生产 1 件。 |
 | `pp.provide(pp.held("mod:item"), matchNbt, make)` | 发布时读取玩家主手中的同 ID 实物作样本。保留药水、附魔、自定义名等组件，取样不扣物品。 |
-| `pp.requires(make,"mod:item",n)` | 声明本次加工的外部原料，AE2 与 Neo ECO 的规划树能看到。每种 1–64 件，最多 16 种。自备原料或从设备取成品的脚本可不声明。 |
+| `pp.requires(make,"mod:item",n)` | 声明本次加工的外部原料，AE2 与 Neo ECO 的规划树能看到。每种 1 至 9223372036854775807 件，最多 16 种。自备原料或从设备取成品的脚本可不声明。 |
 | `order.input`、`order.output` | 本单的真实投料与交货缓冲。只有进入执行派工才取得投料。 |
 | `print order.id`、`print order.target` | 在订单状态中显示工厂订单 UUID 或目标物品显示名，也可以打印字符串。 |
 | `return 1` | 回调成功。收到一件精确产物后尝试交货。缺货显示 `WAIT_OUTPUT`，只有同 ID 的其他变体时显示 `WAIT_COMPONENTS`。 |
@@ -46,7 +48,7 @@ step publish {
 
 | 脚本 | 含义 |
 | --- | --- |
-| `let a = bind("name:玻璃炉").one()` | 在本工厂在线外设中唯一匹配，可选 `type:` 方块 ID、`ip:`、`name:`。零个或多个结果都会报错。 |
+| `let a = bind("ip:192.168.0.7").one()` | 按 IP 选中一台厂内设备。选择器也支持按方块 ID（`type:`）或名称（`name:`）查询。`.one()` 要求结果恰好有一台。 |
 | `io order.input to a.input with "mod:item" x 1 timeout 100` | 使用 ME 本单投料。设备输入默认从上面访问。 |
 | `io a.output.side("east") to b.input.side("north") with "mod:item" x 1 timeout 100` | 设备到设备，明确选择相对方块的世界方向。中转缓冲保留真实物品组件与已转移数量。设备输出默认从下面访问。 |
 | `wait(a.output.count("mod:item") >= 1, 400)` | 轮询设备输出，可以在 `output` 后加 `.side("down")`。 |

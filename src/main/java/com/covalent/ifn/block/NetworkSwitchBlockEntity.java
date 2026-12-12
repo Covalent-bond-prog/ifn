@@ -66,33 +66,16 @@ public class NetworkSwitchBlockEntity extends AENetworkedBlockEntity implements 
     @Override
     public int subnet() {
         if (subnetBase == 0) {
-            subnetBase = pickSubnet();
-            setChanged();
+            subnetBase = availableSubnet();
+            if (subnetBase != 0) setChanged();
         }
         return subnetBase;
     }
 
-    private int pickSubnet() {
-        java.util.Set<Integer> used = new java.util.HashSet<>();
-        var grid = getMainNode().getGrid();
-        if (grid != null) {
-            for (AddressAuthority authority : com.covalent.ifn.factory.ChannelGate.authorities(grid)) {
-                int raw = authority.subnetRaw();
-                if (authority != this && raw != 0) {
-                    used.add(raw);
-                }
-            }
-        }
-        int candidate = (10 << 24) | (1 << 16);
-        while (used.contains(candidate)) {
-            candidate += 1 << 16;
-        }
-        return candidate;
-    }
-
     @Override
     public int nextFreeAddress() {
-        return table.nextFree(subnet());
+        int base=subnet();
+        return base==0 ? 0 : table.nextFree(base, prefixLength());
     }
 
     @Override

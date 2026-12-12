@@ -69,9 +69,9 @@ final class ScriptRpc {
     private Session connect(LoomMachine machine, Job caller, List<Object> args) throws IOException {
         var target =
                 args.size() == 1
-                        ? machine.router().scriptNetwork().tunnel(string(args.getFirst()))
+                        ? machine.router().scriptNetwork().tunnel(string(args.getFirst()),machine)
                         : new ScriptNetworkConfig.Endpoint(
-                                LoomPing.ipv4(string(args.getFirst())),
+                                com.covalent.ifn.block.DnsServerBlockEntity.resolve(machine.mainGrid(),string(args.getFirst())),
                                 ScriptNetworkConfig.name(string(args.get(1))),
                                 ScriptNetworkConfig.version(display(args.get(2))));
         var router = ScriptNetworkConfig.resolve(machine, target.address());
@@ -306,6 +306,14 @@ final class ScriptRpc {
     void remove(Job job) {
         servers.values().removeIf(v -> v == job);
         sessions.removeIf(s -> s.client == job || s.server == job);
+    }
+
+    void forgetMachine(UUID machine, int tick) {
+        for (Request request : List.copyOf(pending.values())) {
+            if (machine.equals(request.session.client.machine) || machine.equals(request.session.server.machine))
+                finish(request, null, "E_SESSION", tick);
+        }
+        receipts.keySet().removeIf(receipt -> machine.equals(receipt.machine()) || machine.equals(receipt.key().machine()));
     }
 
     private static Object copy(Object value) {

@@ -2,7 +2,7 @@
 navigation:
   title: Factory Floor
   icon: ifn:factory_floor
-  parent: index.md
+  parent: ifn:index.md
   position: 11
 item_ids:
   - ifn:factory_floor
@@ -10,7 +10,7 @@ item_ids:
 
 # Factory Floor
 
-Start with **16 blocks** in a solid 4×4 square. This is the smallest square that fits the [factory controller](controller.md). Build the controller at one end.
+The floor marks the space in which the factory looks for equipment. A [controller](controller.md) needs a footprint four blocks wide and two deep. The smallest square floor that fits it is **4×4**, or 16 floor blocks. The controller can sit at an edge as long as all eight positions underneath belong to that floor. The orange outline marks its footprint.
 
 <GameScene zoom="3" interactive={true}>
   <ImportStructure src="../assets/assemblies/factory_floor.snbt" pos="0 0 0" />
@@ -29,3 +29,7 @@ Hold a floor block and **Shift** while aiming at an outside face or the top of a
 The factory covers the first eight blocks above the floor. A 4×4 floor gives a 4×8×4 work area. Every part of a multiblock device must fit inside. Connect its factory cable to the floor or controller.
 
 Wear Network Engineer Goggles and look at a floor block to read the side length, origin and working volume. If the floor is invalid, check for stray edge blocks and holes.
+
+## Recipes
+
+<RecipesFor id="ifn:factory_floor" />

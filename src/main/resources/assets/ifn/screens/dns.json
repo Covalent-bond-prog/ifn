@@ -1,0 +1,95 @@
+{
+  "generatedBackground": {
+    "width": 236,
+    "height": 219
+  },
+  "helpTopic": "ifn:network/dns.md",
+  "palette": {
+    "DEFAULT_TEXT_COLOR": "#413f54",
+    "MUTED_TEXT_COLOR": "#878fa5",
+    "SELECTION_COLOR": "#ace9ff",
+    "TEXTFIELD_PLACEHOLDER": "#dedfe3",
+    "TEXTFIELD_SELECTION": "#FF0000FF",
+    "TEXTFIELD_ERROR": "#FF1900",
+    "TEXTFIELD_TEXT": "#f2f2f2",
+    "ERROR": "#CE2401"
+  },
+  "text": {
+    "dialog_title": {
+      "position": {
+        "left": 8,
+        "top": 6
+      }
+    },
+    "domain": {
+      "position": {
+        "left": 9,
+        "top": 21
+      }
+    },
+    "host": {
+      "position": {
+        "left": 9,
+        "top": 62
+      }
+    },
+    "ip": {
+      "position": {
+        "left": 104,
+        "top": 62
+      }
+    },
+    "state": {
+      "position": {
+        "left": 162,
+        "top": 6
+      }
+    },
+    "page": {
+      "position": {
+        "left": 111,
+        "top": 160
+      }
+    },
+    "notice": {
+      "position": {
+        "left": 8,
+        "top": 183
+      },
+      "maxWidth": 220
+    }
+  },
+  "widgets": {
+    "verticalToolbar": { "left": 3, "top": 1 },
+    "add": {
+      "left": 8,
+      "top": 155,
+      "width": 78,
+      "height": 16
+    },
+    "previous": {
+      "left": 88,
+      "top": 155,
+      "width": 20,
+      "height": 16
+    },
+    "next": {
+      "left": 147,
+      "top": 155,
+      "width": 20,
+      "height": 16
+    },
+    "reload": {
+      "left": 79,
+      "top": 197,
+      "width": 80,
+      "height": 16
+    },
+    "save": {
+      "left": 166,
+      "top": 197,
+      "width": 60,
+      "height": 16
+    }
+  }
+}

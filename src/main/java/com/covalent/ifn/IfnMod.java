@@ -75,6 +75,7 @@ public final class IfnMod {
             block.attachBlockEntity(IfnBlockEntities.ROOT_CONTROLLER_UNIT.get());
             LOGGER.info("[IFN] root controller unit bound to its block entity type");
         }
+        ((com.covalent.ifn.block.DnsServerBlock) IfnBlocks.NETWORK_DNS.get()).bind();
         if (IfnBlocks.NETWORK_DHCP.get() instanceof DhcpBlock block) {
             block.bindBlockEntity();
             LOGGER.info("[IFN] network dhcp block bound to its block entity type");
@@ -167,7 +168,7 @@ public final class IfnMod {
         registrar.playToServer(SetDhcpPayload.TYPE, SetDhcpPayload.STREAM_CODEC, IfnMod::handleSetDhcp);
         registrar.playToClient(DhcpConfigPayload.TYPE, DhcpConfigPayload.STREAM_CODEC, IfnMod::handleDhcpConfig);
         registrar.playToServer(AskRouterPayload.TYPE, AskRouterPayload.STREAM_CODEC, IfnMod::handleAskRouter);
-        registrar.playToServer(RouterActionPayload.TYPE, RouterActionPayload.STREAM_CODEC, IfnMod::handleRouterAction);
+        registrar.versioned("2").playToServer(RouterActionPayload.TYPE, RouterActionPayload.STREAM_CODEC, IfnMod::handleRouterAction);
         registrar.playToClient(RouterConfigPayload.TYPE, RouterConfigPayload.STREAM_CODEC, IfnMod::handleRouterConfig);
     }
 
@@ -201,14 +202,15 @@ public final class IfnMod {
             if (!(player.serverLevel().getBlockEntity(payload.pos()) instanceof NetworkRouterBlockEntity router)) {
                 return;
             }
+            if (!(player.containerMenu instanceof com.covalent.ifn.menu.RouterMenu menu) || menu.getHost() != router || !menu.stillValid(player)) return;
             String notice;
-            switch (payload.action()) {
+            try { switch (payload.action()) {
                 case RouterActionPayload.ACTION_SET_SUBNET -> {
                     if (payload.subnet() == 0) {
                         notice = "网段不能为空";
                     } else {
-                        router.setSubnet(payload.subnet());
-                        notice = "网段已保存；旧租约若不在新网段里将不再放行";
+                        router.setSubnet(payload.subnet(), payload.prefix());
+                        notice = "已保存 " + DeviceAddress.text(router.subnet()) + "/" + router.prefixLength();
                     }
                 }
                 case RouterActionPayload.ACTION_CLEAR_ALL -> {
@@ -220,12 +222,12 @@ public final class IfnMod {
                     notice = "已释放 " + DeviceAddress.macText(payload.mac()) + "；它需要重新分配地址";
                 }
                 case RouterActionPayload.ACTION_AUTO_SUBNET -> {
-                    router.setSubnet(0);
+                    router.setSubnet(0,16);
                     int picked = router.subnet();
-                    notice = "已领取网段 " + DeviceAddress.text(picked) + "/" + router.prefixLength();
+                    notice = picked == 0 ? "没有可领取的 /16 网段" : "已领取网段 " + DeviceAddress.text(picked) + "/" + router.prefixLength();
                 }
                 default -> notice = "未知操作";
-            }
+            } } catch (IllegalArgumentException | ArithmeticException ex) { notice = ex.getMessage(); }
             var grid = router.getMainNode().getGrid();
             if (grid != null) {
                 grid.getPathingService().repath();

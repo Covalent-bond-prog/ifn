@@ -1,8 +1,7 @@
 {
-  "parent": "ifn:block/factory_shell",
+  "loader": "ifn:factory_floor",
+  "parent": "ifn:block/factory_floor_base",
   "textures": {
-    "front": "ifn:block/floor_service_edge",
-    "top": "ifn:block/factory_floor",
-    "back": "ifn:block/rack_back"
+    "edges": "ifn:block/floor_edges"
   }
 }

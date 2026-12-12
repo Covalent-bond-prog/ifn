@@ -42,14 +42,28 @@ public final class FactoryVolumes {
             if (Files.exists(image) && Files.size(image) > 0) {
                 return true;
             }
-            ByteBuffer buffer = ByteBuffer.allocate(HEADER_BYTES).order(ByteOrder.BIG_ENDIAN);
-            buffer.put(MAGIC);
-            buffer.putInt(FORMAT_VERSION);
-            buffer.putLong(capacity);
-            Files.write(image, buffer.array());
+            Files.write(image, header(capacity));
             return true;
         } catch (IOException e) {
             return false;
+        }
+    }
+
+    private static byte[] header(long capacity) {
+        return ByteBuffer.allocate(HEADER_BYTES).order(ByteOrder.BIG_ENDIAN)
+                .put(MAGIC).putInt(FORMAT_VERSION).putLong(capacity).array();
+    }
+
+    public static void restoreBootImage(Path image, long capacity) throws IOException {
+        Files.createDirectories(image.getParent());
+        Path temporary = Files.createTempFile(image.getParent(), ".boot-", ".tmp");
+        try {
+            Files.write(temporary, header(capacity), java.nio.file.StandardOpenOption.WRITE,
+                    java.nio.file.StandardOpenOption.SYNC);
+            Files.move(temporary, image, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temporary);
         }
     }
 

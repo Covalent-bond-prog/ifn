@@ -66,6 +66,7 @@ final class NanoCompletion {
                     Map.entry("me", List.of("count", "has")),
                     Map.entry("vm", List.of("alloc", "address", "free", "readU8", "writeU8")),
                     Map.entry("net", List.of("listen", "connect")),
+                    Map.entry("env", List.of("get")),
                     Map.entry("server", List.of("handle", "serve")),
                     Map.entry("session", List.of("request", "close")),
                     Map.entry("transfer", List.of("item", "fluid", "chemical", "energy")),
@@ -73,7 +74,7 @@ final class NanoCompletion {
                     Map.entry("pattern_provider", List.of("provide", "requires", "held", "Order")),
                     Map.entry("Order", List.of("id", "target", "input", "output")));
     private static final List<String> LIBS =
-            List.of("std/net", "std/transfer", "std/sequence", "std/pattern_provider");
+            List.of("std/net", "std/env", "std/transfer", "std/sequence", "std/pattern_provider");
     private final LinkedHashMap<String, Def> symbols = new LinkedHashMap<>();
     private final Map<String, List<String>> classes = new HashMap<>();
     private final Map<String, Def> methods = new HashMap<>();
@@ -481,6 +482,11 @@ final class NanoCompletion {
 
     List<Choice> choices(
             List<String> keywords, List<String> paths, EditorDeviceInfo info, boolean explicit) {
+        return choices(keywords, paths, info, explicit, Map.of());
+    }
+
+    List<Choice> choices(List<String> keywords, List<String> paths, EditorDeviceInfo info, boolean explicit,
+                         Map<String,Map<String,String>> extensions) {
         var choices = new LinkedHashMap<String, Choice>();
         String prefix = context.prefix;
         switch (context.mode) {
@@ -555,6 +561,18 @@ final class NanoCompletion {
                     if (type.isEmpty()
                             && List.of("me", "vm", "math", "time", "item", "resource", "log")
                                     .contains(expr)) type = expr;
+                    if (type.endsWith(".mpm") || type.startsWith("@")) {
+                        String pkg = type;
+                        if (type.endsWith(".mpm")) pkg = type.substring(0, type.length() - 4);
+                        else {
+                            try {
+                                int i = Integer.parseInt(type.substring(1)) - 1;
+                                var ids = extensions.keySet().stream().sorted().toList();
+                                pkg = i >= 0 && i < ids.size() ? ids.get(i) : "";
+                            } catch (NumberFormatException ignored) { pkg = ""; }
+                        }
+                        extensions.getOrDefault(pkg, Map.of()).forEach((name, doc) -> add(choices, name, "mpm_function", doc));
+                    }
                     for (String method : MEMBERS.getOrDefault(type, List.of()))
                         add(choices, method, type + "." + method, "");
                     for (String member : classes.getOrDefault(type, List.of())) {

@@ -1,5 +1,8 @@
 package com.covalent.ifn.registry;
 
+import appeng.api.orientation.IOrientationStrategy;
+import appeng.api.orientation.OrientationStrategies;
+import appeng.block.AEBaseBlock;
 import com.covalent.ifn.IfnMod;
 import com.covalent.ifn.block.DhcpBlock;
 import com.covalent.ifn.block.FactoryControllerPanelBlock;
@@ -111,12 +114,18 @@ public final class IfnBlocks {
 
     public static final Supplier<Block> NETWORK_SWITCH = BLOCKS.register("network_switch", NetworkSwitchBlock::new);
 
+    public static final Supplier<Block> NETWORK_DNS = BLOCKS.register("network_dns", com.covalent.ifn.block.DnsServerBlock::new);
     public static final Supplier<Block> NETWORK_DHCP = BLOCKS.register("network_dhcp", DhcpBlock::new);
 
     private static Supplier<Block> machine(String name) {
-        return BLOCKS.register(name, () -> new Block(BlockBehaviour.Properties.of()
+        return BLOCKS.register(name, () -> new AEBaseBlock(BlockBehaviour.Properties.of()
                 .strength(3.5F, 8.0F)
-                .sound(SoundType.METAL)));
+                .sound(SoundType.METAL)) {
+            @Override
+            public IOrientationStrategy getOrientationStrategy() {
+                return OrientationStrategies.horizontalFacing();
+            }
+        });
     }
 
     private static Supplier<Block> part(String name) {

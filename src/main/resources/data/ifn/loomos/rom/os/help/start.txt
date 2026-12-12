@@ -1,9 +1,15 @@
 help
+mpm index
+mpm list
+mpm tools
+env
 run /os/lib/hello.ls
 ps
 ps <job-id>
 kill <job-id>
-ping <IPv4>
+resolve <domain-name>
+ping <IPv4 or domain-name>
+ping localhost
 firewall list
 route list
 tunnel list
@@ -25,6 +31,8 @@ nano /data/refill.loom
 Tab: complete   Ctrl+S: save   Ctrl+X: exit editor
 dmesg
 cancel
+devices
+nano /os/lib/glass.loom  (replace the sample IP with your machine’s LAN address)
 run /os/lib/glass.loom publish
 orders
 unpublish /os/lib/glass.loom
@@ -36,5 +44,9 @@ power
 power output on
 power send north 256
 power reserve-first off
+devices
+nano /os/lib/sequence.loom  (replace the sample IP with your machine’s LAN address)
 run /os/lib/sequence.loom publish
 std/sequence: faces(device), physical(device,"north"), put(device,face,item), take(device,face,item)
+
+factory-reset (local owner only; review scope, then factory-reset --confirm to reset A and credentials; B is preserved)

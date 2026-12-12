@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "ifn:block/network_dhcp"
+    },
+    "facing=east": {
+      "model": "ifn:block/network_dhcp",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ifn:block/network_dhcp",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ifn:block/network_dhcp",
+      "y": 270
     }
   }
 }

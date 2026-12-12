@@ -44,12 +44,13 @@ public record DeviceAddress(int address, int prefix, int gateway, long mac) {
     }
 
     public static int parse(String text) {
-        String[] parts = text.trim().split("\\.");
+        String[] parts = text.trim().split("\\.", -1);
         if (parts.length != 4) {
             throw new IllegalArgumentException("需要四段，例如 10.0.0.5");
         }
         int value = 0;
         for (String part : parts) {
+            if (part.isEmpty() || part.length()>3 || !part.chars().allMatch(c -> c>='0' && c<='9')) throw new IllegalArgumentException("IPv4: 0..255");
             int octet;
             try {
                 octet = Integer.parseInt(part);

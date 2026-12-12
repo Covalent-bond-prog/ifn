@@ -47,6 +47,7 @@ public final class LoomScriptChecks implements LoomScript.Runtime {
 
     public static void main(String[] args) throws Exception {
         var checks = new LoomScriptChecks();
+        com.covalent.ifn.sequence.SequenceBatchChecks.run();
         try (var in =
                 LoomScriptChecks.class.getResourceAsStream(
                         "/data/ifn/loomos/rom/os/lib/hello.ls")) {
@@ -79,9 +80,15 @@ public final class LoomScriptChecks implements LoomScript.Runtime {
                 io "source" to "dest" with "minecraft:iron_ingot" x 2 timeout 20;
                 supply "dest" with "minecraft:iron_ingot" x 3;
                 craft "minecraft:glass" x 4;
+                io "source" to "dest" with "minecraft:sand" x 9223372036854775807;
+                supply "dest" with "minecraft:glass" x 4294967296;
+                craft "minecraft:glass" x 4097;
                 """,
                 "io source dest minecraft:iron_ingot 2 20",
                 "supply null dest minecraft:iron_ingot 3 200",
-                "craft null null minecraft:glass 4 200");
+                "craft null null minecraft:glass 4 200",
+                "io source dest minecraft:sand 9223372036854775807 200",
+                "supply null dest minecraft:glass 4294967296 200",
+                "craft null null minecraft:glass 4097 200");
     }
 }

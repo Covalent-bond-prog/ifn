@@ -27,13 +27,25 @@ item_ids:
 
 Build the [floor](floor.md) and [controller](controller.md). The floor defines the work area. Factory cables connect machines to the internal LAN. The factory router's WAN port faces the parent network. All sixteen factory cable colors interconnect, so you can use color to label production lines.
 
-## Connect your first device
+## Following a cable to its device
 
 1. Touch a cable to the floor or controller inside the work area. Extend or branch the cable in any of the six directions. A machine may touch its end or side.
 2. A visible cable arm indicates a compatible face. Check that the cable run has an anchor, then check the machine face, power and factory DHCP.
-3. Run `devices` at a panel. Find the machine's local IP, then try `inspect 192.168.0.7 east`, substituting its address.
+3. Run `devices` at a panel. Find the machine's local IP and use `inspect <local-IP> <side>` to read the slots or other capabilities on the selected world face.
 4. If the machine appears but has no visible item slots, check its side configuration against world directions. If it is absent, check the cable, work area and address.
 
-The controller supplies **1024 local channels**. An Overload Matrix uses 27 channels and exposes one address at its core. L3/L6/L9/MAX factory routers provide **8/16/32/128** forwarding slots. Local scripts can bind healthy LAN endpoints. Parent-network access also needs an uplink.
+## Local channels, addresses and uplink slots
+
+Each factory has its own `192.168.0.0/24`. The controller uses `.1`, the drive `.2`, memory `.3`, DHCP `.4`, input power `.5` and output power `.6`. Peripheral leases start at `.7` by default. Two factories can each have a machine at the same local address. A local script sees its own machine. To reach the other factory, use [its WAN interface](../loom/network.md).
+
+The controller supplies **1024 local channels**. L3/L6/L9/MAX factory routers provide **8/16/32/128** forwarding slots. Local scripts can bind healthy LAN endpoints. Parent-network access also needs an uplink.
 
 Give a Neo ECO computing subsystem its own [pool connector](../network/pool.md). Bind the connector to the main network's pool controller and run `compute` in the factory to check its contribution.
+
+Addressed members take forwarding slots. The controller itself is the gateway and uses no slot. When a machine has a LAN address but reports a missing uplink, check the router’s WAN connection and occupied forwarding slots. Enlarging the DHCP pool only makes more addresses available.
+
+## Factory cable recipes
+
+The white cable is shown below. Use ME Covered Cable of the matching color for the other variants.
+
+<RecipesFor id="ifn:factory_cable" />

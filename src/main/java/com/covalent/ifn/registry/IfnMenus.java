@@ -13,6 +13,7 @@ public final class IfnMenus {
     public static final DeferredRegister<MenuType<?>> MENUS =
             DeferredRegister.create(Registries.MENU, IfnMod.MODID);
 
+    public static final Supplier<MenuType<com.covalent.ifn.menu.DnsMenu>> DNS = MENUS.register("dns", () -> com.covalent.ifn.menu.DnsMenu.TYPE);
     public static final Supplier<MenuType<DhcpMenu>> DHCP = MENUS.register("dhcp", () -> DhcpMenu.TYPE);
     public static final Supplier<MenuType<RouterMenu>> ROUTER = MENUS.register("router", () -> RouterMenu.TYPE);
     public static final Supplier<MenuType<com.covalent.ifn.menu.MemorySlotMenu>> MEMORY_SLOT =

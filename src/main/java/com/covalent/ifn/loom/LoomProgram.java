@@ -11,12 +11,12 @@ import net.minecraft.world.item.Items;
 
 public record LoomProgram(Map<String,List<Op>> functions, List<Export> exports) {
     public enum Code { BIND, SEND, COLLECT, STAGE, FORWARD, WAIT, PRINT, RETURN, SEQUENCE_FACES, SEQUENCE_PHYSICAL, SEQUENCE_PUT, SEQUENCE_TAKE }
-    public record Op(Code code, String variable, String selector, net.minecraft.core.Direction face, Item item, int count, int timeout, String result) {
-        public Op(Code code,String variable,String selector,net.minecraft.core.Direction face,Item item,int count,int timeout) {
+    public record Op(Code code, String variable, String selector, net.minecraft.core.Direction face, Item item, long count, int timeout, String result) {
+        public Op(Code code,String variable,String selector,net.minecraft.core.Direction face,Item item,long count,int timeout) {
             this(code,variable,selector,face,item,count,timeout,"");
         }
     }
-    public record Export(String handler, Item item, boolean sample, boolean exact, Map<Item,Integer> inputs) {}
+    public record Export(String handler, Item item, boolean sample, boolean exact, Map<Item,Long> inputs) {}
 
     public static LoomProgram compile(String source) throws IOException {
         return new Parser(source).compile();
@@ -29,7 +29,7 @@ public record LoomProgram(Map<String,List<Op>> functions, List<Export> exports) 
         private final String source;
         private String word, alias, order, sequence;
         private final Map<String,List<Op>> functions = new LinkedHashMap<>();
-        private final Map<String,Map<Item,Integer>> materials = new HashMap<>();
+        private final Map<String,Map<Item,Long>> materials = new HashMap<>();
         private final List<Export> exports = new ArrayList<>();
         private Op continuation;
         private final Set<String> numbers = new HashSet<>();
@@ -63,8 +63,11 @@ public record LoomProgram(Map<String,List<Op>> functions, List<Export> exports) 
             String value=word.substring(1,word.length()-1); advance(); return value;
         }
         private int number(int min,int max) throws IOException {
+            return (int) number((long) min, (long) max);
+        }
+        private long number(long min,long max) throws IOException {
             try {
-                int value=Integer.parseInt(word);
+                long value=Long.parseLong(word);
                 if(value<min || value>max) throw error("number outside "+min+".."+max);
                 advance(); return value;
             } catch(NumberFormatException e) { throw error("expected integer"); }
@@ -137,7 +140,7 @@ public record LoomProgram(Map<String,List<Op>> functions, List<Export> exports) 
                 String face=reference?"$"+name():word.startsWith("\"")?string():Integer.toString(number(1,36));
                 if(!reference && (com.covalent.ifn.sequence.SequenceRecipes.face(face)<1 || com.covalent.ifn.sequence.SequenceRecipes.face(face)>36))throw error("invalid face");
                 expect(",");Item item=item();
-                int count=take(",")?number(1,64):1;
+                long count=take(",")?number(1,Long.MAX_VALUE):1;
                 expect(")");
                 return new Op(code,dev,face,null,item,count,1200);
             }
@@ -145,7 +148,7 @@ public record LoomProgram(Map<String,List<Op>> functions, List<Export> exports) 
                 String var=varName; expect("bind"); expect("("); String selector=string();
                 expect(")"); expect("."); expect("one"); expect("("); expect(")");
                 if(var.equals(order) || !devices.add(var)) throw error("duplicate binding");
-                if(!selector.matches("(name|ip|type):.+")) throw error("unknown selector "+selector);
+                if(!selector.matches("(name|ip|dns|type):.+")) throw error("unknown selector "+selector);
                 return new Op(Code.BIND,var,selector,null,null,0,0);
             }
             if(take("print")) {
@@ -161,7 +164,7 @@ public record LoomProgram(Map<String,List<Op>> functions, List<Export> exports) 
                 expect("("); String var=device(); expect("."); expect("output"); expect("."); var face=net.minecraft.core.Direction.DOWN;
                 if(take("side")) { face=side(); expect("."); }
                 expect("count"); expect("(");
-                Item item=item(); expect(")"); expect(">="); int count=number(1,64); expect(","); int timeout=number(1,72000);
+                Item item=item(); expect(")"); expect(">="); long count=number(1,Long.MAX_VALUE); expect(","); int timeout=number(1,72000);
                 expect(")"); return new Op(Code.WAIT,var,"",face,item,count,timeout);
             }
             expect("io");
@@ -176,7 +179,7 @@ public record LoomProgram(Map<String,List<Op>> functions, List<Export> exports) 
                     nextFace=optionalSide(net.minecraft.core.Direction.UP); code=Code.STAGE;
                 }
             }
-            expect("with"); Item item=item(); expect("x"); int count=number(1,64);
+            expect("with"); Item item=item(); expect("x"); long count=number(1,Long.MAX_VALUE);
             int timeout=take("timeout")?number(1,72000):200;
             if(next!=null) continuation=new Op(Code.FORWARD,next,"",nextFace,item,count,timeout);
             return new Op(code,var,"",face,item,count,timeout);
@@ -194,7 +197,7 @@ public record LoomProgram(Map<String,List<Op>> functions, List<Export> exports) 
             expect(alias); expect(".");
             if(take("requires")) {
                 expect("("); String handler=handler(); expect(","); Item item=item(); expect(",");
-                int amount=number(1,64); expect(")");
+                long amount=number(1,Long.MAX_VALUE); expect(")");
                 var inputs=materials.computeIfAbsent(handler,k->new LinkedHashMap<>());
                 if(inputs.size()>=16 || inputs.putIfAbsent(item,amount)!=null) throw error("duplicate or excessive material");
             } else {

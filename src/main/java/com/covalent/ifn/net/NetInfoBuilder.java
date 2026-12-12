@@ -109,10 +109,12 @@ public final class NetInfoBuilder {
             data.putInt("poolConnectors", pool.boundConnectorCount());
             data.putInt("poolConnected", pool.connectedCount());
             int budget = 0, occupiedSlots = 0, demand = 0;
+            var countedLans = new java.util.HashSet<IGrid>();
             for (var member : pool.loadedConnectors()) {
                 if (!member.onlineInPool()) continue;
-                var admission = member.admission();
                 budget += member.poolBudget();
+                if (!countedLans.add(member.subnet())) continue;
+                var admission = member.admission();
                 occupiedSlots += admission.occupied();
                 demand = (int) Math.min(Integer.MAX_VALUE, (long) demand + admission.demand());
             }
@@ -135,7 +137,7 @@ public final class NetInfoBuilder {
             for (var candidate : grid.getMachines(PoolConnectorBlockEntity.class)) {
                 if (candidate.subnet() == grid && candidate.getMainNode().getGrid() != grid) {
                     connector = candidate;
-                    break;
+                    if (candidate.onlineInPool()) break;
                 }
             }
         }
@@ -157,7 +159,8 @@ public final class NetInfoBuilder {
             var head = connector.controller();
             data.putBoolean("pooledDevice", !own);
             data.putBoolean("pooledDeviceInPool", admitted);
-            data.putInt("poolBudget", connector.poolBudget());
+            int sharedBudget = connector.sharedBudget();
+            data.putInt("poolBudget", sharedBudget > 0 ? sharedBudget : connector.poolBudget());
             var admission = connector.admission();
             data.putInt("poolOccupied", connector.onlineInPool() ? admission.occupied() : 0);
             data.putInt("poolDemand", admission.demand());

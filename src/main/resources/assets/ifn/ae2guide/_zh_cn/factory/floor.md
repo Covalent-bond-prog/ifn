@@ -2,7 +2,7 @@
 navigation:
   title: 工厂地板
   icon: ifn:factory_floor
-  parent: index.md
+  parent: ifn:index.md
   position: 11
 item_ids:
   - ifn:factory_floor
@@ -10,7 +10,7 @@ item_ids:
 
 # 工厂地板
 
-一片连续的地板划定工厂的作业范围。先用 **16 块**铺出 4×4 的实心正方形，再在一端搭[集成工厂控制器](controller.md)。这是能完整承托控制器的最小正方形。
+工厂从脚下这片地板确定哪些位置可以安装设备。控制器底面占四格宽、两格深，因此能托住它的最小厂区是 **4×4** 的实心正方形，共用 16 块地板。[控制器](controller.md)可以靠边放，只要底下八格都属于同一片地板。图中橙框标出了它的占地。
 
 <GameScene zoom="3" interactive={true}>
   <ImportStructure src="../assets/assemblies/factory_floor.snbt" pos="0 0 0" />
@@ -29,3 +29,7 @@ item_ids:
 从地板往上数，第 1 至第 8 格都在作业高度内。4×4 地板可覆盖 4×8×4 格。要将多方块设备接入工厂，设备的所有部件都要在作业区内；让工厂线缆紧贴设备，并接到地板或控制器。
 
 戴上网络工程师眼镜，对准任意一格地板，即可读取边长、起始坐标和作业空间。眼镜显示地板不合法时，先检查有没有多铺在边缘的一格，再检查内部空洞。
+
+## 配方
+
+<RecipesFor id="ifn:factory_floor" />

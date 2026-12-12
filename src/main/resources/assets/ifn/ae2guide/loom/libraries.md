@@ -10,31 +10,11 @@ item_ids:
 
 # LoomScript Namespaces and Libraries
 
-Load your own library with `import "/data/tools.ls" as tools;` and call its top-level functions as `tools.functionName(...)`. A job initializes each file once. For requests between factories, import `"std/net" as net` and see the [two-factory walkthrough](network.md). In a standalone job, `std/sequence` takes ingredients from the main ME network and sends results back there. Order callbacks use the buffers for their own order.
+In `math.max`, `math` is the namespace and `max` is one of its functions. The shell can evaluate `print math.max(3, 8)` directly. A script names an extension library with `import` and gives it a local name with `as`. After `import "std/sequence" as sq`, for instance, `sq.faces(m)` asks assembler `m` how many logical faces it has.
 
-## Factory port transfers
+Load your own library with `import "/data/tools.ls" as tools;` and call its top-level functions as `tools.functionName(...)`. A job initializes each file once. For requests between factories, import `"std/net" as net` and see the [cross-factory communication reference](network.md). In a standalone job, `std/sequence` takes ingredients from the main ME network and sends results back there. Order callbacks use the buffers for their own order.
 
-Import `std/transfer` in a standalone job. For example, once an Electrolytic Separator and a Purifying Factory have local addresses, transfer oxygen from the separator's output to the factory's chemical input. Side names follow world directions and must match each machine's configuration.
-
-```js
-import "std/transfer" as tx;
-let separator = bind("ip:192.168.0.20").one();
-let purifier = bind("ip:192.168.0.21").one();
-let moved = tx.chemical(separator.output.side("east"), purifier.input.side("up"), "mekanism:oxygen", 1000);
-```
-
-| Function | Unit |
-| --- | --- |
-| `tx.item(from, to, id, amount)` | Items |
-| `tx.fluid(from, to, id, amount)` | mB |
-| `tx.chemical(from, to, id, amount)` | mB, using the Applied Mekanistics storage adapter |
-| `tx.energy(from, to, amount)` | FE. Both endpoints must be device faces. |
-
-All four accept **1 to 9223372036854775807**. Pass the maximum to move as much as possible in this call. All jobs in one factory share its memory-card bandwidth for items, fluids and chemicals each tick. One unit moves one item or 1000 mB. Four 256K cards give 1024 items or 1024000 mB per tick. Mixed transfers consume only the amount delivered. Idle calls and rejected quantities use no bandwidth.
-
-Energy transfers negotiate the FE available at both faces, including the remaining throughput of any energy hatch. Draconic Evolution OP ports support native 64-bit amounts. A standard NeoForge FE port accepts the quantity its integer interface can represent in one call.
-
-The return value is the actual amount moved. An empty source or full destination returns zero, so the script can move on. Use `me` for the main item, fluid or chemical inventory. Use a selector such as `bind("pos:-38,-58,157").one()` to find an addressed local machine by world coordinates.
+The ordinary `io`, `supply`, and `craft` statements and order declarations using `pp.requires` also accept positive signed 64-bit quantities. Moving an item restarts the transfer timeout. The `craft` timeout covers planning and delivery together. On recovery or router removal, buffered items exceeding 36 stacks of one kind per buffer are packed in an extract-only ME Order Recovery Cell. Put it in an ME Drive to retrieve them.
 
 ## Queries in the shell
 
@@ -66,7 +46,7 @@ Loose matching allows collection by item ID. ME still requires the requested sta
 
 ## Sequence assembly library
 
-Add `import "std/sequence" as sq` below the pattern provider import. Bind a machine with `let m = bind("type:ifn:sequence_basic").one()`, then call the following functions in the callback.
+Add `import "std/sequence" as sq` below the pattern provider import. Find the assembler’s LAN address with `devices` and substitute it in `let m = bind("ip:192.168.0.7").one()`, then call the following functions in the callback.
 
 | Expression | Purpose |
 | --- | --- |
@@ -77,4 +57,36 @@ Add `import "std/sequence" as sq` below the pattern provider import. Bind a mach
 
 Use `inspect` to query the fluid, FE and chemical capabilities that a device exposes. ME inventory uses native resource keys. The item operations above move stacks, including packages as intact items.
 
-Both transfer calls in the sequence library accept an optional fourth integer (1–64), defaulting to one. For example, `sq.put(m, "alpha", "ae2:printed_silicon", 4)` feeds four silicon and `sq.take(m, "beta", "ifn:memory_card_1k", 2)` collects two unstackable cards in succession. Each ME pattern order still requests one target. Leave intermediate products for later orders or use `recover` to reclaim surplus buffered items.
+Both sequence calls accept an optional fourth argument from 1 to 9223372036854775807, defaulting to one. A put must fit the current assembly step. The assembler selects its automatic parallel multiplier from the full first-step request, even if the memory cards deliver it over several ticks. For example, `sq.put(m, "alpha", "ae2:printed_silicon", 4)` feeds four silicon and `sq.take(m, "beta", "ifn:memory_card_1k", 2)` collects two unstackable cards in succession. Each ME pattern order still requests one target. Leave intermediate products for later orders or use `recover` to reclaim surplus buffered items.
+
+## Factory port transfers
+
+Import `std/transfer` in a standalone job. For example, once an Electrolytic Separator and a Purifying Factory have local addresses, transfer oxygen from the separator's output to the factory's chemical input. Read both addresses from `devices` and replace the two IPs below. Read the actual output and input faces from the machines and replace `east` and `up`.
+
+<ifn:CodeBlock label="LoomScript">
+
+```js
+import "std/transfer" as tx;
+let separator = bind("ip:192.168.0.20").one();
+let purifier = bind("ip:192.168.0.21").one();
+let moved = tx.chemical(separator.output.side("east"), purifier.input.side("up"), "mekanism:oxygen", 1000);
+```
+
+</ifn:CodeBlock>
+
+| Function | Unit |
+| --- | --- |
+| `tx.item(from, to, id, amount)` | Items |
+| `tx.fluid(from, to, id, amount)` | mB |
+| `tx.chemical(from, to, id, amount)` | mB, using the Applied Mekanistics storage adapter |
+| `tx.energy(from, to, amount)` | FE. Both endpoints must be device faces. |
+
+All four accept **1 to 9223372036854775807**. Pass the maximum to move as much as possible in this call. Standalone IO, sequence calls, pattern orders and transfer jobs in one factory share its memory-card bandwidth for items, fluids and chemicals each tick. Each 1K of installed memory provides one item or 1000 mB per tick. Four 256K cards give 1024 items or 1024000 mB per tick. Mixed transfers consume only the amount delivered. Idle calls and rejected quantities use no bandwidth.
+
+Energy transfers negotiate the FE available at both faces, including the remaining throughput of any energy hatch. Draconic Evolution OP ports support native 64-bit amounts. A standard NeoForge FE port accepts the quantity its integer interface can represent in one call.
+
+The return value is the actual amount moved. An empty source or full destination returns zero, so the script can move on. Use `me` for the main item, fluid or chemical inventory.
+
+## MPM package management
+
+[MPM](mpm.md) registers device tools and script libraries supplied by extensions. Available packages depend on the modpack.

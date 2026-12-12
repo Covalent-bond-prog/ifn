@@ -1,3 +1,71 @@
+# IFN 0.4 — 网络、池化与 LoomOS / Networking, pooling and LoomOS
+
+## 中文
+
+1. 新增 ME DNS 服务器。打开面板即可建立域、添加或删除主机 A 记录；父域和子域可由不同服务器管理，重叠时优先查询更具体的域。
+2. LoomShell 新增 `resolve`。`ping`、无线终端的 `ssh`、跨厂会话与隧道都可使用域名。脚本也能用 `dns:` 选择器定位厂内设备。
+3. ME 路由器可配置 `/1` 至 `/30` 的子网掩码。地址分配按掩码识别网段、网关和广播地址；自动领取网段仍使用 `/16`。
+4. 网络配置面板统一使用四段式 IPv4 输入框，支持逐段编辑、句点跳段和粘贴完整地址。路由器面板还可粘贴带前缀长度的网段。
+5. 同一虚拟池的普通与过载连接器可相邻组成最多九口的以太链路。设备侧共用频道源并合计在线端口的池位，各端口仍需独立上行。池化控制器会标出参与链路的端口。
+6. LoomOS 新增 MPM 包管理器。用 `mpm index` 查看本次会话的包编号，`mpm info` 查看版本与接口，`mpm import` 获取导入语句。Shell 和 nano 会补全已登记的工具与库成员。
+7. 新增启动盘环境变量。用 `env` 查看变量，root 可设置自己的变量；Shell 可通过 `$MPM` 调用包管理器，脚本可通过 `std/env` 读取配置。
+8. 开放 MPM 扩展注册 API。附属模组可声明包名、版本、Shell 工具和脚本函数，将自己的设备操作提供给工厂。
+9. 新增 Mekanism Generators 裂变反应堆控制包。可按端口 IP 查询温度、启停反应堆，或设置目标温度和燃烧率上限。
+10. 新增 `factory-reset`。本机所有者确认后可重置启动盘、自建账户设置、会话、作业、已发布样板和软件路由，并保留 B 数据盘。
+11. 脚本订单的材料数量、传输进度、等待数量和序列投取料支持有符号 64 位正整数。实际搬运按内存带宽分批执行；`power send` 也接受 64 位数量。
+12. 修正序列装配的分批投料。脚本按整步请求的数量确定并行倍率；即使内存带宽一次只够送一部分，也能按原倍率继续。配方显示使用 α、β 等逻辑面标记。
+13. 拆除工厂时，超大订单缓冲按物品种类封装为可由 ME 读出的回收元件，避免散落大量物品实体。
+14. 启动盘的玻璃、序列装配和跨厂库存服务示例改用厂内 IP 指定机器，可从 `devices` 查到要使用的地址。
+15. 修复 DHCP 服务器、交换机、池控制器、机柜存储与并行单元及序列装配器放置后的面板朝向。
+16. 相邻工厂地板现在共用外框，增减地板时边缘会随轮廓更新。
+17. 网络工程师眼镜新增立体佩戴模型。看向或移开设备时，面板、文字和物品图标一起淡入淡出。
+18. 重绘网络配置工具、IP 配置器和工厂配件图标；无线访问终端改用接近 AE2 原版无线终端的外形。
+19. 六档工厂数据存储元件、组件和外壳按 AE2 的方式命名。驱动器显示元件容量或自定义名称，统一中文物品名中 ME 前缀的间距。
+20. 缩小了高级技术顾问的模型和碰撞范围，换用了橡皮鸭挤压音效。
+21. 更新了大部分教程文本，现在这更能被人类看懂了。
+
+## English
+
+1. Added the ME DNS Server. Its panel lets you create a zone and add or remove host A records. Parent and child zones can use different servers. The most specific zone answers a query.
+2. Added `resolve` to LoomShell. `ping`, wireless `ssh`, cross-factory sessions and tunnels accept domain names. Scripts can select a local device with `dns:`.
+3. ME routers accept subnet masks from `/1` through `/30`. Address allocation derives the network, gateway and broadcast addresses from the mask. Automatic subnet claims still use `/16`.
+4. Network configuration screens use four-part IPv4 fields. Edit individual octets, advance with a period or paste a complete address. The router also accepts a pasted network with its prefix length.
+5. Adjacent standard and overload connectors in the same pool can form an Ethernet link of up to nine ports. They share a device-side channel source and combine online slot budgets. Each port still needs its own uplink. The pool controller marks linked ports.
+6. Added the MPM package manager. Use `mpm index` for session package numbers, `mpm info` for versions and interfaces, and `mpm import` for import statements. Shell and nano complete registered tools and library members.
+7. Added boot-volume environment variables. Use `env` to inspect them or set custom values as root. Shell can invoke the package manager through `$MPM`, and scripts can read configuration through `std/env`.
+8. Opened the MPM registration API to addons. Authors can declare package names, versions, shell tools and script functions to expose machine operations to factories.
+9. Added a Mekanism Generators fission reactor package. Use the port IP to read temperature, start or stop the reactor, or set a temperature target and burn-rate limit.
+10. Added `factory-reset`. After confirmation, the local owner can reset the boot volume, credentials, sessions, jobs, published patterns and software routes. Data volume B is preserved.
+11. Script orders accept positive signed 64-bit quantities for ingredients, transfer progress, wait targets and sequence I/O. Transfers advance in chunks according to memory bandwidth. `power send` also accepts 64-bit quantities.
+12. Fixed batch sizing for scripted sequence assembly. The full step request sets the multiplier even when bandwidth splits delivery across several transfers. Recipes use logical face labels such as α and β.
+13. When a factory is dismantled, oversized order buffers are packed by item type into ME-readable recovery cells to avoid spawning large numbers of item entities.
+14. The boot volume’s glass, sequence assembly and cross-factory stock service examples now select machines by their factory LAN IP. Find the actual address with `devices`.
+15. Fixed placement facing for DHCP servers, switches, pool controllers, cabinet storage and parallel units, and sequence assemblers.
+16. Adjacent factory floor tiles share an outer frame. Its edges follow the footprint as tiles are added or removed.
+17. Network Engineer Goggles have a worn 3D model. The panel, text and item icons fade together when looking at or away from a device.
+18. Redrew the network tools, IP configurator and factory accessories. The wireless access terminal now follows the shape of AE2’s wireless terminal.
+19. All six factory data storage cell tiers, their components and the housing follow AE2 naming conventions. Drives show the cell capacity or its custom name. Chinese item names use consistent spacing after the ME prefix.
+20. Reduced the Senior Technical Consultant’s model and hitbox and replaced its sound with a rubber-duck squeak.
+21. Rewrote most of the guide. Humans should have an easier time reading it now.
+
+# IFN 0.3 — LoomOS MPM、工厂地板与工程师眼镜 / MPM, factory floors and goggles
+
+## 中文
+
+- LoomOS 新增 MPM 会话索引、启动盘环境变量和附属模组注册 API。安装 Mekanism Generators 后，可从 Shell 或 LoomScript 启停裂变反应堆并设置目标温度。
+- 修复主网 DHCP、交换机、池控制器、机柜式存储与并行单元及序列装配器放置时面板固定朝北的问题。
+- 相邻工厂地板现在共用外边框。拆除或补回地板时，边框会随之更新。
+- 工程师眼镜新增立体佩戴模型，设备信息面板会在看向设备和移开视线时淡入淡出。更新了眼镜、无线终端等物品的图标。
+- 六档工厂数据存储元件、组件和外壳采用 AE2 的命名规则。驱动器也会显示元件容量或玩家给它取的名字。
+
+## English
+
+- LoomOS adds an MPM session index, boot-volume environment variables and a native addon API. With Mekanism Generators installed, shell tools and scripts can start, stop and regulate fission reactors.
+- Fixed placement facing for the network DHCP server, switch, pool controller, cabinet-style storage and parallel units, and sequence assemblers.
+- Adjacent factory floors share an outer border that updates as tiles are added or removed.
+- Engineer goggles now have a worn 3D model. Their HUD fades in when you look at a device and fades out when you look away. Several item icons have been redrawn, including the goggles and wireless terminal.
+- All six tiers of factory data storage cells, their components and the housing now follow AE2 naming conventions. Drives display the cell’s tier or its custom name.
+
 # IFN 0.2 — LoomShell / nano
 
 ## 中文

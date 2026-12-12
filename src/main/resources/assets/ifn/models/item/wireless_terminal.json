@@ -1,6 +1,6 @@
 {
-  "parent": "minecraft:item/generated",
+  "parent": "ae2:item/wireless_terminal",
   "textures": {
-    "layer0": "ifn:item/wireless_terminal"
+    "layer1": "ifn:item/wireless_terminal"
   }
 }

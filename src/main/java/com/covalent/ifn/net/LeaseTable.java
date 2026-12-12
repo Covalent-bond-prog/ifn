@@ -71,13 +71,11 @@ public final class LeaseTable {
         }
     }
 
-    public int nextFree(int base) {
-        int b = base & 0xFFFF_0000;
-        for (int host = 2; host < 0xFFFF; host++) {
-            int candidate = b | host;
-            if (!leases.containsValue(candidate)) {
-                return candidate;
-            }
+    public int nextFree(int base, int prefix) {
+        var subnet = new Ipv4Subnet(base, prefix);
+        var used = new HashSet<>(leases.values());
+        for (long ip = Integer.toUnsignedLong(base) + 2; ip < Integer.toUnsignedLong(subnet.broadcast()); ip++) {
+            if (subnet.assignable((int)ip) && !used.contains((int)ip)) return (int)ip;
         }
         return 0;
     }

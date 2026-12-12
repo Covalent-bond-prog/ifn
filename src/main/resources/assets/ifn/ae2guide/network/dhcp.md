@@ -10,11 +10,22 @@ item_ids:
 
 # DHCP Pools, Reservations and Exclusions
 
-Complete [Root Servers and IPv4](root-ipv4.md) first. Main-network DHCP reads the subnet from the root server. The factory DHCP unit manages the local `192.168.0.0/24` subnet. Check the subnet at the top of the interface before editing.
+<BlockImage id="ifn:network_dhcp" scale="4" />
 
-1. Add a pool row, enter `10.0.0.100` and `10.0.0.120` on the main network, then save. Reopen to verify the range. With no custom pool, the main network leases `10.0.0.100` through `10.0.0.254`.
-2. The factory dynamic range is `192.168.0.7` through `192.168.0.254`. The controller and fixed units use the first six addresses. Use local addresses when configuring the factory unit.
-3. To keep a device at one IP, enter its MAC and desired IP under Reservations. Exclude manually assigned addresses from automatic allocation. Leave some free addresses in the pool.
-4. Read the save feedback. Correct reversed ranges, addresses outside the subnet and duplicate reservations. The main server allocates in rounds of 40 ticks, so a large network may take several rounds.
+DHCP chooses an available IPv4 address and records which MAC received it. The main ME DHCP Server works in the subnet managed by the [root server](root-ipv4.md). The Factory DHCP Unit manages leases on its own [local LAN](../factory/lan.md). Check the subnet at the top of the interface before editing a pool.
 
-If a block has a channel but no IP, check whether it owns an endpoint or shares its multiblock core's address. Inspect the cable's path to the floor, the remaining pool capacity and the MAC's subnet.
+## Configuring a pool
+
+Add a row, enter its first and last IPv4 addresses, then save. Both endpoints are included and must belong to the subnet managed here. Keep the network, gateway and broadcast addresses out of the main pool. The range tells the server where it may allocate. A device occupies an address when it receives a lease.
+
+Without a custom pool the main server uses `10.0.0.100` through `10.0.0.254`. The factory defaults to `192.168.0.7` through `192.168.0.254`, leaving the first six host addresses for fixed units.
+
+## Reservations and exclusions
+
+A reservation sets aside an address for a particular MAC. Read the MAC with [engineer goggles](status.md), enter it alongside the desired address, then save. The server attempts to issue that address when the device requests a lease. An exclusion removes an address from automatic allocation. Use one to keep a manually assigned address out of circulation. Reopen the interface to check the saved rows.
+
+If an endpoint has a channel but no address, check which network serves it, that network’s allocator, and its available addresses. Main-network DHCP assigns in rounds, so a newly connected group may take several rounds. Pure cable, admitted pool members and multiblock shells can share an endpoint or have none of their own.
+
+## Recipes
+
+<RecipesFor id="ifn:network_dhcp" />

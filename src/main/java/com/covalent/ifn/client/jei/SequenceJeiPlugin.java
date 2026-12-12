@@ -39,7 +39,6 @@ public final class SequenceJeiPlugin implements IModPlugin {
         }
         r.addRecipes(TYPE,pages);
     }
-    private static String label(int face){return face<=6?List.of("α","β","γ","δ","ε","Ω").get(face-1):Integer.toString(face);}
     private static final class Category implements IRecipeCategory<Page>{
         private final IDrawable icon;
         Category(IGuiHelper gui){icon=gui.createDrawableItemStack(new ItemStack(IfnBlocks.SEQUENCE.get(SequenceBlock.Kind.BASIC).get()));}
@@ -67,12 +66,12 @@ public final class SequenceJeiPlugin implements IModPlugin {
             for(int j=0;j<Math.min(PER_PAGE,count-page.first());j++){
                 int x=25+51*(j%3),y=22+26*(j/3);
                 g.drawString(font,"#"+(page.first()+j+1),x,y,0xff62666a,false);
-                g.drawString(font,label(r.steps().get(page.first()+j).face()),x,y+10,0xff165864,false);
+                g.drawString(font,SequenceRecipes.faceLabel(r.steps().get(page.first()+j).face()),x,y+10,0xff165864,false);
             }
             g.fill(2,74,154,75,0xff72969c);
             g.drawString(font, Component.translatable("jei.ifn.sequence.parallel", r.tier().maxParallel),
                     4, 102, 0xff505860, false);
-            g.drawString(font,Component.translatable("jei.ifn.sequence.take",label(r.output().face())),4,78,0xff165864,false);
+            g.drawString(font,Component.translatable("jei.ifn.sequence.take",SequenceRecipes.faceLabel(r.output().face())),4,78,0xff165864,false);
             g.drawString(font,(count*r.tier().step+r.tier().assembly)+" t   "+((count+1)*r.tier().cost)+" FE",4,90,0xff505860,false);
         }
     }

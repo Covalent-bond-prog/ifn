@@ -73,17 +73,17 @@ public final class FactoryPattern {
             switch (s.kind()) {
                 case CASING -> {
                     if (block != IfnBlocks.FACTORY_CASING.get()) {
-                        problems.add(mismatch(level, pos, "ME 集成工厂机壳"));
+                        problems.add(mismatch(level, pos, "ME集成工厂机壳"));
                     }
                 }
                 case ENERGY_IN, ENERGY_OUT -> {
                     if (!(block instanceof com.covalent.ifn.block.EnergyHatchBlock)) {
-                        problems.add(mismatch(level, pos, "ME 集成工厂能源输入仓或输出仓"));
+                        problems.add(mismatch(level, pos, "ME集成工厂能源输入仓或输出仓"));
                     }
                 }
                 case DRIVE, MEM_SLOT -> {
                     if (block != IfnBlocks.FACTORY_DRIVE.get() && block != IfnBlocks.MEMORY_SLOT.get()) {
-                        problems.add(mismatch(level, pos, "ME 集成工厂驱动器或内存插槽"));
+                        problems.add(mismatch(level, pos, "ME集成工厂驱动器或内存插槽"));
                     } else {
                         if (block == IfnBlocks.FACTORY_DRIVE.get()) {
                             driveCount++;
@@ -95,7 +95,7 @@ public final class FactoryPattern {
                 }
                 case PANEL -> {
                     if (block != IfnBlocks.FACTORY_CONTROLLER_PANEL.get()) {
-                        problems.add(mismatch(level, pos, "ME 集成工厂控制器面板"));
+                        problems.add(mismatch(level, pos, "ME集成工厂控制器面板"));
                     }
                 }
                 case NET -> {

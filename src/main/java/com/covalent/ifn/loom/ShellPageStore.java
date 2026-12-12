@@ -19,6 +19,13 @@ public final class ShellPageStore {
         return Files.exists(path) ? NbtIo.readCompressed(path, NbtAccounter.create(1_000_000)) : new CompoundTag();
     }
 
+    public static void clearLocalPages(Path directory) throws IOException {
+        if (Files.notExists(directory)) return;
+        try (var entries = Files.newDirectoryStream(directory, "*.nbt")) {
+            for (Path entry : entries) Files.deleteIfExists(entry);
+        }
+    }
+
     public static void write(Path path, CompoundTag data) throws IOException {
         Files.createDirectories(path.getParent());
         Path tmp = Files.createTempFile(path.getParent(), "shell-", ".tmp");

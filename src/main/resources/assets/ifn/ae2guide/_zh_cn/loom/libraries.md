@@ -10,31 +10,11 @@ item_ids:
 
 # LoomScript 命名空间与函数拓展库
 
+`math.max` 中的 `math` 是命名空间，`max` 是其中一个函数。Shell 可以直接求 `print math.max(3, 8)` 的值。脚本使用扩展库时，要先用 `import` 写明库名，并用 `as` 给它取一个文件内使用的名字。例如 `import "std/sequence" as sq` 以后，`sq.faces(m)` 就表示查询装配器 `m` 的逻辑面数量。
+
 独立作业可用 `import "/data/tools.ls" as tools;` 加载自己写的库，之后通过 `tools.函数名(...)` 调用库的顶层函数。同一文件在同一个作业中只初始化一次。跨厂调用用 `import "std/net" as net;`，完整接口和可运行示例见[双厂通信](network.md)。独立作业引入 `std/sequence` 时，投料取自主网 ME，成品回到主网 ME；订单回调使用各自的订单缓冲。
 
-## 工厂端口调度
-
-独立作业可引入 `std/transfer`。例如，水电解机和净化工厂都拿到厂内地址后，可以从电解机的氧气输出面抽气，送至净化工厂的化学品输入面。面名是世界方向，须与机器的面配置一致。
-
-```js
-import "std/transfer" as tx;
-let separator = bind("ip:192.168.0.20").one();
-let purifier = bind("ip:192.168.0.21").one();
-let moved = tx.chemical(separator.output.side("east"), purifier.input.side("up"), "mekanism:oxygen", 1000);
-```
-
-| 函数 | 数量单位 |
-| --- | --- |
-| `tx.item(来源, 目的, 注册名, 数量)` | 个 |
-| `tx.fluid(来源, 目的, 注册名, 数量)` | mB |
-| `tx.chemical(来源, 目的, 注册名, 数量)` | mB，使用 Applied Mekanistics 的存储适配 |
-| `tx.energy(来源, 目的, 数量)` | FE，两个端点均须为设备面 |
-
-四个函数的数量均可填 1 到 9223372036854775807。填最大值表示这一次尽量多搬，返回值仍是实际搬运量。同一工厂的所有 `tx` 作业共享内存卡当刻的物品、流体和化学品带宽。每档每刻可搬 1 件物品或 1000 mB，混合搬运按实际用量累计。四张 256K 卡合计每刻可搬 1024 件物品，或 1024000 mB。空转和目的端拒收的数量不扣带宽。
-
-能量按两端当次可供、可收的 FE 交付，使用能源仓时还受仓的剩余吞吐限制。龙之研究的 OP 端口可直接协商 64 位数量；只提供标准 NeoForge FE 接口的设备按该接口可表达的单次数量响应。
-
-返回值是本次实际搬运量。来源为空或目的已满会返回 0，脚本可以继续调度其他设备。物品、流体和化学品可以用 `me` 表示主网库存。也可以用 `bind("pos:-38,-58,157").one()` 按世界坐标选择本厂已经分配地址的工位。
+普通脚本的 `io`、`supply`、`craft` 和订单的 `pp.requires` 同样接受正的 64 位数量。搬运中的超时从最后一次成功搬动物品起算；`craft` 的超时包含 AE 合成规划与等待交付的总时长。大额订单在恢复或拆除路由器时，同一种缓冲物料超过 36 组会装进只读取出的 ME订单回收元件。将元件放入 ME 驱动器即可取回。
 
 ## 在 Shell 里查询
 
@@ -66,7 +46,7 @@ let moved = tx.chemical(separator.output.side("east"), purifier.input.side("up")
 
 ## 序列装配库
 
-在样板供应库下再写 `import "std/sequence" as sq`。用 `let m = bind("type:ifn:sequence_basic").one()` 绑定机器后，可在函数体内调用：
+在样板供应库下再写 `import "std/sequence" as sq`。先在本厂执行 `devices` 查装配器的 IP，把 `let m = bind("ip:192.168.0.7").one()` 中的示例地址替换为它的地址。绑定后，可在函数体内调用：
 
 | 写法 | 用途 |
 | --- | --- |
@@ -77,4 +57,36 @@ let moved = tx.chemical(separator.output.side("east"), purifier.input.side("up")
 
 `inspect` 还能查询设备暴露的流体、FE、化学品等能力。ME 库存按其原始资源键显示；上面的物品工序按堆栈转移，包裹作为完整物品搬运。
 
-序列库还接受第四个整数参数（1–64）。例如 `sq.put(m, "alpha", "ae2:printed_silicon", 4)` 一次请求投入四块硅板，`sq.take(m, "beta", "ifn:memory_card_1k", 2)` 依次取回两张单件成品。省略数量即为一。ME 每次样板派单仍订一件目标；批量工序可将中间件留在机器供后续订单取用，或用 `recover` 取回该单多出的缓冲实物。
+序列库接受第四个数量参数，范围是 1 至 9223372036854775807。单次 put 的总量必须能放进装配器当前步骤；机器在第一步按请求总量确定自动并行倍率，内存卡可以分多刻送完。例如 `sq.put(m, "alpha", "ae2:printed_silicon", 4)` 一次请求投入四块硅板，`sq.take(m, "beta", "ifn:memory_card_1k", 2)` 依次取回两张单件成品。省略数量即为一。ME 每次样板派单仍订一件目标；批量工序可将中间件留在机器供后续订单取用，或用 `recover` 取回该单多出的缓冲实物。
+
+## 工厂端口调度
+
+独立作业可引入 `std/transfer`。例如，水电解机和净化工厂都拿到厂内地址后，可以从电解机的氧气输出面抽气，送至净化工厂的化学品输入面。先从 `devices` 查两台机器的地址，替换示例里的两个 IP；再从机器面配置查实际输出面与输入面，替换 `east` 和 `up`。
+
+<ifn:CodeBlock label="LoomScript">
+
+```js
+import "std/transfer" as tx;
+let separator = bind("ip:192.168.0.20").one();
+let purifier = bind("ip:192.168.0.21").one();
+let moved = tx.chemical(separator.output.side("east"), purifier.input.side("up"), "mekanism:oxygen", 1000);
+```
+
+</ifn:CodeBlock>
+
+| 函数 | 数量单位 |
+| --- | --- |
+| `tx.item(来源, 目的, 注册名, 数量)` | 个 |
+| `tx.fluid(来源, 目的, 注册名, 数量)` | mB |
+| `tx.chemical(来源, 目的, 注册名, 数量)` | mB，使用 Applied Mekanistics 的存储适配 |
+| `tx.energy(来源, 目的, 数量)` | FE，两个端点均须为设备面 |
+
+四个函数的数量均可填 1 到 9223372036854775807。填最大值表示这一次尽量多搬，返回值仍是实际搬运量。普通脚本 IO、序列库、样板订单与同厂的 `tx` 作业共享内存卡当刻的物品、流体和化学品带宽。每 1K 已装内存每刻可搬 1 件物品或 1000 mB，混合搬运按实际用量累计。四张 256K 卡合计每刻可搬 1024 件物品，或 1024000 mB。空转和目的端拒收的数量不扣带宽。
+
+能量按两端当次可供、可收的 FE 交付，使用能源仓时还受仓的剩余吞吐限制。龙之研究的 OP 端口可直接协商 64 位数量；只提供标准 NeoForge FE 接口的设备按该接口可表达的单次数量响应。
+
+返回值是本次实际搬运量。来源为空或目的已满会返回 0，脚本可以继续调度其他设备。物品、流体和化学品可以用 `me` 表示主网库存。
+
+## MPM 与包管理器
+
+其他模组提供的设备工具和函数库由 [MPM](mpm.md) 登记。可用的包取决于当前整合包。

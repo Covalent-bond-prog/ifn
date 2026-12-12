@@ -95,7 +95,7 @@ final class ScriptIO {
                                         check(a.size() == 3 || a.size() == 4, "E_ARITY");
                                         String id = string(a.get(2));
                                         long n = a.size() == 4 ? integer(a.get(3)) : 1;
-                                        check(n >= 1 && n <= 64, "E_RANGE");
+                                        check(n > 0, "E_RANGE");
                                         int face = SequenceRecipes.face(display(a.get(1)));
                                         return move(
                                                 id,
@@ -121,7 +121,7 @@ final class ScriptIO {
     record Ends(Object source, Object dest) {}
 
     Object run(String op, Object source, Object dest, String id, long count, long timeout) {
-        check(count > 0 && count <= 4096 && timeout > 0 && timeout <= 72000, "E_RANGE");
+        check(count > 0 && timeout > 0 && timeout <= 72000, "E_RANGE");
         if (op.equals("craft")) return craft(id, count, timeout);
         return move(id, count, timeout, m -> new Ends(op.equals("supply") ? me : source, dest));
     }
@@ -212,7 +212,7 @@ final class ScriptIO {
         check(job.privileged, "E_PERM");
         long deadline = job.tick() + timeout, remaining = count;
         while (remaining > 0) {
-            int want = (int) Math.min(64, remaining);
+            long want = remaining;
             int moved =
                     job.world(
                             m -> {
@@ -220,8 +220,11 @@ final class ScriptIO {
                                 return transfer(m, ports, item(id), want);
                             });
             remaining -= moved;
-            if (remaining > 0 && job.tick() >= deadline)
-                throw fault("E_TIMEOUT moved=" + (count - remaining));
+            if (remaining > 0) {
+                long now = job.tick();
+                if (moved > 0) deadline = now + timeout;
+                else if (now >= deadline) throw fault("E_TIMEOUT moved=" + (count - remaining));
+            }
         }
         return count;
     }
@@ -269,7 +272,7 @@ final class ScriptIO {
         return ItemStack.EMPTY;
     }
 
-    private ItemStack insert(LoomMachine m, Object dst, ItemStack stack, boolean simulate)
+    private ItemStack insert(LoomMachine m, Object dst, ItemStack stack, long remaining, boolean simulate)
             throws IOException {
         if (dst == me) {
             var grid = m.mainGrid();
@@ -284,7 +287,7 @@ final class ScriptIO {
                                     IActionSource.ofMachine(m.router()));
             return stack.copyWithCount(stack.getCount() - (int) inserted);
         }
-        if (dst instanceof SeqPort p) return p.machine.insert(p.face, stack, simulate);
+        if (dst instanceof SeqPort p) return p.machine.insertStep(p.face, stack, remaining, simulate);
         if (!(dst instanceof ScriptJobs.Job.Port p)) throw new IOException("E_PORT");
         var h = handler(m, p);
         for (int i = Math.max(0, p.slot());
@@ -293,22 +296,27 @@ final class ScriptIO {
         return stack;
     }
 
-    private int transfer(LoomMachine m, Ends ports, Item item, int n) throws IOException {
+    private int transfer(LoomMachine m, Ends ports, Item item, long remaining) throws IOException {
         if (ports.source == null || ports.dest == null) throw new IOException("E_PORT");
         if (ports.source.equals(ports.dest)) throw new IOException("E_SAME_PORT");
+        var memory = m.memorySlot();
+        if (memory == null) throw new IOException("E_NO_MEMORY");
+        int n = Math.toIntExact(memory.transferAllowance(remaining, true));
+        if (n == 0) return 0;
         var sample = extract(m, ports.source, item, n, true);
         if (sample.isEmpty()) return 0;
-        int fit = sample.getCount() - insert(m, ports.dest, sample.copy(), true).getCount();
+        int fit = sample.getCount() - insert(m, ports.dest, sample.copy(), remaining, true).getCount();
         if (fit == 0) return 0;
-        if (ports.dest instanceof SeqPort && fit != n) throw new IOException("E_SEQUENCE_BATCH");
         var actual = extract(m, ports.source, item, fit, false);
         if (actual.isEmpty()) return 0;
         ItemStack left = actual;
         try {
             if (!ItemStack.isSameItemSameComponents(sample, actual))
                 throw new IOException("E_PORT_CHANGED");
-            left = insert(m, ports.dest, actual.copy(), false);
-            return actual.getCount() - left.getCount();
+            left = insert(m, ports.dest, actual.copy(), remaining, false);
+            int accepted = actual.getCount() - left.getCount();
+            memory.recordTransfer(accepted, true);
+            return accepted;
         } finally {
             if (!left.isEmpty())
                 net.minecraft.world.level.block.Block.popResource(

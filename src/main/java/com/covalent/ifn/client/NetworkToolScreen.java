@@ -4,7 +4,7 @@ import appeng.client.gui.Icon;
 import appeng.client.gui.style.PaletteColor;
 import appeng.client.gui.style.ScreenStyle;
 import appeng.client.gui.widgets.AE2Button;
-import appeng.client.gui.widgets.AETextField;
+
 import appeng.client.gui.widgets.IconButton;
 import appeng.items.tools.GuideItem;
 import com.covalent.ifn.net.SetIpPayload;
@@ -29,7 +29,7 @@ public class NetworkToolScreen extends Screen {
 
     private final BlockPos target;
     private ScreenStyle style;
-    private AETextField field;
+    private Ipv4Field field;
     private int left;
     private int top;
 
@@ -44,17 +44,19 @@ public class NetworkToolScreen extends Screen {
         left = (this.width - W) / 2;
         top = (this.height - H) / 2;
 
-        this.field = new AETextField(this.style, this.font, left + 40, top + 38, 140, 20);
-        this.field.setBordered(false);
-        this.field.setMaxLength(15);
-        this.field.setPlaceholder(Component.literal("10.0.0.5"));
-        this.addRenderableWidget(this.field);
-
-        this.addRenderableWidget(new AE2Button(left + 143, top + H - 44, 44, 18,
+        String draft = field == null ? "" : field.getValue();
+        var done = new AE2Button(left + 143, top + H - 44, 44, 18,
                 Component.translatable("gui.done"), button -> {
-            PacketDistributor.sendToServer(new SetIpPayload(this.target, this.field.getValue()));
-            this.onClose();
-        }));
+                    if (field.complete()) {
+                        PacketDistributor.sendToServer(new SetIpPayload(target, field.getValue()));
+                        onClose();
+                    }
+                });
+        field = addRenderableWidget(new Ipv4Field(style, font, left + 48, top + 38, 132,
+                Component.translatable("gui.ifn.net_tool.address"), draft, s -> done.active = field.complete()));
+        done.active = field.complete();
+        addRenderableWidget(done);
+        setInitialFocus(field);
 
         this.addRenderableWidget(new HelpButton(left - 15, top + 3));
     }

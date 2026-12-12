@@ -2,7 +2,7 @@
 navigation:
   title: Integrated Factory Controller
   icon: ifn:factory_controller_panel
-  parent: index.md
+  parent: ifn:index.md
   position: 10
 item_ids:
   - ifn:factory_controller_panel
@@ -14,21 +14,11 @@ item_ids:
   - ifn:factory_router_l6
   - ifn:factory_router_l9
   - ifn:factory_router_max
-  - ifn:energy_input_hatch
-  - ifn:energy_input_hatch_l4
-  - ifn:energy_input_hatch_l6
-  - ifn:energy_input_hatch_l8
-  - ifn:energy_input_hatch_l10
-  - ifn:energy_input_hatch_max
-  - ifn:energy_output_hatch
-  - ifn:energy_output_hatch_l4
-  - ifn:energy_output_hatch_l6
-  - ifn:energy_output_hatch_l8
-  - ifn:energy_output_hatch_l10
-  - ifn:energy_output_hatch_max
 ---
 
 # Integrated Factory Controller
+
+Both panels open the same factory computer. The drive holds its operating system and files, the memory slot supplies working memory, and the hatches power the machine. The router connects the factory to the upstream ME network. The DHCP unit assigns addresses inside the factory.
 
 The controller is **4 blocks wide, 2 deep and 2 high**. Lay the [factory floor](floor.md) first. On the 4×4 floor below, the controller occupies two rows and leaves two for equipment and access.
 
@@ -85,3 +75,21 @@ For both layers, gather **8 casings, 2 panels, 2 energy hatches**, one factory r
 About a second after the last block goes in, the eight top textures join. Right-click either panel to open LoomShell. If the controller fails to form, right-click a panel for the coordinates, part or orientation to correct.
 
 The primary panel stores the machine ID. When moving the controller, keep the numbered panel and place it before the second panel.
+
+Once the top panels join, fit a boot disk in drive slot A and a memory card in the memory slot. Connect power to the input hatch, then have the owner set a password at a panel. Put a data disk in B to store your scripts. See [storage and memory](storage.md) and [LoomOS](../loom/os.md).
+
+## Recipes
+
+<RecipesFor id="ifn:factory_casing" />
+
+<RecipesFor id="ifn:factory_controller_panel" />
+
+<RecipesFor id="ifn:factory_drive" />
+
+<RecipesFor id="ifn:memory_block" />
+
+<RecipesFor id="ifn:memory_slot" />
+
+<RecipesFor id="ifn:factory_dhcp" />
+
+<RecipesFor id="ifn:factory_router_l3" />

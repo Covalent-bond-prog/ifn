@@ -7,28 +7,31 @@ navigation:
 
 # Integrated Factory Network
 
-Start with [Root Servers and IPv4](network/root-ipv4.md). In your inventory, hover over an item and hold **G** to open its entry. If you changed the key binding, follow the item tooltip.
+Start with [Root Servers and IPv4](network/root-ipv4.md). In your inventory, hover over an item and hold **G** to open its entry.
 
-## Connect your first device
+## ME networks and addressing
 
 1. [Root Servers and IPv4](network/root-ipv4.md) explains gateways, subnets and device identity.
 2. Use [DHCP pools](network/dhcp.md) for leases and reservations, or the [Network Configurator](network/tool.md) to assign addresses by hand.
-3. Choose a [router or switch](network/router.md) and check its lease table and capacity.
-4. Read the device status with [Jade and Network Engineer Goggles](network/status.md).
+3. [Local networks, LAN and WAN](network/lan-wan.md) explains the two sides of a factory router.
+4. Choose a [router or switch](network/router.md) and check its lease table and capacity.
+5. Configure [DNS domains and records](network/dns.md) to look up devices by name.
+6. Read the device status with [Network Engineer Goggles](network/status.md).
 
 ## Build a workshop
 
-For a survival start, follow the [production route and recipe tables](factory/production.md) from Basic to Certus to Fluix.
+Craft a [Basic Sequence Assembler](factory/sequence.md) at a crafting table. It makes the controller panels, drive and memory slot for your first factory. It can also make a Certus Sequence Assembler, which in turn makes a Fluix Sequence Assembler. The [sequence recipe tables](factory/production.md) list the parts each machine can produce.
 
 1. Lay the [factory floor](factory/floor.md) and build the [controller](factory/controller.md) layer by layer.
-2. Connect [factory cables](factory/lan.md), install [disks and memory](factory/storage.md) and check [power input and output](factory/power.md).
+2. Connect [factory cables](factory/lan.md), install [factory data storage cells and memory](factory/storage.md) and check [power input and output](factory/power.md).
 3. Share equipment through a [virtual pool](network/pool.md) and log in with the [wireless terminal](factory/wireless.md).
-4. Assign faces to a [Sequence Assembler](factory/sequence.md). For larger builds, see the [Overload Matrix](factory/overload_matrix.md) and [Universal assembler](factory/universal_assembler.md).
+4. Assign faces to a [Sequence Assembler](factory/sequence.md).
 
-## Produce your first item with LoomScript
+## LoomOS and LoomScript
 
-- [Part I · LoomScript](loom/language.md) covers standalone programs, devices and order callbacks.
-- [Part II · LoomOS](loom/os.md) covers startup, editing, publishing, planning and recovery.
-- [Part III · Namespaces and libraries](loom/libraries.md) covers resource queries, machine binding and transfers.
-- [Walkthrough · Order a memory card](loom/card.md) takes a recipe from face assignment to delivery on ME.
-- [Walkthrough · Query another factory](loom/network.md) uses ping, authorization and a tunnel to read a remote inventory.
+- [LoomScript](loom/language.md) covers variables, functions, objects, memory and access to devices.
+- [LoomOS and LoomShell](loom/os.md) covers first login, files, editing, jobs and order management.
+- [Namespaces and libraries](loom/libraries.md) lists functions by task, including resource transfers and sequence assembly.
+- [MPM package management](loom/mpm.md) explains how to find tools and script libraries.
+- [Publishing a factory recipe to ME](loom/card.md) follows an order from declared ingredients to physical delivery, with a complete memory card recipe script.
+- [Cross-factory communication](loom/network.md) explains services, methods, permissions, sessions and tunnels.

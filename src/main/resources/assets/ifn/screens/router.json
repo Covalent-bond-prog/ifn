@@ -1,7 +1,7 @@
 {
   "generatedBackground": {
     "width": 195,
-    "height": 214
+    "height": 236
   },
   "helpTopic": "ifn:network/router.md",
   "palette": {
@@ -33,16 +33,17 @@
         "top": 42
       }
     },
+    "mask_label": { "position": { "left": 8, "top": 60 } },
     "list_label": {
       "position": {
         "left": 8,
-        "top": 62
+        "top": 79
       }
     },
     "notice": {
       "position": {
         "left": 8,
-        "top": 190
+        "top": 188
       },
       "maxWidth": 180
     }

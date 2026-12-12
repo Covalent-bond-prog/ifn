@@ -39,7 +39,9 @@ public final class SequenceMachineRenderer implements BlockEntityRenderer<Sequen
             if (pigmee.isEmpty()) return;
             pose.pushPose();
             pose.translate(.5, .5, .5);
-            pose.mulPose(Axis.YP.rotationDegrees(machine.spin(partial)));
+            float yaw = Direction.NORTH.toYRot() - machine.getBlockState().getValue(
+                    net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).toYRot();
+            pose.mulPose(Axis.YP.rotationDegrees(yaw + machine.spin(partial)));
             itemRenderer.renderStatic(pigmee, ItemDisplayContext.NONE, light, overlay, pose, buffers, machine.getLevel(), 0);
             pose.popPose();
             return;

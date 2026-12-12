@@ -25,6 +25,10 @@ public final class LoomLogin {
     private static Path file(LoomMachine m){return m.router().getLevel().getServer().getWorldPath(LevelResource.ROOT)
             .resolve("factory/machines").resolve(m.panel().machine().toString()).resolve("root.auth");}
     public static boolean configured(LoomMachine m){return Files.isRegularFile(file(m));}
+    public static void reset(LoomMachine m) throws IOException {
+        Files.deleteIfExists(file(m));
+        sessions.values().removeIf(s -> s.machine().equals(m.panel().machine()));
+    }
     private static byte[] hash(String secret,byte[] salt)throws IOException {
         var spec=new PBEKeySpec(secret.toCharArray(),salt,120000,256);
         try{return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();}

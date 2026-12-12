@@ -2,15 +2,18 @@
 navigation:
   title: 过载序列装配矩阵
   icon: ifn:sequence_overload
-  parent: index.md
+  parent: ifn:index.md
   position: 13
 item_ids:
   - ifn:sequence_overload
   - ifn:sequence_frame
+  - ifn:sequence_pigmee
   - ifn:sequence_supply
 ---
 
 # 过载序列装配矩阵
+
+矩阵把装配器的工作面扩展到 **36 个逻辑面**。这些编号供脚本选择，和外壳上哪一块朝东无关。IFN 自带控制块与外壳的制造配方，矩阵里加工的产品由整合包决定。
 
 安装闪电科技（AE2 Lightning Tech，模组 ID 为 `ae2lt`）后，可以搭建 **3×3×3** 的过载矩阵。备齐 **14 个过载装配块、12 个过载供应单元、1 个过载装配控制块**。下面先看整机，再按层搭建。左键拖动各图可旋转。
 
@@ -61,6 +64,21 @@ item_ids:
 
 整个矩阵放在[工厂地板](floor.md)的作业空间内，让已连接的工厂线缆接触一个外侧部件。矩阵占 **27 个频道，共用 1 个 IP**。右键外壳可以打开控制块界面；如提示结构不完整，查中层四角是否都用了供应单元。
 
-矩阵有 **36 个固定编号的逻辑面**。在 LoomScript 作业脚本开头加入 `import "std/sequence" as sq`，绑定矩阵后用 `sq.faces(设备)` 查询逻辑面数。按 JEI 所列顺序用 `sq.put` 逐件投入，再用 `sq.take` 从配方指定的面取出。物品管道和漏斗无法访问这些逻辑面。
+矩阵有 **36 个固定编号的逻辑面**。在 LoomScript 作业脚本开头加入 `import "std/sequence" as sq`，绑定矩阵后用 `sq.faces(设备)` 查询逻辑面数。根据整合包配方中的步骤用 `sq.put` 逐件投入，再用 `sq.take` 从配方指定的面取出。物品管道和漏斗无法访问这些逻辑面。
 
-过载矩阵的核心、装配块与供应单元在安装闪电科技后用福鲁伊克斯级生产。矩阵的加工配方由整合包通过数据包或 KubeJS 提供。
+同一配方最多并行 16 份。首步决定批量，其余各步都要按同一倍率交料。脚本可把这一批的数量传给 `sq.put` 和 `sq.take`。详见[装配批量](sequence.md)和[序列库](../loom/libraries.md)。
+
+## 结构部件的配方
+
+<Recipe id="ifn:sequence/make_sequence_frame" fallbackText="" />
+
+<Recipe id="ifn:sequence/make_sequence_supply" fallbackText="" />
+
+<Recipe id="ifn:sequence/make_sequence_overload" fallbackText="" />
+
+
+## 猪咪级序列装配器
+
+猪咪级只有一个逻辑面，每道投料和最终组装都立即完成，同一配方最多可以并行 64 份。
+
+<RecipesFor id="ifn:sequence_pigmee" />

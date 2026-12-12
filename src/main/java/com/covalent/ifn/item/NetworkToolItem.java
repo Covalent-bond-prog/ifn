@@ -100,6 +100,10 @@ public class NetworkToolItem extends Item implements IItemExtension {
             return InteractionResult.FAIL;
         }
 
+        if (!new com.covalent.ifn.net.Ipv4Subnet(authority.subnet(),authority.prefixLength()).assignable(ip)) {
+            player.sendSystemMessage(Component.literal("[IFN] 网络地址、广播地址和网关不能分给设备"));
+            return InteractionResult.FAIL;
+        }
         DeviceAddress old = target.getData(IfnAttachments.DEVICE_ADDRESS);
         long mac = old.present() ? old.mac() : DeviceAddress.randomMac();
         if (!authority.lease(mac, ip)) {

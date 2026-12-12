@@ -70,6 +70,26 @@ public class PoolControllerBlockEntity extends AENetworkedBlockEntity implements
         return quantumLinks[slot].state(linkCards[slot], quantumSingularities[slot]);
     }
 
+    public long ethernetGroups() {
+        var groups = new java.util.HashMap<appeng.api.networking.IGrid, Integer>();
+        long result = 0;
+        for (int slot = 0; slot < SLOT_COUNT; slot++) {
+            var port = quantumLinks[slot].connector();
+            var pos = readConnectorPos(linkCards[slot]);
+            if (port == null && pos != null && matchesDimension(linkCards[slot])) port = loadedConnector(pos);
+            if (port == null || port.controller() != this) continue;
+            var lan = port.subnet();
+            if (lan == null) continue;
+            Integer group = groups.get(lan);
+            if (group == null) {
+                group = PoolEthernet.members(lan).size() >= 2 ? slot + 1 : 0;
+                groups.put(lan, group);
+            }
+            result |= (long) group << (4 * slot);
+        }
+        return result;
+    }
+
     public boolean matchesDimension(ItemStack card) {
         var data = card.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
                 net.minecraft.world.item.component.CustomData.EMPTY).copyTag();

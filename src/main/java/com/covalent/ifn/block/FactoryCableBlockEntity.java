@@ -118,6 +118,7 @@ public class FactoryCableBlockEntity extends AENetworkedBlockEntity {
                 || state.getBlock() instanceof NetworkRouterBlock
                 || state.getBlock() instanceof NetworkSwitchBlock
                 || state.getBlock() instanceof RootControllerUnitBlock
+                || state.getBlock() == IfnBlocks.NETWORK_DNS.get()
                 || state.getBlock() == IfnBlocks.NETWORK_DHCP.get();
     }
 }

@@ -15,21 +15,129 @@ item_ids:
 
 # LoomScript (LS)
 
-Run `run /os/lib/hello.ls` in LoomShell, then `ps JOB_ID`. The example uses a class, a method and virtual memory to calculate 12. Standalone jobs keep running after the terminal closes. Both `.ls` and `.loom` filenames work.
+LoomScript is a high-level scripting language for the integrated factory. A short process can run from top to bottom. Repeated work can be written as a function. For an object-oriented program, a class keeps a workstation’s data together with the methods that operate on it.
 
-| Syntax | Example |
-| --- | --- |
-| Variables and constants | `let n = 0; const max = 8;` |
-| Conditions and loops | `if (n < max) { n++; }`, `while (n < max) { n++; }`, `for (let i = 0; i < 8; i++) { print i; }`, `for (const v of [2,3]) { print v; }`. Loops support `break` and `continue`. |
-| Functions, classes and methods | `function twice(n) { return n * 2; }`, `class Meter { constructor(n) { this.n = n; } read() { return this.n; } }`, `new Meter(4).read()` |
-| Objects and errors | `const body = {amount: 4};`, `try { … } catch (err) { print err; } finally { … }` |
-| Virtual addresses | `const p = vm.alloc(8); vm.writeU8(p + 2, 42); print vm.readU8(p + 2); vm.free(p);`. Bytes range from 0 to 255. Each job has its own address space. |
-| Select devices | `bind("ip:192.168.0.7").one()`, `bindAll("type:minecraft:barrel")`. A device exposes its IP, name, type and online status. |
-| Items and ports | `me.count("minecraft:glass")`, `m.output.side("down").slot(0).count("minecraft:glass")`. Ports also report capacity and free space. |
-| Move items | `supply m.input with "minecraft:sand" x 4 timeout 200;`, `io m.output to me with "minecraft:glass" x 4 timeout 200;`. For a machine-to-machine transfer, give the receiving machine's input port as the destination. |
-| Wait and craft | `wait(m.output.count("minecraft:glass") >= 4, 400);`, `craft "minecraft:glass" x 4 timeout 600;`. Timeouts use game ticks. Crafting already submitted to ME may continue. |
+At the local LoomShell, open `nano /os/lib/hello.ls` to read the supplied program. It only performs calculations, so it can run before any production machines are connected. Leave the editor with Ctrl+X, enter `run /os/lib/hello.ls`, then use `ps <job-number>` to read the output.
 
-Register ME order callbacks with the pattern provider library, or use the network library to handle another factory's requests. See the [two-factory walkthrough](network.md).
+## Variables, constants and expressions
+
+Use `let` to give a value a name. After `let count = 2;`, the statement `count += 3;` adds three and stores the result back in the variable. A name declared with `const` can only be bound once. It works well for a target quantity or device handle. Quotes mark a string: `"count"` is a word, while `count` reads the variable.
+
+Use `=` for assignment and `==` to test equality. Compare quantities with `>`, `<` or `>=`. Use `print count;` to write a value to the job output for inspection with `ps`.
+
+## Conditional branches
+
+An `if` evaluates the condition in parentheses and executes the following block when it holds. An optional `else` handles the other case. This function calculates the shortfall when stock is low and returns zero once the target is met.
+
+<ifn:CodeBlock label="LoomScript">
+
+```ls
+function missing(stock, target) {
+    if (stock < target) {
+        return target - stock;
+    } else {
+        return 0;
+    }
+}
+print missing(3, 8);
+```
+
+</ifn:CodeBlock>
+
+## Functions, parameters and results
+
+`function missing(stock, target)` declares a function with two parameters. Calling `missing(3, 8)` binds them to 3 and 8 for this call. A `return` ends the call and passes a value back to the caller. Here the function returns 5 and the outer `print` writes it to the output. A function can also call other functions.
+
+## Arrays, loops and object fields
+
+An array stores values in order. In `const values = [5, 7, -1];`, the first value is `values[0]`. Use `for (const n of values)` to visit each value directly. In the supplied example, `sum` visits each element and adds the positive ones.
+
+Use a counting loop when you need the index. Its three clauses give the starting value, the condition to continue and the update after each iteration.
+
+<ifn:CodeBlock label="LoomScript">
+
+```ls
+const values = [5, 7, -1];
+let total = 0;
+for (let i = 0; i < 3; i++) {
+    if (values[i] < 0) { continue; }
+    total += values[i];
+}
+print total;
+```
+
+</ifn:CodeBlock>
+
+`continue` skips the rest of this iteration, giving 12 here. Use `break` to leave the loop. With `while (n > 0) { n--; }`, the condition is checked before each iteration. Use the timed `wait` described below when waiting for a machine.
+
+An object holds named fields. The expression `const request = {amount: 4};` creates an object whose `amount` field can then be read as `request.amount`.
+
+## Classes, instances and methods
+
+A `class` describes the data and operations of its instances. Creating an instance with `new` calls its `constructor`. Inside a method, `this` refers to the instance receiving the call, so each counter can keep its own reading.
+
+<ifn:CodeBlock label="LoomScript">
+
+```ls
+class Counter {
+    constructor(start) { this.value = start; }
+    add(n) { this.value += n; }
+    read() { return this.value; }
+}
+const counter = new Counter(5);
+counter.add(7);
+print counter.read();
+```
+
+</ifn:CodeBlock>
+
+Both `add` and `read` are methods. One changes the stored value and the other returns the current reading. This program prints 12.
+
+## Virtual memory and errors
+
+`vm.alloc(4)` allocates four bytes and returns the starting address. If that address is `p`, the second byte is at `p + 1`. Use `writeU8` to store an integer from 0 to 255 and `readU8` to read one byte. The address belongs to this job. Release the allocation by its starting address.
+
+<ifn:CodeBlock label="LoomScript">
+
+```ls
+const p = vm.alloc(4);
+try {
+    vm.writeU8(p + 1, 12);
+    print vm.readU8(p + 1);
+} catch (err) {
+    print err;
+} finally {
+    vm.free(p);
+}
+```
+
+</ifn:CodeBlock>
+
+The `try` block performs the operation. An access outside the allocation raises an error that `catch` receives as `err`. The `finally` block runs on success or failure, allowing the program to release its memory.
+
+## Selecting a device and port by IP
+
+Run `devices` in the local shell to find the machine’s LAN address. If it reports `192.168.0.7`, use `const m = bind("ip:192.168.0.7").one();`. Substitute the address you found. This still selects the intended machine in a workshop full of identical machines. The call to `.one()` requires exactly one match. Check it with `print m.name();` and `print m.ip();`.
+
+Use `m.input` or `m.output` to select a port, `.side("down")` for the bottom face and `.slot(0)` for the first exposed slot on that face. In the shell, `inspect <LAN-IP> down` reports what the face exposes. In a script, `m.output.side("down").count("minecraft:glass")` counts glass at that port, while `me.count("minecraft:glass")` counts glass on the main network.
+
+## Supplying, waiting and collecting
+
+`supply` feeds a machine from main-network inventory. With `io` you specify both endpoints. This script selects a fueled furnace by IP. Replace the sample address with its LAN address before running the script. It supplies sand at the top, waits until glass is available below and returns it to the main network.
+
+<ifn:CodeBlock label="LoomScript">
+
+```ls
+const furnace = bind("ip:192.168.0.7").one();
+const outlet = furnace.output.side("down");
+supply furnace.input.side("up") with "minecraft:sand" x 1 timeout 200;
+wait(outlet.count("minecraft:glass") >= 1, 400);
+io outlet to me with "minecraft:glass" x 1 timeout 200;
+```
+
+</ifn:CodeBlock>
+
+The item ID follows `with` and the quantity follows `x`. The call `wait(condition, ticks)` checks the condition until it holds or times out. To request an ME craft, use a statement such as `craft "minecraft:glass" x 4 timeout 600;`. The network needs a pattern for the product. If waiting times out, check the crafting monitor for work already submitted.
 
 ## Complete a factory script in nano
 
@@ -37,34 +145,9 @@ Open `nano /data/test.ls` in LoomShell. Type `i` to see candidates such as `impo
 
 Start typing `let m = bind("ip:` and select a device address. Drag its model to rotate, or scroll to zoom. Finish the declaration as `let m = bind("ip:actual-address").one();`, then type `m.input.side("north").slot(` on the next line. Directions are world faces. Click an accessible slot in the preview to insert its zero-based index on this face. Some faces expose no item slots. Machines without a native panel adapter show a grid of port slots. The preview only edits the script.
 
-## Read a complete script
+## Machine I/O in an order callback
 
-The boot disk includes this file at `/os/lib/sequence.loom`. Connect a Basic Sequence Assembler and assign α and β. Put one copper ingot and one redstone dust in the main network and provide memory and compute for the factory.
-
-```
-import "std/pattern_provider" as pp
-import "std/sequence" as sq
-
-fn rod(order: pp.Order) -> Int {
-    let m = bind("type:ifn:sequence_basic").one()
-    sq.put(m, "alpha", "minecraft:copper_ingot")
-    sq.put(m, "beta", "minecraft:redstone")
-    sq.take(m, "alpha", "minecraft:lightning_rod")
-    return 1
-}
-
-step publish {
-    pp.requires(rod, "minecraft:copper_ingot", 1)
-    pp.requires(rod, "minecraft:redstone", 1)
-    pp.provide("minecraft:lightning_rod", false, rod)
-}
-```
-
-`import` loads a library and `as` names it. `fn` declares a function. Its `order` parameter is the current order and `-> Int` declares an integer result. `let` binds a local name. `.one()` requires exactly one matching device. With two identical machines, use `bind("ip:192.168.0.7").one()` with the intended IP.
-
-`sq.put` takes one ingredient from the order buffer and feeds a logical face. `sq.take` waits for and collects the result. `return 1` marks the callback successful. ME completes delivery when it receives the matching item. In `step publish`, the two `requires` entries tell the planner what to supply and `provide` makes the lightning rod orderable.
-
-## I/O on ordinary machines
+Here `order` is supplied by ME when it dispatches the callback and `m` is the machine bound by the callback. A standalone program has no order buffer. It can access main-network inventory through `me`.
 
 | Expression | Effect in an order |
 | --- | --- |
@@ -74,4 +157,8 @@ step publish {
 | `print order.id`, `print order.target`, `print "Loaded"` | Record a field or message in the execution log. |
 | `return 1` | Finish the sequence and attempt delivery. |
 
-Published callbacks run binding, input, waiting, collection, logging and return steps in order. For complex products, give each stage its own target and ingredient declarations so ME can plan the chain. Continue with [LoomOS](os.md) or the [memory card walkthrough](card.md).
+Published callbacks run binding, input, waiting, collection, logging and return steps in order. For complex products, give each stage its own target and ingredient declarations so ME can plan the chain. See [publishing a factory recipe](card.md) for publication, planning and delivery.
+
+## Factory Program Data recipes
+
+<RecipesFor id="ifn:program_data" />

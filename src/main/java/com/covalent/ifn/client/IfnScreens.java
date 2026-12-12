@@ -17,6 +17,7 @@ public final class IfnScreens {
     @SubscribeEvent
     public static void register(RegisterMenuScreensEvent event) {
         event.register(IfnMenus.SEQUENCE.get(),(com.covalent.ifn.sequence.SequenceMenu menu,Inventory inventory,Component title)->new SequenceScreen(menu,inventory,title,aeStyle("screens/ifn_sequence.json")));
+        event.register(IfnMenus.DNS.get(), (com.covalent.ifn.menu.DnsMenu menu, Inventory inventory, Component title) -> new DnsScreen(menu,inventory,title,AeUi.style("screens/dns.json")));
         event.register(IfnMenus.DHCP.get(),
                 (DhcpMenu menu, Inventory inventory, Component title) ->
                         new DhcpScreen(menu, inventory, title, AeUi.style("screens/dhcp.json")));

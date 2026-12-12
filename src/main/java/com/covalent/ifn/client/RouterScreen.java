@@ -4,7 +4,7 @@ import appeng.client.gui.AEBaseScreen;
 import appeng.client.gui.Icon;
 import appeng.client.gui.style.PaletteColor;
 import appeng.client.gui.style.ScreenStyle;
-import appeng.client.gui.widgets.AETextField;
+import com.covalent.ifn.net.Ipv4Subnet;
 import appeng.client.gui.widgets.IconButton;
 import com.covalent.ifn.menu.RouterMenu;
 import com.covalent.ifn.net.AskRouterPayload;
@@ -25,14 +25,15 @@ import java.util.List;
 public class RouterScreen extends AEBaseScreen<RouterMenu> {
     private static final int ROW_HEIGHT = 22;
     private static final int VISIBLE_ROWS = 4;
-    private static final int LIST_TOP = 74;
+    private static final int LIST_TOP = 92;
 
     private static RouterScreen current;
 
     private final List<AbstractWidget> rowWidgets = new ArrayList<>();
     private List<RouterLease> leases = List.of();
 
-    private AETextField subnetField;
+    private Ipv4Field subnetField;
+    private Ipv4Field maskField;
     private int scroll;
     private int subnet;
     private int prefix = 16;
@@ -44,10 +45,14 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
         super(menu, playerInventory, title, style);
         current = this;
         this.widgets.addButton("apply", Component.translatable("gui.ifn.router.apply"), () -> {
-            int value = parseSubnet();
-            if (value > 0) {
-                sendAction(RouterActionPayload.ACTION_SET_SUBNET, value, 0L);
+            if (!subnetField.complete() || !maskField.complete()) {
+                showNotice(Component.translatable("gui.ifn.router.incomplete").getString());
+                return;
             }
+            try {
+                var net = Ipv4Subnet.parse(subnetField.getValue() + "/" + maskField.getValue(), prefix);
+                PacketDistributor.sendToServer(new RouterActionPayload(getMenu().getHost().getBlockPos(), net.base(), RouterActionPayload.ACTION_SET_SUBNET, 0L, net.prefix()));
+            } catch (IllegalArgumentException e) { showNotice(e.getMessage()); }
         });
         this.widgets.addButton("auto", Component.translatable("gui.ifn.router.claim"), () ->
                 sendAction(RouterActionPayload.ACTION_AUTO_SUBNET, 0, 0L));
@@ -70,6 +75,7 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
         if (subnetField != null) {
             subnetField.setValue(payload.subnet() == 0 ? "" : DeviceAddress.text(payload.subnet()));
         }
+        if (maskField != null) maskField.setValue(DeviceAddress.text(Ipv4Subnet.mask(prefix)));
         if (!payload.notice().isEmpty()) {
             showNotice(payload.notice());
         }
@@ -84,32 +90,24 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
     @Override
     protected void init() {
         super.init();
-        subnetField = new AETextField(this.style, this.font, leftPos + 48, topPos + 38, 120, 20);
-        subnetField.setBordered(false);
-        subnetField.setMaxLength(15);
-        subnetField.setPlaceholder(Component.literal("10.1.0.0"));
-        this.addRenderableWidget(subnetField);
+        subnetField = addRenderableWidget(new Ipv4Field(style, font, leftPos + 69, topPos + 36, 115,
+                Component.translatable("gui.ifn.router.subnet"), "", s -> {}));
+        maskField = addRenderableWidget(new Ipv4Field(style, font, leftPos + 69, topPos + 56, 115,
+                Component.translatable("gui.ifn.router.mask"), DeviceAddress.text(Ipv4Subnet.mask(prefix)), s -> {}));
+        subnetField.onSubnetPaste(clip -> {
+            try {
+                var net = Ipv4Subnet.parse(clip, prefix);
+                subnetField.setValue(DeviceAddress.text(net.base()));
+                maskField.setValue(DeviceAddress.text(Ipv4Subnet.mask(net.prefix())));
+            } catch (IllegalArgumentException invalid) { showNotice(invalid.getMessage()); }
+        });
         rebuildRows();
         PacketDistributor.sendToServer(new AskRouterPayload(getMenu().getHost().getBlockPos()));
     }
 
-    private int parseSubnet() {
-        String text = subnetField == null ? "" : subnetField.getValue().trim();
-        if (text.isEmpty()) {
-            showNotice(Component.translatable("gui.ifn.router.empty").getString());
-            return -1;
-        }
-        try {
-            return DeviceAddress.parse(text);
-        } catch (IllegalArgumentException e) {
-            showNotice(Component.translatable("gui.ifn.router.invalid", text).getString());
-            return -1;
-        }
-    }
-
     private void sendAction(int action, int subnetValue, long mac) {
         PacketDistributor.sendToServer(new RouterActionPayload(
-                getMenu().getHost().getBlockPos(), subnetValue, action, mac));
+                getMenu().getHost().getBlockPos(), subnetValue, action, mac, prefix));
     }
 
     private void rebuildRows() {
@@ -135,6 +133,7 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
         setTextContent("info_text", Component.translatable("gui.ifn.router.stats", prefix,
                 capacity <= 0 ? Component.translatable("gui.ifn.router.unlimited").getString() : Component.translatable("gui.ifn.router.capacity", capacity).getString(), leases.size()));
         setTextContent("subnet_label", Component.translatable("gui.ifn.router.subnet"));
+        setTextContent("mask_label", Component.translatable("gui.ifn.router.mask"));
         setTextContent("list_label", Component.translatable("gui.ifn.router.leases", leases.size()));
         setTextContent("notice", Component.literal(noticeTicks > 0 ? notice : ""));
     }

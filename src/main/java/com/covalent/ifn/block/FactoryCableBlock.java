@@ -132,7 +132,8 @@ public class FactoryCableBlock extends AEBaseEntityBlock<FactoryCableBlockEntity
     }
 
     public static boolean hasResourcePort(Level world, BlockPos pos, Direction side) {
-        return world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, pos, side) != null
+        return com.covalent.ifn.loom.MpmRegistry.current().device(world.getBlockState(pos).getBlock())
+                || world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, pos, side) != null
                 || world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, pos, side) != null
                 || world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK, pos, side) != null;
     }

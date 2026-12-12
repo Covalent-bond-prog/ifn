@@ -158,11 +158,11 @@ function writeJson(file, obj) {
   fs.writeFileSync(file, JSON.stringify(obj, null, 2) + '\n');
 }
 
-const FACING_BLOCKS = new Set([
+const CUSTOM_ASSETS = new Set([
+  'factory_drive', 'memory_slot', 'factory_dhcp', 'network_dhcp', 'network_switch',
+  'pool_controller', 'pool_parallel', 'pool_storage', 'memory_block',
   'network_router_l3', 'network_router_l6', 'network_router_l9', 'network_router_max',
 ]);
-
-const CUSTOM_ASSETS = new Set(['factory_drive', 'memory_slot']);
 
 let count = 0;
 for (const [id, base, accent, motif] of BLOCKS) {
@@ -184,12 +184,6 @@ for (const [id, base, accent, motif] of BLOCKS) {
         'formed=true': { model: `ifn:block/${id}_formed` },
       },
     });
-  } else if (FACING_BLOCKS.has(id)) {
-    const variants = {};
-    for (const facing of ['north', 'east', 'south', 'west']) {
-      variants[`facing=${facing}`] = { model: `ifn:block/${id}` };
-    }
-    writeJson(path.join(ASSETS, 'blockstates', `${id}.json`), { variants });
   } else {
     writeJson(path.join(ASSETS, 'blockstates', `${id}.json`), { variants: { '': { model: `ifn:block/${id}` } } });
   }
@@ -219,49 +213,49 @@ for (const [id, base, accent, motif] of ITEMS) {
 }
 
 const DISPLAY = {
-  factory_casing:          ['ME Integrated Factory Casing', 'ME 集成工厂机壳'],
-  factory_router_l3:       ['ME Integrated Factory Router (L3)', 'ME 集成工厂路由器（L3）'],
-  factory_router_l6:       ['ME Integrated Factory Router (L6)', 'ME 集成工厂路由器（L6）'],
-  factory_router_l9:       ['ME Integrated Factory Router (L9)', 'ME 集成工厂路由器（L9）'],
-  factory_router_max:      ['ME Integrated Factory Router (max)', 'ME 集成工厂路由器（max）'],
-  factory_dhcp:            ['ME Integrated Factory DHCP Unit', 'ME 集成工厂 DHCP 单元'],
-  energy_input_hatch:      ['ME Integrated Factory Energy Input', 'ME 集成工厂能源输入仓'],
-  energy_output_hatch:     ['ME Integrated Factory Energy Output', 'ME 集成工厂能源输出仓'],
-  factory_drive:           ['ME Integrated Factory Drive', 'ME 集成工厂驱动器'],
-  memory_slot:             ['ME Integrated Factory Memory Slot', 'ME 集成工厂内存插槽'],
-  factory_controller_panel:['ME Integrated Factory Controller Panel', 'ME 集成工厂控制器面板'],
-  factory_floor:           ['ME Integrated Factory Floor', 'ME 集成工厂地板'],
-  factory_cable:           ['ME Integrated Factory Cable', 'ME 集成工厂线缆'],
-  pool_controller:         ['ME Integrated Factory Pool Controller', 'ME 集成工厂池化控制器'],
-  pool_storage:            ['ME Integrated Factory Pool Storage', 'ME 集成工厂池化合成存储'],
-  pool_parallel:           ['ME Integrated Factory Pool Parallel Unit', 'ME 集成工厂池化并行单元'],
-  memory_block:            ['ME Integrated Factory Memory Block', 'ME 集成工厂内存方块'],
-  factory_disk_1k:         ['ME Factory Disk (1K)', 'ME 集成工厂磁盘（1K）'],
-  factory_disk_4k:         ['ME Factory Disk (4K)', 'ME 集成工厂磁盘（4K）'],
-  factory_disk_16k:        ['ME Factory Disk (16K)', 'ME 集成工厂磁盘（16K）'],
-  factory_disk_64k:        ['ME Factory Disk (64K)', 'ME 集成工厂磁盘（64K）'],
-  factory_disk_256k:       ['ME Factory Disk (256K)', 'ME 集成工厂磁盘（256K）'],
-  factory_disk_1m:         ['ME Factory Disk (1M)', 'ME 集成工厂磁盘（1M）'],
-  memory_card_1k:          ['ME Factory Memory Card (1K)', 'ME 集成工厂内存卡（1K）'],
-  memory_card_4k:          ['ME Factory Memory Card (4K)', 'ME 集成工厂内存卡（4K）'],
-  memory_card_16k:         ['ME Factory Memory Card (16K)', 'ME 集成工厂内存卡（16K）'],
-  memory_card_64k:         ['ME Factory Memory Card (64K)', 'ME 集成工厂内存卡（64K）'],
-  memory_card_256k:        ['ME Factory Memory Card (256K)', 'ME 集成工厂内存卡（256K）'],
-  program_data:            ['ME Integrated Factory Program Data', 'ME 集成工厂程序数据'],
-  ip_configurator:         ['ME Integrated Factory Address Configurator', 'ME 集成工厂地址配置器'],
-  wireless_terminal:       ['ME Integrated Factory Wireless Terminal', 'ME 集成工厂无线终端'],
+  factory_casing:          ['ME Integrated Factory Casing', 'ME集成工厂机壳'],
+  factory_router_l3:       ['ME Integrated Factory Router (L3)', 'ME集成工厂路由器（L3）'],
+  factory_router_l6:       ['ME Integrated Factory Router (L6)', 'ME集成工厂路由器（L6）'],
+  factory_router_l9:       ['ME Integrated Factory Router (L9)', 'ME集成工厂路由器（L9）'],
+  factory_router_max:      ['ME Integrated Factory Router (max)', 'ME集成工厂路由器（max）'],
+  factory_dhcp:            ['ME Integrated Factory DHCP Unit', 'ME集成工厂 DHCP 单元'],
+  energy_input_hatch:      ['ME Integrated Factory Energy Input', 'ME集成工厂能源输入仓'],
+  energy_output_hatch:     ['ME Integrated Factory Energy Output', 'ME集成工厂能源输出仓'],
+  factory_drive:           ['ME Integrated Factory Drive', 'ME集成工厂驱动器'],
+  memory_slot:             ['ME Integrated Factory Memory Slot', 'ME集成工厂内存插槽'],
+  factory_controller_panel:['ME Integrated Factory Controller Panel', 'ME集成工厂控制器面板'],
+  factory_floor:           ['ME Integrated Factory Floor', 'ME集成工厂地板'],
+  factory_cable:           ['ME Integrated Factory Cable', 'ME集成工厂线缆'],
+  pool_controller:         ['ME Integrated Factory Pool Controller', 'ME集成工厂池化控制器'],
+  pool_storage:            ['ME Integrated Factory Pool Storage', 'ME集成工厂池化合成存储'],
+  pool_parallel:           ['ME Integrated Factory Pool Parallel Unit', 'ME集成工厂池化并行单元'],
+  memory_block:            ['ME Integrated Factory Memory Block', 'ME集成工厂内存方块'],
+  factory_disk_1k:         ['1k ME Factory Data Storage Cell', '1k ME工厂数据存储元件'],
+  factory_disk_4k:         ['4k ME Factory Data Storage Cell', '4k ME工厂数据存储元件'],
+  factory_disk_16k:        ['16k ME Factory Data Storage Cell', '16k ME工厂数据存储元件'],
+  factory_disk_64k:        ['64k ME Factory Data Storage Cell', '64k ME工厂数据存储元件'],
+  factory_disk_256k:       ['256k ME Factory Data Storage Cell', '256k ME工厂数据存储元件'],
+  factory_disk_1m:         ['1M ME Factory Data Storage Cell', '1M ME工厂数据存储元件'],
+  memory_card_1k:          ['ME Factory Memory Card (1K)', 'ME集成工厂内存卡（1K）'],
+  memory_card_4k:          ['ME Factory Memory Card (4K)', 'ME集成工厂内存卡（4K）'],
+  memory_card_16k:         ['ME Factory Memory Card (16K)', 'ME集成工厂内存卡（16K）'],
+  memory_card_64k:         ['ME Factory Memory Card (64K)', 'ME集成工厂内存卡（64K）'],
+  memory_card_256k:        ['ME Factory Memory Card (256K)', 'ME集成工厂内存卡（256K）'],
+  program_data:            ['ME Integrated Factory Program Data', 'ME集成工厂程序数据'],
+  ip_configurator:         ['ME Integrated Factory Address Configurator', 'ME集成工厂地址配置器'],
+  wireless_terminal:       ['ME Integrated Factory Wireless Terminal', 'ME集成工厂无线终端'],
   network_tool:            ['Network Configurator', '网络调配工具'],
   network_goggles:         ['Network Engineer Goggles', '网络工程师眼镜'],
-  network_router_l3:       ['ME Router (L3)', 'ME 路由器（L3）'],
-  network_router_l6:       ['ME Router (L6)', 'ME 路由器（L6）'],
-  network_router_l9:       ['ME Router (L9)', 'ME 路由器（L9）'],
-  network_router_max:      ['ME Router (max)', 'ME 路由器（max）'],
-  network_switch:          ['ME Switch', 'ME 交换机'],
-  network_dhcp:            ['ME DHCP Server', 'ME DHCP 服务器'],
+  network_router_l3:       ['ME Router (L3)', 'ME路由器（L3）'],
+  network_router_l6:       ['ME Router (L6)', 'ME路由器（L6）'],
+  network_router_l9:       ['ME Router (L9)', 'ME路由器（L9）'],
+  network_router_max:      ['ME Router (max)', 'ME路由器（max）'],
+  network_switch:          ['ME Switch', 'ME交换机'],
+  network_dhcp:            ['ME DHCP Server', 'MEDHCP 服务器'],
 };
 
 const langEn = { 'itemGroup.ifn': 'ME Integrated Factory Network' };
-const langZh = { 'itemGroup.ifn': 'ME 集成工厂网络' };
+const langZh = { 'itemGroup.ifn': 'ME集成工厂网络' };
 
 const EXTRA_LANG = {
   'block.ifn.root_controller_unit': ['Root Server Controller Unit', '根服务器控制器单元'],
@@ -281,7 +275,7 @@ const EXTRA_LANG = {
   'ifn.state.duplicate': ['Device online, but the uplink has multiple occupants', '设备在线，但该上行有多个占用'],
   'ifn.key.storage_data': ['Stored Data', '存储数据'],
   'ifn.key.storage_data.desc': ['Bytes held by an integrated factory disk image', '集成工厂磁盘卷里存的字节'],
-  'ifn.cell.factory_disk': ['ME Integrated Factory Disk', 'ME 集成工厂磁盘'],
+  'ifn.cell.factory_disk': ['ME Factory Data Storage Cell', 'ME工厂数据存储元件'],
   'config.jade.plugin_ifn.address_info': ['IFN Address Info', 'IFN 地址信息'],
   'config.jade.plugin_ifn.address_info.desc': [
     'Shows address, subnet and lease usage of IFN devices.',

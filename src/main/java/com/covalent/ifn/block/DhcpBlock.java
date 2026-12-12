@@ -1,5 +1,7 @@
 package com.covalent.ifn.block;
 
+import appeng.api.orientation.IOrientationStrategy;
+import appeng.api.orientation.OrientationStrategies;
 import appeng.block.AEBaseEntityBlock;
 import appeng.menu.MenuOpener;
 import appeng.menu.locator.MenuLocators;
@@ -28,6 +30,11 @@ public class DhcpBlock extends AEBaseEntityBlock<DhcpBlockEntity> {
         super(BlockBehaviour.Properties.of()
                 .strength(3.5F, 8.0F)
                 .sound(SoundType.METAL));
+    }
+
+    @Override
+    public IOrientationStrategy getOrientationStrategy() {
+        return OrientationStrategies.horizontalFacing();
     }
 
     public void bindBlockEntity() {

@@ -85,15 +85,18 @@ public final class LoomVolume {
 
     public String read(String name) throws IOException {
         path(name);
+        if (boot && MpmRegistry.current().files().containsKey(name)) return MpmRegistry.current().files().get(name);
         return files.getOrDefault(name, boot ? ROM.get(name) : null);
     }
 
-    public boolean isDirectory(String name) { return name.equals("/") || boot && DIRS.contains(name); }
+    public boolean isDirectory(String name) { return name.equals("/") || boot && (DIRS.contains(name) || MpmRegistry.DIRECTORIES.contains(name)); }
 
     public List<String> list(String dir) throws IOException {
         path(dir);
         var entries = new TreeSet<>(files.keySet());
         if (boot) {
+            entries.addAll(MpmRegistry.current().files().keySet());
+            entries.addAll(MpmRegistry.DIRECTORIES);
             entries.addAll(ROM.keySet());
             entries.addAll(DIRS);
         }
@@ -106,13 +109,14 @@ public final class LoomVolume {
                 names.add(slash < 0 ? child : child.substring(0,slash));
             }
         }
-        if (names.isEmpty() && !dir.equals("/") && !(boot && DIRS.contains(dir))) throw new IOException("E_NOENT");
+        if (names.isEmpty() && !isDirectory(dir)) throw new IOException("E_NOENT");
         return List.copyOf(names);
     }
 
     public void save(String name, String content) throws IOException {
         path(name);
-        if (name.equals("/") || boot && DIRS.contains(name)) throw new IOException("E_ISDIR");
+        if (boot && (name.startsWith(MpmRegistry.BIN) || name.startsWith(MpmRegistry.LIB))) throw new IOException("E_ROFS");
+        if (isDirectory(name)) throw new IOException("E_ISDIR");
         int slash = name.lastIndexOf('/');
         String parent = slash == 0 ? "/" : name.substring(0, slash);
         if (!parent.equals("/") && !(boot && DIRS.contains(parent))) throw new IOException("E_NOENT");

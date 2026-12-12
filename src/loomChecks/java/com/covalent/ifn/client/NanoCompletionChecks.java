@@ -23,6 +23,12 @@ public final class NanoCompletionChecks {
 
     public static void main(String[] args) {
         check(candidates("i").subList(0, 3).equals(List.of("import", "if", "io")), "keyword order");
+        for (String lib : List.of("@1", "/os/lib/mpm/demo.mpm")) {
+            var matches = at("import \"" + lib + "\" as demo; demo.te").choices(List.of(), List.of(),
+                    EditorDeviceInfo.EMPTY, false, java.util.Map.of("demo", java.util.Map.of("temperature", "Kelvin")));
+            check(matches.size() == 1 && matches.getFirst().value().equals("temperature")
+                    && matches.getFirst().detail().equals("Kelvin"), "MPM import completion: " + lib);
+        }
         check(candidates("math.m").equals(List.of("min", "max")), "math namespace");
         check(
                 candidates("import \"std/transfer\" as tx; tx.c").equals(List.of("chemical")),

@@ -33,11 +33,18 @@ public final class ScriptNetworkConfig {
         return allow.containsKey(from + " " + service + " " + v + " " + method);
     }
 
-    public Endpoint tunnel(String alias) throws IOException {
+    public Endpoint tunnel(String alias, LoomMachine machine) throws IOException {
         String line = tunnels.get(alias);
         if (line == null) throw new IOException("E_NO_TUNNEL");
         String[] t = line.split(" ");
-        return new Endpoint(LoomPing.ipv4(t[0]), t[1], version(t[2]));
+        return new Endpoint(com.covalent.ifn.block.DnsServerBlockEntity.resolve(machine.mainGrid(),t[0]), t[1], version(t[2]));
+    }
+
+    private static String tunnelHost(String host) throws IOException {
+        if (host.matches("[0-9.]+")) return DeviceAddress.text(LoomPing.ipv4(host));
+        if (host.equalsIgnoreCase("localhost")) return "localhost";
+        try { return com.covalent.ifn.net.DnsZone.name(host); }
+        catch (IllegalArgumentException e) { throw new IOException(e.getMessage()); }
     }
 
     public Integer gateway(int ip) throws IOException {
@@ -90,7 +97,7 @@ public final class ScriptNetworkConfig {
                 key = name(a[1]);
                 if (!remove)
                     value =
-                            DeviceAddress.text(LoomPing.ipv4(a[2]))
+                            tunnelHost(a[2])
                                     + " "
                                     + name(a[3])
                                     + " "
@@ -141,6 +148,7 @@ public final class ScriptNetworkConfig {
 
     public static FactoryRouterBlockEntity resolve(LoomMachine source, int target)
             throws IOException {
+        if ((target >>> 24)==127) return source.router();
         LoomMachine hop = source;
         Set<UUID> visited = new HashSet<>();
         for (int i = 0; i < 8; i++) {

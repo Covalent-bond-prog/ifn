@@ -23,6 +23,19 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 public final class IfnClientSetup {
 
     @SubscribeEvent
+    public static void registerGuidePacks(net.neoforged.neoforge.event.AddPackFindersEvent event) {
+        for (String mod : java.util.List.of("ae2lt", "mekanism")) {
+            if (ModList.get().isLoaded(mod)) {
+                event.addPackFinders(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "resourcepacks/guide_" + mod),
+                        net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
+                        net.minecraft.network.chat.Component.literal("IFN Guide (" + mod + ")"),
+                        net.minecraft.server.packs.repository.PackSource.BUILT_IN, true,
+                        net.minecraft.server.packs.repository.Pack.Position.BOTTOM);
+            }
+        }
+    }
+
+    @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             AEKeyRendering.register(IfnKeyTypes.STORAGE_DATA.get(), StorageDataKey.class, new StorageDataKeyRenderer());
@@ -35,6 +48,9 @@ public final class IfnClientSetup {
 
     @SubscribeEvent
     public static void registerGeometry(ModelEvent.RegisterGeometryLoaders event) {
+        IGeometryLoader<FactoryFloorModel.Geometry> floor =
+                (json, context) -> new FactoryFloorModel.Geometry(ResourceLocation.parse(json.get("parent").getAsString()));
+        event.register(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "factory_floor"), floor);
         IGeometryLoader<FactoryDriveGeometry> loader =
                 (json, context) -> new FactoryDriveGeometry(ResourceLocation.parse(json.get("parent").getAsString()));
         event.register(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "factory_drive"), loader);

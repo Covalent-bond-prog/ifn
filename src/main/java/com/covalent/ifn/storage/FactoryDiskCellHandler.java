@@ -11,11 +11,12 @@ public final class FactoryDiskCellHandler implements ICellHandler {
 
     @Override
     public boolean isCell(ItemStack stack) {
-        return stack.getItem() instanceof FactoryDiskItem;
+        return stack.getItem() instanceof FactoryDiskItem || OrderRecoveryCell.matches(stack);
     }
 
     @Override
     public @Nullable StorageCell getCellInventory(ItemStack stack, @Nullable ISaveProvider host) {
+        if (OrderRecoveryCell.matches(stack)) return new OrderRecoveryCell(stack, host);
         if (!isCell(stack)) {
             return null;
         }

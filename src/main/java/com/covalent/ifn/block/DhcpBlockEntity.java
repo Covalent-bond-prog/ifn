@@ -174,6 +174,11 @@ public class DhcpBlockEntity extends AENetworkedBlockEntity implements IFactoryD
             }
             if (isFactoryModule() && (pool.start() < FactoryNumbers.POOL_START || pool.end() > FactoryNumbers.POOL_END))
                 return "工厂动态地址范围为 192.168.0.7 至 192.168.0.254";
+            if (root != null && !isFactoryModule()) {
+                var segment = new com.covalent.ifn.net.Ipv4Subnet(subnet,prefix);
+                if (!segment.assignable(pool.start()) || !segment.assignable(pool.end()))
+                    return "地址池端点不能使用网络地址、网关或广播地址";
+            }
             newPools.add(pool);
         }
 
@@ -190,6 +195,7 @@ public class DhcpBlockEntity extends AENetworkedBlockEntity implements IFactoryD
             if ((isFactoryModule() || root != null) && !DeviceAddress.sameSubnet(reservation.ip(), subnet, prefix)) {
                 return "保留地址 " + reservation.ipText() + " 不在本网络网段里";
             }
+            if (root != null && !isFactoryModule() && !new com.covalent.ifn.net.Ipv4Subnet(subnet,prefix).assignable(reservation.ip())) return "不能保留网络地址、网关或广播地址";
             Integer previous = seen.put(reservation.mac(), reservation.ip());
             if (previous != null) {
                 return "唯一地址 " + reservation.macText() + " 保留了两个地址";
@@ -254,8 +260,8 @@ public class DhcpBlockEntity extends AENetworkedBlockEntity implements IFactoryD
         Integer old=root.ipOf(mac);if(old!=null)return old;
         var range=effectivePools(root.subnet());var used=new HashSet<>(root.leaseSnapshot().values());
         var skip=new HashSet<>(excluded);var reserved=new HashSet<Integer>();int ip=0;
-        for(var v:reservations){reserved.add(v.ip());if(v.mac()==mac && assignable(v.ip(),range,used,skip))ip=v.ip();}
-        if(ip==0)ip=nextFree(range,used,skip,reserved);
+        for(var v:reservations){reserved.add(v.ip());if(v.mac()==mac && assignable(v.ip(),range,used,skip,root))ip=v.ip();}
+        if(ip==0)ip=nextFree(range,used,skip,reserved,root);
         return ip!=0 && root.lease(mac,ip)?ip:0;
     }
     private void assignRound() {
@@ -355,11 +361,11 @@ public class DhcpBlockEntity extends AENetworkedBlockEntity implements IFactoryD
 
             long mac = freshMac(root, reservedByMac);
             int ip = reservedByMac.getOrDefault(mac, 0);
-            if (ip != 0 && !assignable(ip, available, used, excludedSet)) {
+            if (ip != 0 && !assignable(ip, available, used, excludedSet,root)) {
                 ip = 0;
             }
             if (ip == 0) {
-                ip = nextFree(available, used, excludedSet, reservedIps);
+                ip = nextFree(available, used, excludedSet, reservedIps,root);
             }
             if (ip == 0) {
                 break;
@@ -389,8 +395,8 @@ public class DhcpBlockEntity extends AENetworkedBlockEntity implements IFactoryD
         return DeviceAddress.randomMac();
     }
 
-    private static boolean assignable(int ip, List<DhcpPool> pools, Set<Integer> used, Set<Integer> excluded) {
-        if ((ip & 0xFF) == 0 || (ip & 0xFF) == 255) {
+    private static boolean assignable(int ip, List<DhcpPool> pools, Set<Integer> used, Set<Integer> excluded, RootControllerUnitBlockEntity root) {
+        if (!new com.covalent.ifn.net.Ipv4Subnet(root.subnet(),root.prefixLength()).assignable(ip)) {
             return false;
         }
         if (used.contains(ip) || excluded.contains(ip)) {
@@ -405,7 +411,8 @@ public class DhcpBlockEntity extends AENetworkedBlockEntity implements IFactoryD
     }
 
     private int nextFree(List<DhcpPool> pools, Set<Integer> used, Set<Integer> excluded,
-                         Set<Integer> reservedIps) {
+                         Set<Integer> reservedIps, RootControllerUnitBlockEntity root) {
+        var subnet = new com.covalent.ifn.net.Ipv4Subnet(root.subnet(),root.prefixLength());
         for (DhcpPool pool : pools) {
             int start = pool.start();
             int end = pool.end();
@@ -414,7 +421,7 @@ public class DhcpBlockEntity extends AENetworkedBlockEntity implements IFactoryD
             }
             for (long n = Integer.toUnsignedLong(start); n <= Integer.toUnsignedLong(end); n++) {
                 int ip = (int)n;
-                if ((ip & 0xFF) == 0 || (ip & 0xFF) == 255) {
+                if (!subnet.assignable(ip)) {
                     continue;
                 }
                 if (used.contains(ip) || excluded.contains(ip) || reservedIps.contains(ip)) {

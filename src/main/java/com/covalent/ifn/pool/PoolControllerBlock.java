@@ -1,5 +1,7 @@
 package com.covalent.ifn.pool;
 
+import appeng.api.orientation.IOrientationStrategy;
+import appeng.api.orientation.OrientationStrategies;
 import appeng.block.AEBaseEntityBlock;
 import com.covalent.ifn.registry.IfnBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -19,6 +21,11 @@ public class PoolControllerBlock extends AEBaseEntityBlock<PoolControllerBlockEn
         super(BlockBehaviour.Properties.of()
                 .strength(3.5F, 8.0F)
                 .sound(SoundType.METAL));
+    }
+
+    @Override
+    public IOrientationStrategy getOrientationStrategy() {
+        return OrientationStrategies.horizontalFacing();
     }
 
     @Override

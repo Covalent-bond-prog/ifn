@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "ifn:block/pool_parallel"
+    },
+    "facing=east": {
+      "model": "ifn:block/pool_parallel",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ifn:block/pool_parallel",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ifn:block/pool_parallel",
+      "y": 270
     }
   }
 }

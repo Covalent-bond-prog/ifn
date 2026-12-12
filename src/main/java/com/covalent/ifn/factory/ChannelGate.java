@@ -67,12 +67,15 @@ public final class ChannelGate {
             if (bus != null && bus.memberAt(device.getBlockPos()).needsAddress())
                 return !bus.locallyAddressable(device.getBlockPos());
         }
+        boolean poolSubnet = false;
         for (var connector : grid.getMachines(PoolConnectorBlockEntity.class)) {
             var main = connector.getMainNode().getGrid();
             if (connector.subnet() == grid && main != null && main != grid && addressingEnabled(main)) {
-                return !connector.admits(n) || n.getOwner() instanceof FactoryRouterBlockEntity && shouldDeny(n);
+                poolSubnet = true;
+                if (connector.admits(n)) return n.getOwner() instanceof FactoryRouterBlockEntity && shouldDeny(n);
             }
         }
+        if (poolSubnet) return true;
         return addressingEnabled(grid) && shouldDeny(n);
     }
 
@@ -80,7 +83,7 @@ public final class ChannelGate {
         var owner = node.getOwner();
         if (owner instanceof PoolConnectorBlockEntity connector)
             return connector.getMainNode().getNode() == node && connector.controllerPos() != null;
-        return owner instanceof AddressAuthority || owner instanceof FactoryRouterBlockEntity
+        return owner instanceof com.covalent.ifn.block.DnsServerBlockEntity || owner instanceof AddressAuthority || owner instanceof FactoryRouterBlockEntity
                 || owner instanceof PoolControllerBlockEntity
                 || owner instanceof DhcpBlockEntity dhcp && !dhcp.isFactoryModule();
     }

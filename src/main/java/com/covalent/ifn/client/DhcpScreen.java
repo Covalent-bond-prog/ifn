@@ -166,6 +166,7 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
     }
 
     private void rebuildRowWidgets() {
+        if (rowWidgets.contains(getFocused())) setFocused(null);
         for (AbstractWidget widget : rowWidgets) {
             this.removeWidget(widget);
         }
@@ -184,16 +185,20 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
     private void buildRow(int index, String[] row, int x, int y) {
         switch (page) {
             case POOL -> {
-                addRowWidget(field(x, y + 1, 68, row[0], "10.0.0.100", value -> row[0] = value));
-                addRowWidget(field(x + 80, y + 1, 68, row[1], "10.0.0.254", value -> row[1] = value));
+                addRowWidget(ipField(x, y + 1, row[0], "start", value -> row[0] = value));
+                addRowWidget(ipField(x + 105, y + 1, row[1], "end", value -> row[1] = value));
             }
             case RESERVE -> {
-                addRowWidget(field(x, y + 1, 68, row[0], "10.0.0.50", value -> row[0] = value));
-                addRowWidget(field(x + 80, y + 1, 68, row[1], "02:00:00:00:00:01", value -> row[1] = value));
+                addRowWidget(ipField(x, y + 1, row[0], "address", value -> row[0] = value));
+                addRowWidget(field(x + 105, y + 1, 99, row[1], "02:00:00:00:00:01", value -> row[1] = value));
             }
-            case EXCLUDE -> addRowWidget(field(x, y + 1, 148, row[0], "10.0.0.1", value -> row[0] = value));
+            case EXCLUDE -> addRowWidget(ipField(x, y + 1, row[0], "address", value -> row[0] = value));
         }
-        addRowWidget(new DeleteButton(x + 158, y + 2, index));
+        addRowWidget(new DeleteButton(x + 208, y + 2, index));
+    }
+
+    private Ipv4Field ipField(int x, int y, String value, String label, Consumer<String> sink) {
+        return new Ipv4Field(style, font, x, y, 100, Component.translatable("gui.ifn.ipv4." + label), value, sink);
     }
 
     private void addRowWidget(AbstractWidget widget) {
@@ -325,7 +330,7 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
         int shown = Math.min(list.size() - scroll, VISIBLE_ROWS);
         for (int i = 0; i < shown; i++) {
             int y = offsetY + LIST_TOP + i * ROW_HEIGHT + ROW_HEIGHT - 1;
-            graphics.fill(offsetX + CONTENT_X - 2, y, offsetX + CONTENT_X + 156, y + 1, 0x1A413F54);
+            graphics.fill(offsetX + CONTENT_X - 2, y, offsetX + CONTENT_X + 224, y + 1, 0x1A413F54);
         }
     }
 
@@ -395,7 +400,7 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
     }
 
     private boolean inList(double mouseX, double mouseY) {
-        return mouseX >= leftPos + CONTENT_X - 2 && mouseX < leftPos + CONTENT_X + 158
+        return mouseX >= leftPos + CONTENT_X - 2 && mouseX < leftPos + CONTENT_X + 224
                 && mouseY >= topPos + LIST_TOP && mouseY < topPos + LIST_TOP + VISIBLE_ROWS * ROW_HEIGHT;
     }
 
