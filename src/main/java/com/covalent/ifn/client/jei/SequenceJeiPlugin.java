@@ -55,7 +55,7 @@ public final class SequenceJeiPlugin implements IModPlugin {
                 b.addSlot(RecipeIngredientRole.INPUT,5+51*(j%3),23+26*(j/3)).setStandardSlotBackground()
                     .addItemStack(new ItemStack(step.item(),step.count()));
             }
-            b.addSlot(RecipeIngredientRole.OUTPUT,132,79).setOutputSlotBackground().addItemStack(new ItemStack(r.output().item(),r.output().count()));
+            b.addSlot(RecipeIngredientRole.OUTPUT,132,79).setOutputSlotBackground().addItemStack(r.getResultItem(Minecraft.getInstance().level.registryAccess()));
         }
         public void draw(Page page,IRecipeSlotsView slots,GuiGraphics g,double mx,double my){
             var r=page.holder().value();var font=Minecraft.getInstance().font;

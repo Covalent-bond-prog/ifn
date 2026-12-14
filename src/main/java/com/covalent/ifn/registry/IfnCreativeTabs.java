@@ -1,6 +1,7 @@
 package com.covalent.ifn.registry;
 
 import com.covalent.ifn.IfnMod;
+import com.covalent.ifn.item.ComputerNetworksItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -18,7 +19,12 @@ public final class IfnCreativeTabs {
             .icon(() -> new ItemStack(IfnBlocks.FACTORY_CASING.get()))
             .displayItems((params, output) -> {
                 for (Supplier<net.minecraft.world.item.Item> item : IfnItems.ALL) {
-                    output.accept(item.get());
+                    if (item.get() instanceof ComputerNetworksItem book) {
+                        output.accept(book.edition(params.holders(), false));
+                        output.accept(book.edition(params.holders(), true));
+                    } else {
+                        output.accept(item.get());
+                    }
                 }
             })
             .build());

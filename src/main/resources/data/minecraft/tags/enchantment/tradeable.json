@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ifn:broadcast_domain",
+    "ifn:weight_of_knowledge"
+  ]
+}

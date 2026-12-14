@@ -31,24 +31,23 @@ public final class SequenceGuideRecipes implements RecipeTypeMappingSupplier {
         var steps = new LytVBox();
         for (int i = 0; i < recipe.steps().size(); i++) {
             var step = recipe.steps().get(i);
-            steps.append(row(step, Component.translatable("guide.ifn.sequence.step", i + 1,
+            steps.append(row(new ItemStack(step.item(), step.count()), Component.translatable("guide.ifn.sequence.step", i + 1,
                     SequenceRecipes.faceLabel(step.face()))));
         }
         var output = recipe.output();
-        steps.append(row(output, Component.translatable("guide.ifn.sequence.collect",
+        steps.append(row(recipe.getResultItem(level.registryAccess()), Component.translatable("guide.ifn.sequence.collect",
                 SequenceRecipes.faceLabel(output.face()))));
         var block = assembler.get();
         return LytStandardRecipeBox.builder().icon(block).title(block.getName().getString())
                 .customBody(steps).build(holder);
     }
 
-    private static LytBlock row(SequenceRecipes.Step step, Component label) {
-        var stack = new ItemStack(step.item(), step.count());
+    private static LytBlock row(ItemStack stack, Component label) {
         var row = new LytHBox();
         row.setAlignItems(AlignItems.CENTER);
         row.setGap(4);
         row.append(new LytSlot(stack));
-        row.append(LytParagraph.of(label.getString() + " · " + stack.getHoverName().getString() + " ×" + step.count()));
+        row.append(LytParagraph.of(label.getString() + " · " + stack.getHoverName().getString() + " ×" + stack.getCount()));
         return row;
     }
 }

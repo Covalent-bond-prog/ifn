@@ -1,0 +1,21 @@
+{
+  "description": {
+    "translate": "enchantment.ifn.weight_of_knowledge"
+  },
+  "supported_items": "ifn:computer_networks",
+  "weight": 2,
+  "max_level": 1,
+  "min_cost": {
+    "base": 15,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 65,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 4,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {}
+}

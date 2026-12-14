@@ -1,3 +1,17 @@
+# IFN 0.4.4 · 《计算机网络》 / Computer Networks
+
+## 中文
+
+1. 在福鲁伊克斯级序列装配器中，用书与笔、126 个墨囊和一台交换机装订《计算机网络》。右键阅读八页中英双语内容，合成顺序收录在指南的生产配方表中。
+2. 这本书拥有 7 点基础攻击伤害和 12,500 点耐久，攻速和破盾能力与钻石斧相同。手持时移速降低 20%。初始附魔为锋利 X、抢夺 III 和链路风暴 X。铁砧允许锋利、节肢杀手和亡灵杀手共存，拒绝经验修补。
+3. 链路风暴使目标减速、头部变大，暂时只能近战。两种宝藏附魔可从战利品和图书管理员处获取。广播域最多波及三个敌人，知识的沉重让目标替你承担减速。创造模式另有满附魔版。
+
+## English
+
+1. Bind Computer Networks in a Fluix Sequence Assembler with a book and quill, 126 ink sacs and a network switch. Right-click to read eight pages in English or Chinese. The production guide lists all steps.
+2. The book has 7 base attack damage, 12,500 durability and the attack speed and shield disable of a diamond axe. Holding it slows you by 20%. It comes with Sharpness X, Looting III and Link Storm X. An anvil allows Sharpness, Bane of Arthropods and Smite together. Mending is excluded.
+3. Link Storm slows targets, enlarges their heads and temporarily forces melee combat. Find two treasure enchantments in loot or through librarian trades. Broadcast Domain hits up to three nearby enemies. The Weight of Knowledge transfers your movement penalty to the target. Creative mode includes a fully enchanted edition.
+
 # IFN 0.4.3 · 无线网络与频道重算 / Wireless networking and channel updates
 
 ## 中文

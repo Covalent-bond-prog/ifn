@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "ifn:link_storm",
+    "ifn:broadcast_domain",
+    "ifn:weight_of_knowledge"
+  ]
+}

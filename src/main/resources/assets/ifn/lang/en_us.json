@@ -887,5 +887,22 @@
   "shell.ifn.reset.review": "Run factory-reset first to review the current boot disk.",
   "shell.ifn.reset.busy": "An ME order is outstanding. Check orders, then deliver or recover its contents before retrying.",
   "shell.ifn.reset.done": "Factory settings restored. Run passwd to set a new root password.",
-  "subnet.ifn.clear_ranges": "Clear custom DHCP pools, reservations and exclusions for the old subnet first."
+  "subnet.ifn.clear_ranges": "Clear custom DHCP pools, reservations and exclusions for the old subnet first.",
+  "item.ifn.computer_networks": "Computer Networks",
+  "book.ifn.computer_networks.author": "By Andrew S. Tanenbaum",
+  "book.ifn.computer_networks.read": "Right-click to read. Left-click to impart knowledge.",
+  "book.ifn.computer_networks.priceless": "Knowledge is priceless. Mending has no effect.",
+  "enchantment.ifn.link_storm": "Link Storm",
+  "enchantment.ifn.broadcast_domain": "Broadcast Domain",
+  "enchantment.ifn.weight_of_knowledge": "The Weight of Knowledge",
+  "effect.ifn.link_storm": "Link Storm",
+  "effect.ifn.weight_of_knowledge": "The Weight of Knowledge",
+  "book.ifn.computer_networks.page.1": "Computer Networks\n\nAndrew S. Tanenbaum\n\nA classic introduction to networks, from physical links through the data link, network and transport layers to applications.",
+  "book.ifn.computer_networks.page.2": "Factory Library\n\nBorrower: Senior Technical Consultant\n\nProblem: The inscriber gets no orders.\n\nReturned with a dented spine, a feather and five pages of notes.",
+  "book.ifn.computer_networks.page.3": "1. Physical\n\nSignals need a path. Copper carries electrical signals, fiber carries light, and radio waves cross the air.\n\nNote: Found the missing cable under the floor.",
+  "book.ifn.computer_networks.page.4": "2. Data Link\n\nA switch learns which port a source MAC lives on. It can then forward a frame to that port. A broadcast reaches the whole broadcast domain.\n\nNote: QUACK!",
+  "book.ifn.computer_networks.page.5": "3. Network\n\nA subnet mask marks the network bits of an address. A router can carry a packet to another subnet.\n\nNote: I sent the order to 127.0.0.1. It came right back.",
+  "book.ifn.computer_networks.page.6": "4. Transport\n\nTCP orders bytes and retransmits lost data. With UDP, the application decides what to do if a datagram goes missing.\n\nNote: I told the warehouse a UDP joke.",
+  "book.ifn.computer_networks.page.7": "5. Application\n\nI still do not know if it got it.\n\nDNS can turn a name into an address. Now tell the factory what to send, how much and which side to use.\n\nNote: Order received.",
+  "book.ifn.computer_networks.page.8": "Library Notice\n\nThis volume weighs about one network switch.\n\nPlease stop hitting readers with the spine. The last reader did broaden his mind.\n\nBy exactly 65 percent."
 }

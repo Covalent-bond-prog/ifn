@@ -1,5 +1,6 @@
 package com.covalent.ifn.sequence;
 
+import com.covalent.ifn.item.ComputerNetworksItem;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.*;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -51,7 +52,10 @@ public final class SequenceRecipes {
         public boolean matches(RecipeInput input,Level level){return false;}
         public boolean canCraftInDimensions(int width,int height){return false;}
         public boolean isSpecial(){return true;}
-        public ItemStack getResultItem(HolderLookup.Provider registry){return new ItemStack(output.item(),output.count());}
+        public ItemStack getResultItem(HolderLookup.Provider registry) {
+            if (output.item() instanceof ComputerNetworksItem book) return book.edition(registry, false);
+            return new ItemStack(output.item(), output.count());
+        }
         public ItemStack assemble(RecipeInput input,HolderLookup.Provider registry){return getResultItem(registry);}
         public RecipeType<?> getType(){return TYPE.get();}
         public RecipeSerializer<?> getSerializer(){return SERIALIZER.get();}

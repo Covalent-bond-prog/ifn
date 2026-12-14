@@ -6,6 +6,7 @@ navigation:
   position: 9
 item_ids:
   - ifn:rubber_duck
+  - ifn:computer_networks
 ---
 
 # Sequence Assembly Recipes
@@ -117,6 +118,16 @@ Assign all six faces on a Fluix assembler and set parallelism to 1. Feed one ite
 | Yellow Wool | String | Feather | Slimeball | Yellow Dye | Redstone Dust |
 
 Run the six steps from left to right **21 times**. Bring 21 of each ingredient. At step **127**, feed a carrot through α for the beak. At step **128**, feed a note block through β. Wait five seconds, then extract the consultant from **Ω**. Place it on the ground and right-click to explain your problem.
+
+## Computer Networks
+
+Insert a book and quill through α on a Fluix Sequence Assembler. Feed one ink sac per face in the order **β → γ → δ → ε → Ω → α**. Repeat that circuit 21 times for 126 ink sacs. Insert a network switch through β and collect the bound book from Ω.
+
+Right-click to read. Holding the book slows you by 20%. The Weight of Knowledge treasure enchantment shifts that penalty to your target for three seconds.
+
+Link Storm lasts one tick per level. It slows the target, enlarges its head and forces archers into melee. Broadcast Domain, another treasure enchantment, deals 20% of the hit per level to each of the three nearest enemies within 32 blocks of the target, up to level III.
+
+An anvil lets Sharpness, Smite and Bane of Arthropods share this volume. Mending is out of the question. Knowledge is priceless.
 
 <ifn:WithMod id="ae2lt">
 

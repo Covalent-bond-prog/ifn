@@ -887,5 +887,22 @@
   "shell.ifn.reset.review": "请先输入 factory-reset，查看当前启动盘的清除范围。",
   "shell.ifn.reset.busy": "ME 订单尚未结清。输入 orders 检查订单，完成交付或回收材料后再重试。",
   "shell.ifn.reset.done": "已恢复出厂设置。输入 passwd 为 root 设置新密码。",
-  "subnet.ifn.clear_ranges": "请先清空旧网段的自定义地址池、保留和排除。"
+  "subnet.ifn.clear_ranges": "请先清空旧网段的自定义地址池、保留和排除。",
+  "item.ifn.computer_networks": "《计算机网络》",
+  "book.ifn.computer_networks.author": "作者：安德鲁·S·塔能鲍姆（Andrew S. Tanenbaum）",
+  "book.ifn.computer_networks.read": "右键翻阅，左键传授知识。",
+  "book.ifn.computer_networks.priceless": "知识无价，经验修补无效。",
+  "enchantment.ifn.link_storm": "链路风暴",
+  "enchantment.ifn.broadcast_domain": "广播域",
+  "enchantment.ifn.weight_of_knowledge": "知识的沉重",
+  "effect.ifn.link_storm": "链路风暴",
+  "effect.ifn.weight_of_knowledge": "知识的沉重",
+  "book.ifn.computer_networks.page.1": "《计算机网络》\n\n安德鲁·S·塔能鲍姆\nAndrew S. Tanenbaum\n\n这本书从底层开始，逐层讲解网络的各个层次，包括物理层、数据链路层、网络层、传输层和应用层。书中内容全面，体系清晰，是公认的网络入门教材。",
+  "book.ifn.computer_networks.page.2": "工厂图书室借阅卡\n\n借阅人：高级技术顾问\n借阅事由：压印器收不到订单。\n\n归还情况：书脊受损，书页夹有羽毛，以下五页均有批注。",
+  "book.ifn.computer_networks.page.3": "第一章　物理层\n\n信号总得有条路可走。铜线里是电信号，光纤里是光，无线网络用的是电磁波。\n\n页边批注：沿着线缆走了一圈，在地板下面找到了缺的那一截。",
+  "book.ifn.computer_networks.page.4": "第二章　数据链路层\n\n交换机会记住从哪个端口见过哪个源 MAC。知道收件人在哪儿，便能把帧送到对应的端口。遇到广播帧，才要请同一个广播域里的大家都听一听。\n\n批注：嘎！",
+  "book.ifn.computer_networks.page.5": "第三章　网络层\n\n子网掩码划出了地址里的网络部分。收件人住在别的子网时，先把包交给能通往那里的路由器。\n\n批注：收件地址写的是 127.0.0.1。难怪订单全回到了我这里。",
+  "book.ifn.computer_networks.page.6": "第四章　传输层\n\nTCP 给字节排好序，还会重传丢失的数据。UDP 把一份份数据报交给网络，收没收到，得由应用自己操心。\n\n批注：给仓库讲了一个关于 UDP 的笑话。",
+  "book.ifn.computer_networks.page.7": "第五章　应用层\n\n至今不知道它听见没有。\n\nDNS 能把域名解析成地址。知道了压印器的地址，接下来还得说清楚要送什么、送多少、从哪一面送进去。\n\n批注：订单到了。",
+  "book.ifn.computer_networks.page.8": "图书室归还须知\n\n本书重约一台交换机。\n\n请勿用书脊敲击借阅者的头部。上次这么做以后，借阅者的知识面确实变宽了。\n\n具体宽了百分之六十五。"
 }

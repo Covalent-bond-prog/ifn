@@ -1,6 +1,7 @@
 package com.covalent.ifn.registry;
 
 import com.covalent.ifn.IfnMod;
+import com.covalent.ifn.item.ComputerNetworksItem;
 import com.covalent.ifn.item.NetworkGogglesItem;
 import com.covalent.ifn.item.NetworkToolItem;
 import net.minecraft.core.registries.Registries;
@@ -20,6 +21,7 @@ public final class IfnItems {
     public static final List<Supplier<Item>> ALL = new ArrayList<>();
 
     public static final Supplier<Item> RUBBER_DUCK = blockItem("rubber_duck", IfnBlocks.RUBBER_DUCK);
+    public static final Supplier<Item> COMPUTER_NETWORKS = track(ITEMS.register("computer_networks", ComputerNetworksItem::new));
     public static final Supplier<Item> FACTORY_CASING = blockItem("factory_casing", IfnBlocks.FACTORY_CASING);
     public static final Supplier<Item> FACTORY_ROUTER_L3 = blockItem("factory_router_l3", IfnBlocks.FACTORY_ROUTER_L3);
     public static final Supplier<Item> FACTORY_ROUTER_L6 = blockItem("factory_router_l6", IfnBlocks.FACTORY_ROUTER_L6);

@@ -52,6 +52,7 @@ public final class IfnMod {
         com.covalent.ifn.registry.IfnSounds.SOUNDS.register(modBus);
         IfnBlockEntities.BLOCK_ENTITIES.register(modBus);
         IfnItems.ITEMS.register(modBus);
+        com.covalent.ifn.item.NetworkBookEffects.EFFECTS.register(modBus);
         IfnKeyTypes.KEY_TYPES.register(modBus);
         IfnMenus.MENUS.register(modBus);
         IfnAttachments.ATTACHMENTS.register(modBus);

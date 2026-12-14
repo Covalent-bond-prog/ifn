@@ -3,8 +3,12 @@
   "minVersion": "0.8",
   "package": "com.covalent.ifn.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["NanoScreenBackground", "NanoPinnedWindowsMixin", "FactoryGuideMixin"],
+  "client": ["NanoScreenBackground", "NanoPinnedWindowsMixin", "FactoryGuideMixin", "BookHeadParts", "LinkStormHeadMixin"],
   "mixins": [
+    "NetworkBookAnvilMixin",
+    "NetworkBookTableMixin",
+    "NetworkBookAttackMixin",
+    "LinkStormMobMixin",
     "PathingCalculationMixin",
     "PathingServiceMixin",
     "GridConnectionSnapshotMixin",
