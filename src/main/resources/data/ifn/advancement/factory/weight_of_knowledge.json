@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:enchanted_book"
+    },
+    "title": {
+      "translate": "adv.ifn.weight_of_knowledge"
+    },
+    "description": {
+      "translate": "adv.ifn.weight_of_knowledge.desc"
+    },
+    "frame": "task",
+    "hidden": false
+  },
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "ifn:factory/root"
+}

@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "ifn:computer_networks"
+    },
+    "title": {
+      "translate": "adv.ifn.big_head"
+    },
+    "description": {
+      "translate": "adv.ifn.big_head.desc"
+    },
+    "frame": "task",
+    "hidden": false
+  },
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "ifn:factory/root"
+}

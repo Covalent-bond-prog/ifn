@@ -1,3 +1,17 @@
+# IFN 0.4.7 · 泛洪攻击 / Flood Attack
+
+## 中文
+
+1. 链路风暴期间，附魔台的符文会绕着目标的脑袋旋转。追击引爆或风暴到期时，符文会伴随电火花向外迸开。
+2. 死于链路风暴的玩家会收到专属死亡消息，显示引爆者的名字。
+3. 新增三个进度「真让人头大」「知识的沉重令人安心」和「果然沉重啊」。
+
+## English
+
+1. Enchanting table glyphs orbit the target’s head during Link Storm. They burst outward with sparks on a follow-up hit or when the storm expires.
+2. Link Storm deaths now name the attacker in a custom flood attack message.
+3. Added three advancements, “What a Headache”, “The Comforting Weight of Knowledge” and “Heavy Reading Indeed”.
+
 # IFN 0.4.6 · 链路风暴平衡调整 / Link Storm balance
 
 ## 中文

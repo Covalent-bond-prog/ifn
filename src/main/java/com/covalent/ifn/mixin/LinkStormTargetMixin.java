@@ -1,5 +1,6 @@
 package com.covalent.ifn.mixin;
 
+import com.covalent.ifn.item.LinkStormDamage;
 import com.covalent.ifn.item.LinkStormTarget;
 import com.covalent.ifn.item.NetworkBookEffects;
 import com.covalent.ifn.registry.IfnAttachments;
@@ -64,11 +65,12 @@ abstract class LinkStormTargetMixin implements LinkStormTarget {
     @Inject(method = "onEffectRemoved", at = @At("TAIL"))
     private void ifn$endStorm(MobEffectInstance effect, CallbackInfo ci) {
         LivingEntity target = (LivingEntity) (Object) this;
-        if (!effect.is(NetworkBookEffects.STORM) || target.level().isClientSide) return;
+        if (!effect.is(NetworkBookEffects.STORM) || !(target.level() instanceof ServerLevel world)) return;
         target.removeData(IfnAttachments.STORM_ENCHANTMENT);
         if (effect.getDuration() == 0 && target.isAlive()) {
-            ifn$detonate(target.getLastHurtByMob(), effect.getAmplifier() + 1);
+            ifn$detonate(LinkStormDamage.resolveOwner(world, target), effect.getAmplifier() + 1);
         }
+        target.removeData(IfnAttachments.STORM_OWNER);
     }
 
     @Override
@@ -79,11 +81,14 @@ abstract class LinkStormTargetMixin implements LinkStormTarget {
         float previousDamage = lastHurt;
         try {
             target.invulnerableTime = 0;
-            target.hurt(world.damageSources().indirectMagic(null, attacker), Math.min(255, level) * 2.0F);
+            var source = new LinkStormDamage(world, attacker, target.getExistingDataOrNull(IfnAttachments.STORM_OWNER));
+            target.hurt(source, Math.min(255, level) * 2.0F);
         } finally {
             target.invulnerableTime = cooldown;
             lastHurt = previousDamage;
         }
+        world.sendParticles(NetworkBookEffects.STORM_GLYPH.get(), target.getX(), target.getEyeY(), target.getZ(),
+                22, 0.08, 0.08, 0.08, 0.18);
         world.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getEyeY(), target.getZ(),
                 12, 0.25, 0.2, 0.25, 0.12);
     }

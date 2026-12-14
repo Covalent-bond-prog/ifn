@@ -4,6 +4,7 @@ import appeng.api.client.AEKeyRendering;
 import appeng.api.client.StorageCellModels;
 import appeng.client.render.tesr.DriveLedBlockEntityRenderer;
 import com.covalent.ifn.item.FactoryDiskItem;
+import com.covalent.ifn.item.NetworkBookEffects;
 import com.covalent.ifn.registry.IfnItems;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.client.event.ModelEvent;
@@ -18,9 +19,15 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 
 @EventBusSubscriber(modid = IfnMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class IfnClientSetup {
+
+    @SubscribeEvent
+    public static void registerParticles(RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(NetworkBookEffects.STORM_GLYPH.get(), LinkStormParticle::provider);
+    }
 
     @SubscribeEvent
     public static void registerGuidePacks(net.neoforged.neoforge.event.AddPackFindersEvent event) {

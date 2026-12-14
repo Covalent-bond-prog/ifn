@@ -1,6 +1,7 @@
 package com.covalent.ifn.registry;
 
 import com.covalent.ifn.IfnMod;
+import com.covalent.ifn.item.LinkStormDamage;
 import com.covalent.ifn.net.DeviceAddress;
 import net.minecraft.core.BlockPos;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -18,6 +19,10 @@ public final class IfnAttachments {
     public static final Supplier<net.minecraft.core.component.DataComponentType<Long>> CARD_MAC =
             COMPONENTS.registerComponentType("mac", b -> b.persistent(com.mojang.serialization.Codec.LONG)
                     .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_LONG));
+
+    public static final Supplier<AttachmentType<LinkStormDamage.Owner>> STORM_OWNER =
+            ATTACHMENTS.register("storm_owner", () -> AttachmentType.builder(() -> LinkStormDamage.Owner.UNKNOWN)
+                    .serialize(LinkStormDamage.Owner.CODEC).build());
 
     public static final Supplier<AttachmentType<Integer>> STORM_ENCHANTMENT =
             ATTACHMENTS.register("storm_enchantment", () -> AttachmentType.builder(() -> 0)

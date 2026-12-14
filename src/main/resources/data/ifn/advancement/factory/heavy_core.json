@@ -1,0 +1,24 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:mace"
+    },
+    "title": {
+      "translate": "adv.ifn.heavy_core"
+    },
+    "description": {
+      "translate": "adv.ifn.heavy_core.desc"
+    },
+    "frame": "goal",
+    "hidden": false
+  },
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:recipe_crafted",
+      "conditions": {
+        "recipe_id": "ifn:mace_from_computer_networks"
+      }
+    }
+  },
+  "parent": "ifn:factory/root"
+}

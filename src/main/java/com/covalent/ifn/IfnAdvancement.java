@@ -7,7 +7,9 @@ import net.minecraft.server.level.ServerPlayer;
 public enum IfnAdvancement {
     ROOT_CONNECTED("root_connected"),
     IP_CONFLICT("ip_conflict"),
-    COFFEE_LOGIC("coffee_logic");
+    COFFEE_LOGIC("coffee_logic"),
+    BIG_HEAD("big_head"),
+    WEIGHT_OF_KNOWLEDGE("weight_of_knowledge");
 
     private final ResourceLocation id;
 

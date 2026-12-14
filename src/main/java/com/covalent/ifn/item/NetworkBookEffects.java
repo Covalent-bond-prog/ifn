@@ -1,15 +1,20 @@
 package com.covalent.ifn.item;
 
+import com.covalent.ifn.IfnAdvancement;
 import com.covalent.ifn.IfnMod;
 import com.covalent.ifn.registry.IfnAttachments;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -25,6 +30,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -36,6 +42,9 @@ import java.util.List;
 @EventBusSubscriber(modid = IfnMod.MODID)
 public final class NetworkBookEffects {
     public static final DeferredRegister<MobEffect> EFFECTS = DeferredRegister.create(Registries.MOB_EFFECT, IfnMod.MODID);
+    public static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, IfnMod.MODID);
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> STORM_GLYPH =
+            PARTICLES.register("storm_glyph", () -> new SimpleParticleType(false));
     private static final ResourceLocation WEIGHT_ID = ComputerNetworksItem.WEIGHT.location();
     private static final int STORM_TICKS_PER_LEVEL = 10;
     private static final double WEIGHT_PENALTY = -0.2;
@@ -58,10 +67,21 @@ public final class NetworkBookEffects {
         return 0;
     }
 
+    private static boolean isHeavyBook(ItemStack stack) {
+        return stack.getItem() instanceof ComputerNetworksItem && level(stack, ComputerNetworksItem.WEIGHT) == 0;
+    }
+
+    @SubscribeEvent
+    public static void onEquip(LivingEquipmentChangeEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && event.getSlot().getType() == EquipmentSlot.Type.HAND
+                && isHeavyBook(event.getTo()) && !isHeavyBook(event.getFrom())) {
+            IfnAdvancement.WEIGHT_OF_KNOWLEDGE.award(player);
+        }
+    }
+
     @SubscribeEvent
     public static void onAttributes(ItemAttributeModifierEvent event) {
-        ItemStack stack = event.getItemStack();
-        if (stack.getItem() instanceof ComputerNetworksItem && level(stack, ComputerNetworksItem.WEIGHT) == 0) {
+        if (isHeavyBook(event.getItemStack())) {
             event.addModifier(Attributes.MOVEMENT_SPEED,
                     new AttributeModifier(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "heavy_book"),
                             WEIGHT_PENALTY, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL), EquipmentSlotGroup.HAND);
@@ -102,9 +122,13 @@ public final class NetworkBookEffects {
         }
         if (enchantment <= 0 || !target.isAlive()) return amplifier;
 
-        var storm = new MobEffectInstance(STORM, enchantment * STORM_TICKS_PER_LEVEL, amplifier);
+        var storm = new MobEffectInstance(STORM, enchantment * STORM_TICKS_PER_LEVEL, amplifier, false, false, true);
         target.forceAddEffect(storm, attacker);
         if (target.getEffect(STORM) == storm) {
+            target.setData(IfnAttachments.STORM_OWNER, new LinkStormDamage.Owner(attacker.getUUID(), attacker.getName()));
+            if (attacker instanceof ServerPlayer player && target != attacker) {
+                IfnAdvancement.BIG_HEAD.award(player);
+            }
             Integer previous = target.getExistingDataOrNull(IfnAttachments.STORM_ENCHANTMENT);
             if (previous == null || previous != enchantment) {
                 target.setData(IfnAttachments.STORM_ENCHANTMENT, enchantment);
@@ -117,8 +141,9 @@ public final class NetworkBookEffects {
     public static List<Mob> onHit(LivingEntity attacker, LivingEntity target, ItemStack book, float damage) {
         int enchantment = level(book, ComputerNetworksItem.LINK_STORM);
         int amplifier = strike(attacker, target, enchantment, 0);
-        if (target.isAlive() && level(book, ComputerNetworksItem.WEIGHT) > 0) {
-            target.addEffect(new MobEffectInstance(WEIGHT, 60), attacker);
+        if (target.isAlive() && level(book, ComputerNetworksItem.WEIGHT) > 0
+                && target.addEffect(new MobEffectInstance(WEIGHT, 60), attacker) && target instanceof ServerPlayer player) {
+            IfnAdvancement.WEIGHT_OF_KNOWLEDGE.award(player);
         }
 
         int broadcast = level(book, ComputerNetworksItem.BROADCAST);
