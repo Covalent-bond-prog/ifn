@@ -1,3 +1,13 @@
+# IFN 0.4.6 · 链路风暴平衡调整 / Link Storm balance
+
+## 中文
+
+链路风暴每级附魔使目标的头部放大 6%，最多放大 60%，持续时间延长至每级 0.5 秒。《计算机网络》自带的链路风暴 X 持续 5 秒，期间再次命中会引爆风暴并重新计时。
+
+## English
+
+Each level of Link Storm now increases head size by 6%, up to 60%, and lasts half a second per level. The book’s Link Storm X lasts five seconds. Another hit during that time detonates the storm and resets the timer.
+
 # IFN 0.4.5 · 链路风暴与重锤 / Link Storm and mace upgrades
 
 ## 中文

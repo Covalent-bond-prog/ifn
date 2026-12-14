@@ -125,7 +125,7 @@ Insert a book and quill through α on a Fluix Sequence Assembler. Feed one ink s
 
 Right-click to read. Holding the book slows you by 20%. The Weight of Knowledge treasure enchantment shifts that penalty to your target for three seconds.
 
-Link Storm slows enemies and forces archers into melee. Each enchantment level adds one tick of duration and 20% of the target’s original head size. The book comes with Link Storm X, so your victim spends half a second with a head three times its usual size.
+Link Storm slows enemies and forces archers into melee. Each enchantment level adds half a second to the storm and increases the target’s head size by 6%, up to 60%. The book comes with Link Storm X, so your victim spends five seconds with a head 60% larger than usual.
 
 The first hit applies a level I storm. When it expires, it deals 2 points of magic damage. Land another hit before then, even with your bare hand, and the storm deals those 2 points immediately. It then rises to level II and the timer starts over. The next burst deals 4 points. Each level adds 2 points of damage, up to level 255.
 

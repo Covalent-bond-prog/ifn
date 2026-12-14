@@ -33,7 +33,7 @@ abstract class LinkStormHeadMixin {
             int light, CallbackInfo ci, @Share("scales") LocalRef<Map<ModelPart, Vector3f>> scales) {
         Integer enchantment = entity.getExistingDataOrNull(IfnAttachments.STORM_ENCHANTMENT);
         if (enchantment == null || enchantment <= 0) return;
-        float scale = 1.0F + enchantment * 0.2F;
+        float scale = 1.0F + Math.min(enchantment, 10) * 6 / 100.0F;
         var parts = new IdentityHashMap<ModelPart, Vector3f>();
         if (model instanceof HeadedModel headed) {
             parts.put(headed.getHead(), null);

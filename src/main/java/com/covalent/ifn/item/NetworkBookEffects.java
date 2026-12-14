@@ -37,6 +37,7 @@ import java.util.List;
 public final class NetworkBookEffects {
     public static final DeferredRegister<MobEffect> EFFECTS = DeferredRegister.create(Registries.MOB_EFFECT, IfnMod.MODID);
     private static final ResourceLocation WEIGHT_ID = ComputerNetworksItem.WEIGHT.location();
+    private static final int STORM_TICKS_PER_LEVEL = 10;
     private static final double WEIGHT_PENALTY = -0.2;
     public static final DeferredHolder<MobEffect, MobEffect> STORM = EFFECTS.register("link_storm",
             () -> new Slowdown(0xff8426, ComputerNetworksItem.LINK_STORM.location(), -0.35));
@@ -90,7 +91,9 @@ public final class NetworkBookEffects {
         if (current != null) {
             if (enchantment == 0) {
                 Integer stored = target.getExistingDataOrNull(IfnAttachments.STORM_ENCHANTMENT);
-                enchantment = stored == null ? Math.max(1, current.getDuration()) : stored;
+                enchantment = stored == null
+                        ? Math.max(1, Math.ceilDiv(current.getDuration(), STORM_TICKS_PER_LEVEL))
+                        : stored;
             }
             amplifier = Math.max(minimumAmplifier, Math.min(254, current.getAmplifier() + 1));
             if (target.isAlive()) {
@@ -99,7 +102,7 @@ public final class NetworkBookEffects {
         }
         if (enchantment <= 0 || !target.isAlive()) return amplifier;
 
-        var storm = new MobEffectInstance(STORM, enchantment, amplifier);
+        var storm = new MobEffectInstance(STORM, enchantment * STORM_TICKS_PER_LEVEL, amplifier);
         target.forceAddEffect(storm, attacker);
         if (target.getEffect(STORM) == storm) {
             Integer previous = target.getExistingDataOrNull(IfnAttachments.STORM_ENCHANTMENT);
