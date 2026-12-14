@@ -47,7 +47,7 @@ public class MemorySlotBlock extends AEBaseEntityBlock<MemorySlotBlockEntity> {
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hit) {
-        if (Wrench.is(stack)) {
+        if (Wrench.is(stack) || stack.getItem() instanceof appeng.api.implementations.items.IMemoryCard) {
             return super.useItemOn(stack, state, level, pos, player, hand, hit);
         }
         return open(level, pos, player);

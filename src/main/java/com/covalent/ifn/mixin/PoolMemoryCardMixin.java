@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class PoolMemoryCardMixin {
     @Inject(method = "clearCard(Lnet/minecraft/world/item/ItemStack;)V", at = @At("HEAD"), remap = false)
     private static void ifn$clearConnector(ItemStack stack, CallbackInfo ci) {
+        stack.remove(com.covalent.ifn.registry.IfnAttachments.CARD_MAC.get());
         PoolConnectorBlock.clearConnectorData(stack);
     }
 }

@@ -144,6 +144,7 @@ public final class NetworkGogglesOverlay {
         if (data.getBoolean("factory") && !data.getBoolean("factoryFloor") && !data.getBoolean("factoryFormed"))
             rows.add(Row.text("集成工厂", "未成型"));
 
+        if (data.contains("mac")) rows.add(Row.text("MAC", data.getString("mac")));
         if (data.contains("deviceState")) rows.add(Row.text("状态", DeviceStatus.component(data).getString()));
         if (data.contains("clusterFormed")) rows.add(Row.text("多方块结构",
                 data.getBoolean("clusterFormed") ? "已成型" : "未成型"));
@@ -254,7 +255,7 @@ public final class NetworkGogglesOverlay {
         String address = data.getString("factoryAddr");
         rows.add(Row.text("工厂 LAN 地址", address.isEmpty() ? (data.getBoolean("factoryNeedsAddress") ? "等待工厂 DHCP" : "仅占频道") : address));
         if (data.contains("factoryCoreAddr")) rows.add(Row.text("核心 IP", data.getString("factoryCoreAddr")));
-        if (data.contains("factoryMac")) rows.add(Row.text("网卡", data.getString("factoryMac")));
+
 
         rows.add(Row.text("设备频道", String.valueOf(data.getInt("factoryChannels"))));
     }
@@ -413,7 +414,7 @@ public final class NetworkGogglesOverlay {
         if (data.getBoolean("needsChannel") && (details || !data.getBoolean("channel")))
             rows.add(Row.text("频道", data.getBoolean("channel") ? "有" : "无"));
         if (data.contains("factoryCoreAddr")) rows.add(Row.text("核心 IP", data.getString("factoryCoreAddr")));
-        if (data.contains("factoryMac")) rows.add(Row.text("网卡", data.getString("factoryMac")));
+
 
         if (data.getBoolean("authority")) {
             int capacity = data.getInt("capacity");

@@ -145,7 +145,7 @@ public final class FactoryStats {
             data.putString("dhcpAddr", FactoryNumbers.dhcpAddressText());
             data.putString("dhcpSubnet", FactoryNumbers.subnetText());
             data.putString("dhcpPools", config.pools().isEmpty()
-                    ? FactoryNumbers.defaultPoolText()
+                    ? "—"
                     : joinPools(config.pools()));
             data.putString("dhcpReserved", fixedReservationsText(config.reservations()));
             data.putString("dhcpExcluded", excludedText(config.excluded()));
@@ -157,7 +157,7 @@ public final class FactoryStats {
         data.putString("dhcpAddr", address.present() ? address.ipText() : "");
         data.putString("dhcpSubnet", subnet);
         data.putString("dhcpPools", config.pools().isEmpty()
-                ? defaultPoolText(subnet)
+                ? "—"
                 : joinPools(config.pools()));
         data.putString("dhcpReserved", reservationText(config.reservations()));
         data.putString("dhcpExcluded", excludedText(config.excluded()));
@@ -172,19 +172,6 @@ public final class FactoryStats {
             builder.append(pool.text());
         }
         return builder.toString();
-    }
-
-    private static String defaultPoolText(String subnet) {
-        if (subnet == null || subnet.isEmpty()) {
-            return "未接入根服务器，不分配地址";
-        }
-        try {
-            int slash = subnet.indexOf('/');
-            int base = DeviceAddress.parse(slash < 0 ? subnet : subnet.substring(0, slash));
-            return DeviceAddress.text(base | 0x64) + " – " + DeviceAddress.text(base | 0xFE);
-        } catch (IllegalArgumentException e) {
-            return ".100 – .254";
-        }
     }
 
     private static String reservationText(List<DhcpReservation> reservations) {

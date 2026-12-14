@@ -58,6 +58,8 @@ public final class FactoryBus {
     }
 
     private final List<Member> members;
+    private final java.util.Map<BlockPos, BlockPos> aliases;
+    private final Set<Integer> conflicts = new HashSet<>();
     private final int routerSlots;
     private final int channelsUsed;
     private final int slotsUsed;
@@ -65,7 +67,10 @@ public final class FactoryBus {
     private final java.util.Map<BlockPos, Integer> upstreamSlots;
 
     private FactoryBus(List<Member> members, int routerSlots, int channelsUsed, int slotsUsed,
-                       boolean overflow, java.util.Map<BlockPos, Integer> upstreamSlots) {
+                       boolean overflow, java.util.Map<BlockPos, Integer> upstreamSlots, java.util.Map<BlockPos, BlockPos> aliases) {
+        this.aliases = java.util.Map.copyOf(aliases);
+        var seen = new HashSet<Integer>();
+        for (var member : members) if (member.address() != 0 && !seen.add(member.address())) conflicts.add(member.address());
         this.members = List.copyOf(members);
         this.routerSlots = routerSlots;
         this.channelsUsed = channelsUsed;
@@ -95,12 +100,12 @@ public final class FactoryBus {
     }
 
     public int slotOf(BlockPos pos) {
-        return upstreamSlots.getOrDefault(pos, 0);
+        return upstreamSlots.getOrDefault(aliases.getOrDefault(pos, pos), 0);
     }
 
     public Member memberAt(BlockPos pos) {
         for (Member member : members) {
-            if (member.pos().equals(pos)) {
+            if (member.pos().equals(aliases.getOrDefault(pos, pos))) {
                 return member;
             }
         }
@@ -121,6 +126,7 @@ public final class FactoryBus {
         if (member.needsAddress() && member.address() == 0) {
             return DeviceState.MISSING_ADDRESS;
         }
+        if (conflicts.contains(member.address())) return DeviceState.UPLINK_OCCUPIED;
         if (member.address() != 0 && slotOf(pos) == 0) {
             return DeviceState.MISSING_UPLINK;
         }
@@ -132,24 +138,35 @@ public final class FactoryBus {
     }
 
     public boolean locallyAddressable(Member member) {
-        return member != null && member.address() != 0 && channelsUsed <= CONTROLLER_CHANNELS;
+        return member != null && member.address() != 0 && !conflicts.contains(member.address()) && channelsUsed <= CONTROLLER_CHANNELS;
     }
 
     public static FactoryBus atDevice(Level level, BlockPos pos) {
         if (level == null) {
             return null;
         }
-        if (level.getBlockEntity(pos) instanceof com.covalent.ifn.sequence.SequenceMachine machine && machine.kind().logical()) {
+        var direct = adjacentBus(level, pos, pos);
+        if (direct != null) return direct;
+        var device = level.getBlockEntity(pos);
+        if (device instanceof com.covalent.ifn.sequence.SequenceMachine machine && machine.kind().logical()) {
             for (var part : machine.structure()) {
-                var bus = adjacentBus(level, part);
+                var bus = adjacentBus(level, part, pos);
+                if (bus != null) return bus;
+            }
+        } else if (device instanceof appeng.me.cluster.IAEMultiBlock<?> member && member.getCluster() != null
+                && !member.getCluster().isDestroyed()) {
+            var owner = com.covalent.ifn.net.NetworkIdentity.owner(device);
+            var parts = member.getCluster().getBlockEntities();
+            while (parts.hasNext()) {
+                var part = parts.next();
+                var bus = adjacentBus(level, part.getBlockPos(), owner.getBlockPos());
                 if (bus != null && bus.memberAt(pos) != null) return bus;
             }
-            return null;
         }
-        return adjacentBus(level, pos);
+        return null;
     }
 
-    private static FactoryBus adjacentBus(Level level, BlockPos pos) {
+    private static FactoryBus adjacentBus(Level level, BlockPos pos, BlockPos member) {
         for (Direction direction : Direction.values()) {
             BlockPos cablePos = pos.relative(direction);
             if (level.getBlockEntity(cablePos) instanceof FactoryCableBlockEntity cable) {
@@ -157,7 +174,7 @@ public final class FactoryBus {
                 if (controller != null
                         && level.getBlockEntity(controller) instanceof FactoryControllerPanelBlockEntity panel) {
                     var bus = panel.bus();
-                    if (bus != null && bus.memberAt(pos) != null) return bus;
+                    if (bus != null && bus.memberAt(member) != null) return bus;
                 }
             }
         }
@@ -270,6 +287,7 @@ public final class FactoryBus {
             }
         }
 
+        var aliases = new java.util.HashMap<BlockPos, BlockPos>();
         Set<BlockPos> externalSet = new HashSet<>();
         for (BlockPos cablePos : connected) {
             BlockState cableState = level.getBlockState(cablePos);
@@ -291,7 +309,22 @@ public final class FactoryBus {
                     if(candidate instanceof com.covalent.ifn.sequence.SequenceMachine seq && seq.kind().logical()) {
                         var structure=seq.structure();
                         if(!structure.isEmpty() && structure.stream().allMatch(p->inside(p,shape)))externalSet.addAll(structure);
-                    } else externalSet.add(devicePos);
+                    } else {
+                        var endpoint = com.covalent.ifn.net.NetworkIdentity.owner(candidate);
+                        if (endpoint != null && inside(endpoint.getBlockPos(), shape)) {
+                            boolean added = externalSet.add(endpoint.getBlockPos());
+                            if (endpoint != candidate) aliases.put(devicePos, endpoint.getBlockPos());
+                            if (added && candidate instanceof appeng.me.cluster.IAEMultiBlock<?> multi && multi.getCluster() != null
+                                    && !multi.getCluster().isDestroyed()) {
+                                var partsOfMachine = multi.getCluster().getBlockEntities();
+                                while (partsOfMachine.hasNext()) {
+                                    var part = partsOfMachine.next();
+                                    if (part != endpoint && com.covalent.ifn.net.NetworkIdentity.owner(part) == endpoint)
+                                        aliases.put(part.getBlockPos(), endpoint.getBlockPos());
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -360,7 +393,7 @@ public final class FactoryBus {
                 }
             }
         }
-        return new FactoryBus(members, routerSlots, channelsUsed, slotsUsed, overflow, slots);
+        return new FactoryBus(members, routerSlots, channelsUsed, slotsUsed, overflow, slots, aliases);
     }
 
     private static FactoryControllerPanelBlockEntity findMaster(Level level, List<BlockPos> parts) {

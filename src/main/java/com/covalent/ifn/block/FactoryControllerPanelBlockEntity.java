@@ -87,6 +87,8 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
         sync();
     }
 
+    public void invalidateBus() { cachedBus = null; }
+
     public FactoryBus bus() {
         if (this.level == null || !this.formed || this.origin == null || this.floorMin == null) {
             return null;

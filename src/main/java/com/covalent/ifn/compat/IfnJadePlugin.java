@@ -89,7 +89,7 @@ public class IfnJadePlugin implements IWailaPlugin {
             }
             if (data.contains("machine")) tooltip.add(Component.literal("机器 " + data.getString("machine")));
             if (data.getBoolean("factoryCable") || data.getBoolean("plainCable")) {
-                if (data.getBoolean("plainCable"))
+                if (data.getBoolean("plainCable") && !data.getBoolean("aeChannelTooltip"))
                     tooltip.add(Component.literal("频道 " + data.getInt("usedChannels") + " / " + data.getInt("maxChannels")), CABLE);
                 if (data.contains("cableController")) tooltip.add(Component.literal("工厂控制器 " +
                         (data.getString("cableController").isEmpty() ? "未绑定" : data.getString("cableController"))), CABLE);

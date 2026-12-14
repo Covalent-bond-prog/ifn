@@ -18,6 +18,8 @@ public final class PoolCardTooltip {
     public static void describe(ItemTooltipEvent event) {
         var stack = event.getItemStack();
         if (!appeng.core.definitions.AEItems.MEMORY_CARD.is(stack)) return;
+        Long mac = stack.get(com.covalent.ifn.registry.IfnAttachments.CARD_MAC.get());
+        if (mac != null) event.getToolTip().add(Tooltips.of(Component.literal("MAC " + com.covalent.ifn.net.DeviceAddress.macText(mac))));
         var pos = PoolControllerBlockEntity.readConnectorPos(stack);
         if (pos == null) return;
         var tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();

@@ -22,7 +22,7 @@ public interface AddressAuthority extends appeng.me.helpers.IGridConnectedBlockE
         LeaseTable table = leases();
         boolean alreadyConflicted = table.isConflicted(ip);
         boolean accepted = table.lease(mac, ip, capacity());
-        if (!accepted && !alreadyConflicted && table.isConflicted(ip)) {
+        if (accepted && !alreadyConflicted && table.isConflicted(ip)) {
             com.covalent.ifn.IfnAdvancement.IP_CONFLICT.awardOwner(getMainNode().getNode());
         }
         setChanged();

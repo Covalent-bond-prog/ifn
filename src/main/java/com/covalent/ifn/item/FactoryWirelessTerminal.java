@@ -61,6 +61,12 @@ public final class FactoryWirelessTerminal extends WirelessTerminalItem {
         if(!level.isClientSide && entity instanceof ServerPlayer && (level.getGameTime()+slot)%80==0 && getLinkedPosition(stack)!=null)
             updateLease(stack,getLinkedGrid(stack,level,null));
     }
+    public static void clearLease(ItemStack stack) {
+        var tag = data(stack);
+        tag.remove("ip");
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
     private static int updateLease(ItemStack stack,IGrid grid){
         var tag=data(stack);
         long mac=tag.getLong("mac");
@@ -69,7 +75,7 @@ public final class FactoryWirelessTerminal extends WirelessTerminalItem {
         if(grid!=null && mac!=0)for(var node:grid.getMachineNodes(DhcpBlockEntity.class)){
             if(node.isActive() && node.getOwner() instanceof DhcpBlockEntity dhcp){address=dhcp.mobileLease(mac);if(address!=0)break;}
         }
-        if(address!=tag.getInt("ip") || mac!=data(stack).getLong("mac")){
+        if(address != tag.getInt("ip") || mac != data(stack).getLong("mac")){
             tag.putInt("ip",address);stack.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));
         }
         return address;

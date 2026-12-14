@@ -18,11 +18,13 @@ DHCP chooses an available IPv4 address and records which MAC received it. The ma
 
 Add a row, enter its first and last IPv4 addresses, then save. Both endpoints are included and must belong to the subnet managed here. Keep the network, gateway and broadcast addresses out of the main pool. The range tells the server where it may allocate. A device occupies an address when it receives a lease.
 
-Without a custom pool the main server uses `10.0.0.100` through `10.0.0.254`. The factory defaults to `192.168.0.7` through `192.168.0.254`, leaving the first six host addresses for fixed units.
+A newly placed main server starts with no pool and cannot issue itself an address. Give your first server a static address outside the intended pool with the [Network Configurator](tool.md), then add and save the pool. The factory defaults to `192.168.0.7` through `192.168.0.254`, leaving the first six host addresses for fixed units.
 
 ## Reservations and exclusions
 
-A reservation sets aside an address for a particular MAC. Read the MAC with [engineer goggles](status.md), enter it alongside the desired address, then save. The server attempts to issue that address when the device requests a lease. An exclusion removes an address from automatic allocation. Use one to keep a manually assigned address out of circulation. Reopen the interface to check the saved rows.
+A reservation sets aside an address for a particular MAC. Read the MAC with [engineer goggles](status.md), enter it alongside the desired address, then save. The server attempts to issue that address when the device requests a lease. An exclusion removes an address from automatic allocation. Before manually assigning an address inside a pool, add it to Exclusions and save. If DHCP has already leased it, saving the exclusion revokes that lease immediately. The device can obtain another free address or wait for one when the pool is full.
+
+Open Leases and hover over a device to see its location, IP, MAC and lease status. To move a reserved device, dismantle it with a wrench and reconnect it to the same network. To destroy it and revoke the reservation, hold Ctrl + Shift while breaking it.
 
 If an endpoint has a channel but no address, check which network serves it, that network’s allocator, and its available addresses. Main-network DHCP assigns in rounds, so a newly connected group may take several rounds. Pure cable, admitted pool members and multiblock shells can share an endpoint or have none of their own.
 

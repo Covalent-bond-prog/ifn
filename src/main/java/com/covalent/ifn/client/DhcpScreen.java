@@ -12,6 +12,7 @@ import com.covalent.ifn.net.DeviceAddress;
 import com.covalent.ifn.net.DhcpConfig;
 import com.covalent.ifn.net.DhcpConfigPayload;
 import com.covalent.ifn.net.DhcpPool;
+import com.covalent.ifn.net.DhcpLeases;
 import com.covalent.ifn.net.DhcpReservation;
 import com.covalent.ifn.net.SetDhcpPayload;
 import net.minecraft.client.gui.GuiGraphics;
@@ -38,7 +39,8 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
     private enum Page {
         POOL("gui.ifn.dhcp.pools", Icon.COG),
         RESERVE("gui.ifn.dhcp.reservations", Icon.LOCKED),
-        EXCLUDE("gui.ifn.dhcp.exclusions", Icon.INVALID);
+        EXCLUDE("gui.ifn.dhcp.exclusions", Icon.INVALID),
+        LEASES("gui.ifn.dhcp.lease_tab", Icon.WHITELIST);
 
         private final String title;
         private final Icon icon;
@@ -58,6 +60,24 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
     private String subnet = "";
     private int leases;
     private boolean received;
+    private DhcpLeases leaseView;
+    private int leasePage, refreshTicks;
+    private final Button add, saveButton, previous, next;
+
+    public static void acceptLeases(DhcpLeases view) {
+        if (net.minecraft.client.Minecraft.getInstance().screen instanceof DhcpScreen screen
+                && screen.getMenu().getHost().getBlockPos().equals(view.server())) {
+            screen.leaseView = view;
+            screen.leasePage = view.page();
+            screen.leases = view.total();
+        }
+    }
+
+    private void requestPage(int page) {
+        leasePage = page;
+        PacketDistributor.sendToServer(new AskDhcpPayload(getMenu().getHost().getBlockPos(), page));
+        refreshTicks = 40;
+    }
     private String notice = "";
     private boolean noticeError;
     private int noticeTicks;
@@ -74,9 +94,11 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
             addToLeftToolbar(button);
         }
 
-        this.widgets.addButton("add", Component.translatable("gui.ifn.dhcp.add"), this::addRow);
+        add = this.widgets.addButton("add", Component.translatable("gui.ifn.dhcp.add"), this::addRow);
         this.widgets.addButton("cancel", Component.translatable("gui.ifn.dhcp.cancel"), this::onClose);
-        this.widgets.addButton("save", Component.translatable("gui.ifn.dhcp.save"), this::save);
+        saveButton = this.widgets.addButton("save", Component.translatable("gui.ifn.dhcp.save"), this::save);
+        previous = this.widgets.addButton("previous", Component.literal("◀"), () -> requestPage(leasePage - 1));
+        next = this.widgets.addButton("next", Component.literal("▶"), () -> requestPage(leasePage + 1));
         setTextContent("dialog_title", menu.getHost().getBlockState().getBlock().getName());
     }
 
@@ -132,7 +154,7 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
     protected void init() {
         super.init();
         rebuildRowWidgets();
-        if (!received) PacketDistributor.sendToServer(new AskDhcpPayload(getMenu().getHost().getBlockPos()));
+        if (!received) PacketDistributor.sendToServer(new AskDhcpPayload(getMenu().getHost().getBlockPos(), -1));
     }
 
     private void setPage(Page value) {
@@ -140,6 +162,7 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
             return;
         }
         page = value;
+        if (page == Page.LEASES) requestPage(0);
         rebuildRowWidgets();
     }
 
@@ -300,7 +323,12 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
         }
 
         List<String[]> list = rows.get(page);
-        setTextContent("page_title", Component.translatable("gui.ifn.dhcp.page_count", Component.translatable(page.title), list.size()));
+        boolean view = page == Page.LEASES;
+        add.visible = saveButton.visible = !view;
+        previous.visible = next.visible = view;
+        previous.active = leasePage > 0;
+        next.active = leaseView != null && leasePage + 1 <= (leaseView.total() - 1) / DhcpLeases.PAGE_SIZE;
+        setTextContent("page_title", Component.translatable("gui.ifn.dhcp.page_count", Component.translatable(page.title), view ? leases : list.size()));
         setTextContent("status", statusText());
     }
 
@@ -321,6 +349,16 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
         super.drawBG(graphics, offsetX, offsetY, mouseX, mouseY, partialTicks);
 
         List<String[]> list = rows.get(page);
+        if (page == Page.LEASES && leaseView != null && !leaseView.rows().isEmpty()) {
+            for (int i = 0; i < leaseView.rows().size(); i++) {
+                int x = offsetX + CONTENT_X + (i % DhcpLeases.COLUMNS) * 18;
+                int y = offsetY + LIST_TOP + (i / DhcpLeases.COLUMNS) * 18;
+                graphics.fill(x, y, x + 18, y + 18, 0xff686574);
+                graphics.fill(x + 1, y + 1, x + 17, y + 17, 0xffacaab1);
+                graphics.renderItem(icon(leaseView.rows().get(i)), x + 1, y + 1);
+            }
+            return;
+        }
         if (list.isEmpty()) {
             drawWrapped(graphics, emptyHint(), offsetX + CONTENT_X, offsetY + LIST_TOP + 4,
                     156, mutedColor());
@@ -334,10 +372,28 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
         }
     }
 
+    private static net.minecraft.world.item.ItemStack icon(DhcpLeases.Row row) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(row.item()).getDefaultInstance();
+    }
+
+    @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+        super.render(graphics, mouseX, mouseY, partial);
+        int x = mouseX - leftPos - CONTENT_X, y = mouseY - topPos - LIST_TOP;
+        if (page != Page.LEASES || leaseView == null || x < 0 || x >= DhcpLeases.COLUMNS * 18 || y < 0 || y >= 108) return;
+        int slot = y / 18 * DhcpLeases.COLUMNS + x / 18;
+        if (slot >= leaseView.rows().size()) return;
+        var row = leaseView.rows().get(slot);
+        graphics.renderComponentTooltip(font, List.of(icon(row).getHoverName(),
+                row.location().isEmpty() ? Component.translatable("gui.ifn.dhcp.unknown_location") : Component.literal(row.location()),
+                Component.literal("IP  " + DeviceAddress.text(row.ip())), Component.literal("MAC  " + DeviceAddress.macText(row.mac())),
+                Component.translatable(row.reserved() ? "gui.ifn.dhcp.held" : "gui.ifn.dhcp.attached")), mouseX, mouseY);
+    }
+
     private String emptyHint() {
         return switch (page) {
-            case POOL -> Component.translatable("gui.ifn.dhcp.empty_pool", defaultRange()).getString();
+            case POOL -> Component.translatable("gui.ifn.dhcp.empty_pool").getString();
             case RESERVE -> Component.translatable("gui.ifn.dhcp.no_reservations").getString();
+            case LEASES -> Component.translatable("gui.ifn.dhcp.no_leases").getString();
             case EXCLUDE -> Component.translatable("gui.ifn.dhcp.no_exclusions").getString();
         };
     }
@@ -360,18 +416,6 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
         }
     }
 
-    private String defaultRange() {
-        if (subnet.isEmpty()) {
-            return ".100 – .254";
-        }
-        try {
-            int base = DeviceAddress.parse(subnet.substring(0, subnet.indexOf('/')));
-            return DeviceAddress.text(base | (getMenu().getHost().isFactoryModule() ? 7 : 100)) + " – " + DeviceAddress.text(base | 0xFE);
-        } catch (RuntimeException e) {
-            return ".100 – .254";
-        }
-    }
-
     private int mutedColor() {
         return this.style.getColor(PaletteColor.MUTED_TEXT_COLOR).toARGB();
     }
@@ -379,6 +423,7 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
     @Override
     public void containerTick() {
         super.containerTick();
+        if (page == Page.LEASES && --refreshTicks <= 0) requestPage(leasePage);
         if (noticeTicks > 0) {
             noticeTicks--;
         }

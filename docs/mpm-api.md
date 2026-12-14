@@ -1,6 +1,6 @@
 # LoomOS MPM · Java API v1
 
-An IFN addon registers native LoomScript functions, shell tools and factory endpoints through `RegisterMpmPackagesEvent` on `NeoForge.EVENT_BUS`. The logical server posts this event once at startup, including singleplayer. Compile against the IFN 0.4 JAR and declare IFN as a dependency in your mod metadata. Optional integrations should register only when their owning mod is loaded.
+An IFN addon registers native LoomScript functions, shell tools and factory endpoints through `RegisterMpmPackagesEvent` on `NeoForge.EVENT_BUS`. The logical server posts this event once at startup, including singleplayer. Compile against the IFN JAR for your target version and declare `ifn` as a dependency in your mod metadata. Optional integrations should register only when their owning mod is loaded.
 
 附属模组监听逻辑服务器启动时发出的 `RegisterMpmPackagesEvent`。每个包声明稳定 ID、版本、说明、环境常量和函数列表。仅提供控制接口的方块也可登记为厂内设备，接上工厂线缆后由厂内 DHCP 寻址。注册监听器使用 NeoForge 游戏事件总线。
 

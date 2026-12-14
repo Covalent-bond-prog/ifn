@@ -11,7 +11,7 @@ import java.util.Set;
 
 public final class LeaseTable {
     private final Map<Long, Integer> leases = new LinkedHashMap<>();
-    private final Set<Integer> conflicted = new HashSet<>();
+    private final Map<Integer, Integer> claims = new java.util.HashMap<>();
 
     public boolean lease(long mac, int ip, int capacity) {
         Integer existing = leases.get(mac);
@@ -21,22 +21,24 @@ public final class LeaseTable {
         if (existing == null && capacity > 0 && leases.size() >= capacity) {
             return false;
         }
-        for (Map.Entry<Long, Integer> entry : leases.entrySet()) {
-            if (entry.getKey() != mac && entry.getValue() == ip) {
-                conflicted.add(ip);
-                return false;
-            }
-        }
         leases.put(mac, ip);
-        conflicted.remove(ip);
+        if (existing != null) decrement(existing);
+        claims.merge(ip, 1, Integer::sum);
         return true;
+    }
+
+    private void decrement(int ip) {
+        claims.computeIfPresent(ip, (key, count) -> count == 1 ? null : count - 1);
+    }
+
+    public boolean occupiedByOther(long mac, int ip) {
+        int own = java.util.Objects.equals(leases.get(mac), ip) ? 1 : 0;
+        return claims.getOrDefault(ip, 0) > own;
     }
 
     public void release(long mac) {
         Integer ip = leases.remove(mac);
-        if (ip != null) {
-            conflicted.remove(ip);
-        }
+        if (ip != null) decrement(ip);
     }
 
     public Integer ipOf(long mac) {
@@ -44,7 +46,7 @@ public final class LeaseTable {
     }
 
     public boolean isConflicted(int ip) {
-        return conflicted.contains(ip);
+        return claims.getOrDefault(ip, 0) > 1;
     }
 
     public int size() {
@@ -53,7 +55,7 @@ public final class LeaseTable {
 
     public void clear() {
         leases.clear();
-        conflicted.clear();
+        claims.clear();
     }
 
     public Map<Long, Integer> snapshot() {
@@ -63,9 +65,9 @@ public final class LeaseTable {
     public void retain(Set<Long> present) {
         var iterator = leases.entrySet().iterator();
         while (iterator.hasNext()) {
-            Map.Entry<Long, Integer> entry = iterator.next();
+            var entry = iterator.next();
             if (!present.contains(entry.getKey())) {
-                conflicted.remove(entry.getValue());
+                decrement(entry.getValue());
                 iterator.remove();
             }
         }
@@ -93,17 +95,12 @@ public final class LeaseTable {
 
     public void load(CompoundTag tag) {
         leases.clear();
-        conflicted.clear();
+        claims.clear();
         ListTag list = tag.getList("leases", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
             CompoundTag one = list.getCompound(i);
             leases.put(one.getLong("mac"), one.getInt("ip"));
         }
-        Set<Integer> seen = new HashSet<>();
-        for (int ip : leases.values()) {
-            if (!seen.add(ip)) {
-                conflicted.add(ip);
-            }
-        }
+        for (int ip : leases.values()) claims.merge(ip, 1, Integer::sum);
     }
 }

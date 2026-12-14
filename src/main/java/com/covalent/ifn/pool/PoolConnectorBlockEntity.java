@@ -87,6 +87,8 @@ public class PoolConnectorBlockEntity extends AENetworkedBlockEntity implements 
     public void onReady() {
         super.onReady();
         local.create(level, worldPosition);
+        var grid = getMainNode().getGrid();
+        if (grid != null) for (var head : grid.getMachines(PoolControllerBlockEntity.class)) head.restoreWiredBinding(this);
         quantum.update(quantumCard(), entangled);
     }
 

@@ -48,6 +48,7 @@ public class PoolConnectorBlock extends AEBaseEntityBlock<PoolConnectorBlockEnti
         if (player.isShiftKeyDown() && isAe2MemoryCard(stack)) {
             if (!level.isClientSide) {
                 writeConnectorPos(stack, pos, be.poolBudget(), level.dimension().location().toString(), be.connectorId());
+                stack.set(com.covalent.ifn.registry.IfnAttachments.CARD_MAC.get(), com.covalent.ifn.net.NetworkIdentity.mac(be));
                 player.displayClientMessage(
                         net.minecraft.network.chat.Component.literal(
                                 "已记录池连接器 " + pos.toShortString()),

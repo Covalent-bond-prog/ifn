@@ -96,7 +96,7 @@ public final class ChannelGate {
                 continue;
             }
             DeviceAddress other = be.getData(IfnAttachments.DEVICE_ADDRESS);
-            if (other.present() && other.address() == address) {
+            if (other.present() && other.address() == address && com.covalent.ifn.net.NetworkIdentity.owner(be,node) == be) {
                 owners.add(be);
             }
         }
@@ -129,7 +129,7 @@ public final class ChannelGate {
         if (authorities.isEmpty()) {
             return Deny.NO_AUTHORITY;
         }
-        DeviceAddress address = addressOf(node);
+        DeviceAddress address = owner == null ? null : com.covalent.ifn.net.NetworkIdentity.owner(owner, node).getData(IfnAttachments.DEVICE_ADDRESS);
         if(owner instanceof com.covalent.ifn.sequence.SequenceMachine member) {
             var core=member.controller();
             if(core!=null && core!=member && core.getMainNode().getGrid()==grid) address=core.getData(IfnAttachments.DEVICE_ADDRESS);
@@ -178,16 +178,36 @@ public final class ChannelGate {
         if (authorities.isEmpty()) {
             return;
         }
-        Set<Long> present = new HashSet<>();
-        visitAddresses(grid, (mac, ip) -> present.add(mac));
-        for (AddressAuthority authority : authorities) {
-            authority.retain(present);
+        var present = new java.util.HashMap<Long, Integer>();
+        visitAddresses(grid, present::put);
+        for (var authority : authorities) {
+            authority.retain(present.keySet());
+        }
+        var root = RootServerDetector.findRoot(grid);
+        if (root == null) return;
+        var excluded = new HashSet<Integer>();
+        for (var server : grid.getMachines(DhcpBlockEntity.class))
+            if (!server.isFactoryModule()) excluded.addAll(server.config().excluded());
+        for (var node : grid.getNodes()) {
+            var device = blockEntityOf(node.getOwner());
+            if (device == null || !device.hasData(IfnAttachments.DEVICE_ADDRESS)) continue;
+            boolean bootstrap = device instanceof DhcpBlockEntity server && !server.isFactoryModule();
+            boolean manual = !device.hasData(IfnAttachments.DHCP_LEASE) || !device.getData(IfnAttachments.DHCP_LEASE);
+            if (!bootstrap && !manual) continue;
+            var address = device.getData(IfnAttachments.DEVICE_ADDRESS);
+            if (!address.present() || root.ipOf(address.mac()) != null
+                    || !DeviceAddress.sameSubnet(address.address(), root.subnet(), root.prefixLength())) continue;
+            if (!device.hasData(IfnAttachments.DHCP_LEASE) && excluded.contains(address.address())) continue;
+            root.lease(address.mac(), address.address());
         }
     }
 
     public static void visitAddresses(IGrid grid, BiConsumer<Long, Integer> visitor) {
         for (IGridNode node : grid.getNodes()) {
-            DeviceAddress address = addressOfOwner(node.getOwner());
+            var be = blockEntityOf(node.getOwner());
+            if (be == null || be.isRemoved() || !addressEndpoint(node)
+                    || com.covalent.ifn.net.NetworkIdentity.owner(be, node) != be) continue;
+            DeviceAddress address = be.getData(IfnAttachments.DEVICE_ADDRESS);
             if (address != null && address.present()) {
                 visitor.accept(address.mac(), address.address());
             }

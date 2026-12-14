@@ -32,6 +32,8 @@ public class PoolControllerBlock extends AEBaseEntityBlock<PoolControllerBlockEn
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
                                                BlockPos pos, Player player, InteractionHand hand,
                                                BlockHitResult hit) {
+        if (stack.getItem() instanceof appeng.api.implementations.items.IMemoryCard)
+            return super.useItemOn(stack, state, level, pos, player, hand, hit);
         if (level.getBlockEntity(pos) instanceof PoolControllerBlockEntity be) {
             if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) {
                 appeng.menu.MenuOpener.open(

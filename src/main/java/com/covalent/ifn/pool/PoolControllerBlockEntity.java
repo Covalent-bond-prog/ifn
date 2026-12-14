@@ -40,7 +40,7 @@ public class PoolControllerBlockEntity extends AENetworkedBlockEntity implements
     public List<BlockPos> connectors() {
         List<BlockPos> result = new ArrayList<>();
         for (ItemStack card : linkCards) {
-            BlockPos pos = readConnectorPos(card);
+            BlockPos pos = resolveConnectorPos(card);
             if (pos != null && matchesDimension(card) && !result.contains(pos)) result.add(pos);
         }
         return result;
@@ -52,6 +52,19 @@ public class PoolControllerBlockEntity extends AENetworkedBlockEntity implements
             if (link.connector() != null) count++;
         }
         return count;
+    }
+
+    void restoreWiredBinding(PoolConnectorBlockEntity port) {
+        if (port.wiredControllerPos() != null || level != port.getLevel()) return;
+        for (int i = 0; i < SLOT_COUNT; i++) {
+            var card = linkCards[i];
+            if (card.has(com.covalent.ifn.registry.IfnAttachments.CARD_MAC.get()) && matchesDimension(card)
+                    && port.getBlockPos().equals(resolveConnectorPos(card))) {
+                boundPositions[i] = port.getBlockPos();
+                port.setControllerPos(worldPosition);
+                return;
+            }
+        }
     }
 
     public List<PoolConnectorBlockEntity> loadedConnectors() {
@@ -75,7 +88,7 @@ public class PoolControllerBlockEntity extends AENetworkedBlockEntity implements
         long result = 0;
         for (int slot = 0; slot < SLOT_COUNT; slot++) {
             var port = quantumLinks[slot].connector();
-            var pos = readConnectorPos(linkCards[slot]);
+            var pos = resolveConnectorPos(linkCards[slot]);
             if (port == null && pos != null && matchesDimension(linkCards[slot])) port = loadedConnector(pos);
             if (port == null || port.controller() != this) continue;
             var lan = port.subnet();
@@ -150,6 +163,8 @@ public class PoolControllerBlockEntity extends AENetworkedBlockEntity implements
     public void onReady() {
         super.onReady();
         for (int i = 0; i < SLOT_COUNT; i++) quantumLinks[i].update(linkCards[i], quantumSingularities[i]);
+        var grid = getMainNode().getGrid();
+        if (grid != null) for (var port : grid.getMachines(PoolConnectorBlockEntity.class)) restoreWiredBinding(port);
     }
 
     @Override
@@ -187,16 +202,16 @@ public class PoolControllerBlockEntity extends AENetworkedBlockEntity implements
         if (mode == SlotMode.EMPTY) return false;
         if (!quantumSingularities[slot].isEmpty() && mode != SlotMode.QUANTUM) return false;
         if (mode == SlotMode.QUANTUM) return true;
-        BlockPos pos = readConnectorPos(card);
+        BlockPos pos = resolveConnectorPos(card);
         if (pos == null || !matchesDimension(card)) return false;
         for (int i = 0; i < SLOT_COUNT; i++) {
-            if (i != slot && pos.equals(readConnectorPos(linkCards[i]))) return false;
+            if (i != slot && pos.equals(resolveConnectorPos(linkCards[i]))) return false;
         }
         if (level == null || level.isClientSide) return true;
         var connector = loadedConnector(pos);
         var data = card.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
                 net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
-        if (connector != null && data.hasUUID("pool_connector_id")
+        if (connector != null && !card.has(com.covalent.ifn.registry.IfnAttachments.CARD_MAC.get()) && data.hasUUID("pool_connector_id")
                 && !data.getUUID("pool_connector_id").equals(connector.connectorId())) return false;
         var grid = getMainNode().getGrid();
         if (connector == null || grid == null || grid != connector.getMainNode().getGrid()
@@ -210,14 +225,14 @@ public class PoolControllerBlockEntity extends AENetworkedBlockEntity implements
 
     void setLink(int slot, ItemStack stack) {
         BlockPos previous = boundPositions[slot];
-        boundPositions[slot] = readConnectorPos(stack);
+        boundPositions[slot] = resolveConnectorPos(stack);
         linkCards[slot] = stack.copy();
         if (level == null || level.isClientSide) return;
         if (previous != null && !connectors().contains(previous)) {
             var connector = loadedConnector(previous);
             if (connector != null && worldPosition.equals(connector.wiredControllerPos())) connector.setControllerPos(null);
         }
-        var next = readConnectorPos(stack);
+        var next = resolveConnectorPos(stack);
         var connector = next == null ? null : loadedConnector(next);
         if (connector != null && matchesDimension(stack)) connector.setControllerPos(worldPosition);
         quantumLinks[slot].update(linkCards[slot], quantumSingularities[slot]);
@@ -264,6 +279,20 @@ public class PoolControllerBlockEntity extends AENetworkedBlockEntity implements
         return SlotMode.EMPTY;
     }
 
+    private BlockPos resolveConnectorPos(ItemStack card) {
+        BlockPos hint = readConnectorPos(card);
+        Long mac = card.get(com.covalent.ifn.registry.IfnAttachments.CARD_MAC.get());
+        if (hint == null || mac == null || level == null || level.isClientSide) return hint;
+        var known = loadedConnector(hint);
+        if (known != null && com.covalent.ifn.net.NetworkIdentity.mac(known) == mac) return hint;
+        var grid = getMainNode().getGrid();
+        if (grid != null) for (var connector : grid.getMachines(PoolConnectorBlockEntity.class)) {
+            if (connector.getLevel() == level && connector.getMainNode().getGrid() == grid &&
+                    com.covalent.ifn.net.NetworkIdentity.mac(connector) == mac) return connector.getBlockPos();
+        }
+        return null;
+    }
+
     public static BlockPos readConnectorPos(ItemStack card) {
         if (detectModePublic(card) != SlotMode.WIRED) return null;
         CompoundTag tag = card.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA) != null
@@ -305,7 +334,7 @@ public class PoolControllerBlockEntity extends AENetworkedBlockEntity implements
             quantumSingularities[i] = qt.isEmpty() ? ItemStack.EMPTY : ItemStack.parse(registries, qt).orElse(ItemStack.EMPTY);
         }
         for (int i = 0; i < SLOT_COUNT; i++) {
-            boundPositions[i] = readConnectorPos(linkCards[i]);
+            boundPositions[i] = resolveConnectorPos(linkCards[i]);
             quantumLinks[i].update(linkCards[i], quantumSingularities[i]);
         }
     }

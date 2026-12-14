@@ -46,6 +46,8 @@
       "width": 44,
       "height": 18
     },
+    "previous": {"right": 54, "top": 20, "width": 20, "height": 18},
+    "next": {"right": 30, "top": 20, "width": 20, "height": 18},
     "cancel": {
       "right": 102,
       "bottom": 26,

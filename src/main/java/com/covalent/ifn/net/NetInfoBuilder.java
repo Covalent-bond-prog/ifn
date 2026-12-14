@@ -102,7 +102,11 @@ public final class NetInfoBuilder {
         IGridNode node = nodeOf(be, part);
         var grid = node == null ? null : node.getGrid();
         boolean cable = be instanceof IPartHost && (node == null || node.getOwner() instanceof appeng.api.implementations.parts.ICablePart);
-        if (cable) data.putBoolean("plainCable", true);
+        if (cable) {
+            data.putBoolean("plainCable", true);
+            data.putBoolean("aeChannelTooltip", be instanceof IPartHost host
+                    && host.getPart(null) instanceof appeng.parts.networking.IUsedChannelProvider);
+        }
 
         if (be instanceof PoolControllerBlockEntity pool) {
             data.putBoolean("poolController", true);
@@ -186,14 +190,19 @@ public final class NetInfoBuilder {
             var bus = data.getBoolean("factoryFormed") ? FactoryBus.of(level, pos) : FactoryBus.atDevice(level, pos);
             appendFactory(data, bus, pos, be, node);
         }
+        if (!cable && (data.getBoolean("factoryDevice") || node != null || be instanceof IInWorldGridNodeHost)) {
+            var identity = NetworkIdentity.owner(be, node);
+            long mac = data.getBoolean("factoryDevice") ? NetworkIdentity.factoryMac(identity) : NetworkIdentity.mac(identity);
+            data.putString("mac", DeviceAddress.macText(mac));
+        }
         if (data.getBoolean("factoryDevice")) return data;
 
         if (node == null && !(be instanceof IInWorldGridNodeHost) && !(be instanceof AddressAuthority)) return data;
-        DeviceAddress address = be.getData(IfnAttachments.DEVICE_ADDRESS);
+        DeviceAddress address = NetworkIdentity.owner(be, node).getData(IfnAttachments.DEVICE_ADDRESS);
         if (address.present() && !cable) {
             data.putString("ip", address.ipText());
             data.putString("gateway", DeviceAddress.text(address.gateway()));
-            data.putString("mac", address.macText());
+
         }
         if (be instanceof AddressAuthority authority) appendAuthority(data, authority);
         if (node == null || grid == null) {
@@ -236,11 +245,7 @@ public final class NetInfoBuilder {
                 }
             }
         }
-        var effective = entry == null ? node : entry;
-        if (!address.present() && entry != null) {
-            var anchor = ChannelGate.blockEntityOf(entry.getOwner());
-            if (anchor != null) address = anchor.getData(IfnAttachments.DEVICE_ADDRESS);
-        }
+        var effective = NetworkIdentity.owner(be, node) == be || entry == null ? node : entry;
         boolean addressingEnabled = root != null || ChannelGate.isForced();
         boolean needsAddress = addressingEnabled && ChannelGate.addressEndpoint(effective);
         boolean addressed = address.present();
@@ -317,13 +322,15 @@ public final class NetInfoBuilder {
         data.putString("deviceState", status.key());
     }
 
-    private static IGridNode clusterEntry(BlockEntity be, CompoundTag data) {
+    public static IGridNode clusterEntry(BlockEntity be, CompoundTag data) {
         if (!(be instanceof IAEMultiBlock<?> member) || be instanceof appeng.blockentity.networking.ControllerBlockEntity) return null;
         var cluster = member.getCluster();
         boolean formed = cluster != null && !cluster.isDestroyed();
         data.putBoolean("clusterFormed", formed);
         if (!formed) return null;
         if (cluster instanceof CraftingCPUCluster cpu) return cpu.getNode();
+        if (cluster instanceof appeng.me.cluster.implementations.QuantumCluster bridge && bridge.getCenter() != null)
+            return bridge.getCenter().getMainNode().getNode();
         return switch (cluster.getClass().getName()) {
             case "cn.dancingsnow.neoecoae.multiblock.cluster.NEComputationCluster",
                  "net.pedroksl.advanced_ae.common.cluster.AdvCraftingCPUCluster" -> {
@@ -337,7 +344,7 @@ public final class NetInfoBuilder {
         };
     }
 
-    private static IGridNode nodeOf(BlockEntity be, int part) {
+    public static IGridNode nodeOf(BlockEntity be, int part) {
         if (be instanceof IPartHost host) {
             if (part == BLOCK) {
                 for (var side : Direction.values()) {

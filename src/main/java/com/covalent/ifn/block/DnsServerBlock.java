@@ -19,7 +19,7 @@ public final class DnsServerBlock extends AEBaseEntityBlock<DnsServerBlockEntity
     public void bind() { setBlockEntity(DnsServerBlockEntity.class,IfnBlockEntities.NETWORK_DNS.get(),null,null); }
     @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hit) {
-        if (com.covalent.ifn.Wrench.is(stack)) return super.useItemOn(stack,state,level,pos,player,hand,hit);
+        if (stack.getItem() instanceof appeng.api.implementations.items.IMemoryCard || com.covalent.ifn.Wrench.is(stack)) return super.useItemOn(stack,state,level,pos,player,hand,hit);
         if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp
                 && level.getBlockEntity(pos) instanceof DnsServerBlockEntity server) {
             appeng.menu.MenuOpener.open(com.covalent.ifn.menu.DnsMenu.TYPE, sp, appeng.menu.locator.MenuLocators.forBlockEntity(server));

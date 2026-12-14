@@ -28,14 +28,16 @@ public class NetworkToolScreen extends Screen {
             ResourceLocation.fromNamespaceAndPath("ifn", "network/tool.md");
 
     private final BlockPos target;
+    private final String initialAddress;
     private ScreenStyle style;
     private Ipv4Field field;
     private int left;
     private int top;
 
-    public NetworkToolScreen(BlockPos target) {
+    public NetworkToolScreen(BlockPos target, String initialAddress) {
         super(Component.translatable("item.ifn.network_tool"));
         this.target = target;
+        this.initialAddress = initialAddress == null || initialAddress.equals("dhcp") ? "" : initialAddress;
     }
 
     @Override
@@ -44,18 +46,23 @@ public class NetworkToolScreen extends Screen {
         left = (this.width - W) / 2;
         top = (this.height - H) / 2;
 
-        String draft = field == null ? "" : field.getValue();
-        var done = new AE2Button(left + 143, top + H - 44, 44, 18,
+        String draft = field == null ? initialAddress : field.getValue();
+        var done = new AE2Button(left + 143, top + H - 27, 44, 18,
                 Component.translatable("gui.done"), button -> {
                     if (field.complete()) {
                         PacketDistributor.sendToServer(new SetIpPayload(target, field.getValue()));
                         onClose();
                     }
                 });
-        field = addRenderableWidget(new Ipv4Field(style, font, left + 48, top + 38, 132,
+        field = addRenderableWidget(new Ipv4Field(style, font, left + 8, top + 56, W - 16,
                 Component.translatable("gui.ifn.net_tool.address"), draft, s -> done.active = field.complete()));
         done.active = field.complete();
         addRenderableWidget(done);
+        addRenderableWidget(new AE2Button(left + 8, top + H - 27, 118, 18,
+                Component.translatable("gui.ifn.net_tool.dhcp"), b -> {
+            PacketDistributor.sendToServer(new SetIpPayload(target, "dhcp"));
+            onClose();
+        }));
         setInitialFocus(field);
 
         this.addRenderableWidget(new HelpButton(left - 15, top + 3));
@@ -63,7 +70,13 @@ public class NetworkToolScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(graphics, mouseX, mouseY, partialTick);
+        super.render(graphics, mouseX, mouseY, partialTick);
+        AeUi.drawTooltips(this, graphics, mouseX, mouseY);
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        this.renderTransparentBackground(graphics);
         AeUi.drawVerticalBar(graphics, left - 17, top + 1, 21, 24);
         AeUi.drawWindow(graphics, style, left, top);
 
@@ -73,13 +86,6 @@ public class NetworkToolScreen extends Screen {
         graphics.drawString(this.font, Component.translatable("gui.ifn.net_tool.target", this.target.toShortString()), left + 8, top + 24, muted, false);
         graphics.drawString(this.font, Component.translatable("gui.ifn.net_tool.address"), left + 8, top + 44, color, false);
 
-        super.render(graphics, mouseX, mouseY, partialTick);
-        AeUi.drawTooltips(this, graphics, mouseX, mouseY);
-    }
-
-    @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        this.renderTransparentBackground(graphics);
     }
 
     @Override

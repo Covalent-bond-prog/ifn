@@ -70,12 +70,13 @@ public record DeviceAddress(int address, int prefix, int gateway, long mac) {
             throw new IllegalArgumentException("唯一地址不能为空");
         }
         String normalized = text.trim().replace('-', ':').replace('.', ':');
-        String[] parts = normalized.split(":");
+        String[] parts = normalized.split(":", -1);
         if (parts.length != 6) {
             throw new IllegalArgumentException("需要六段，例如 02:00:00:00:00:01");
         }
         long mac = 0L;
         for (String part : parts) {
+            if (!part.matches("[0-9A-Fa-f]{2}")) throw new IllegalArgumentException("MAC 每段须为两位十六进制数");
             int octet;
             try {
                 octet = Integer.parseInt(part, 16);

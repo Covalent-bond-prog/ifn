@@ -29,7 +29,7 @@ public class RootControllerUnitBlockEntity extends ControllerBlockEntity impleme
             return;
         }
         if (!getData(com.covalent.ifn.registry.IfnAttachments.DEVICE_ADDRESS).present()) {
-            long mac = com.covalent.ifn.net.DeviceAddress.randomMac();
+            long mac = com.covalent.ifn.net.NetworkIdentity.mac(this);
             int ip = (10 << 24) | 1;
             setData(com.covalent.ifn.registry.IfnAttachments.DEVICE_ADDRESS,
                     new com.covalent.ifn.net.DeviceAddress(ip, 16, ip, mac));

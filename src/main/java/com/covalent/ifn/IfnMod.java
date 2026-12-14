@@ -54,6 +54,7 @@ public final class IfnMod {
         IfnKeyTypes.KEY_TYPES.register(modBus);
         IfnMenus.MENUS.register(modBus);
         IfnAttachments.ATTACHMENTS.register(modBus);
+        IfnAttachments.COMPONENTS.register(modBus);
         IfnCreativeTabs.TABS.register(modBus);
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, IfnConfig.CLIENT_SPEC);
 
@@ -159,13 +160,19 @@ public final class IfnMod {
         var registrar = event.registrar("1");
         registrar.playToServer(com.covalent.ifn.net.ShellViewPayload.TYPE, com.covalent.ifn.net.ShellViewPayload.CODEC,
                 com.covalent.ifn.net.ShellViewPayload::receive);
+        registrar.playToServer(com.covalent.ifn.net.ConfirmMacBreak.TYPE, com.covalent.ifn.net.ConfirmMacBreak.CODEC,
+                (packet, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) com.covalent.ifn.net.ReservedDeviceBreak.gesture(player, packet);
+                }));
         registrar.playToServer(SetIpPayload.TYPE, SetIpPayload.STREAM_CODEC, IfnMod::handleSetIp);
         registrar.versioned("2").playToServer(AskNetInfoPayload.TYPE, AskNetInfoPayload.STREAM_CODEC, IfnMod::handleAsk);
         registrar.playToClient(NetInfoPayload.TYPE, NetInfoPayload.STREAM_CODEC, IfnMod::handleNetInfo);
-        registrar.playToServer(AskDhcpPayload.TYPE, AskDhcpPayload.STREAM_CODEC, IfnMod::handleAskDhcp);
+        registrar.versioned("2").playToServer(AskDhcpPayload.TYPE, AskDhcpPayload.STREAM_CODEC, IfnMod::handleAskDhcp);
         registrar.playToServer(com.covalent.ifn.net.FactoryTerminalModePayload.TYPE,
                 com.covalent.ifn.net.FactoryTerminalModePayload.STREAM_CODEC, IfnMod::handleTerminalMode);
         registrar.playToServer(SetDhcpPayload.TYPE, SetDhcpPayload.STREAM_CODEC, IfnMod::handleSetDhcp);
+        registrar.playToClient(com.covalent.ifn.net.DhcpLeases.TYPE, com.covalent.ifn.net.DhcpLeases.CODEC,
+                (packet, ctx) -> ctx.enqueueWork(() -> com.covalent.ifn.client.DhcpScreen.acceptLeases(packet)));
         registrar.playToClient(DhcpConfigPayload.TYPE, DhcpConfigPayload.STREAM_CODEC, IfnMod::handleDhcpConfig);
         registrar.playToServer(AskRouterPayload.TYPE, AskRouterPayload.STREAM_CODEC, IfnMod::handleAskRouter);
         registrar.versioned("2").playToServer(RouterActionPayload.TYPE, RouterActionPayload.STREAM_CODEC, IfnMod::handleRouterAction);
@@ -280,10 +287,15 @@ public final class IfnMod {
             if (!(context.player() instanceof ServerPlayer player)) {
                 return;
             }
-            if (!(player.serverLevel().getBlockEntity(payload.pos()) instanceof DhcpBlockEntity dhcp)) {
+            if (!(player.containerMenu instanceof com.covalent.ifn.menu.DhcpMenu menu) ||
+                    !(player.serverLevel().getBlockEntity(payload.pos()) instanceof DhcpBlockEntity dhcp) ||
+                    menu.getHost() != dhcp || !menu.stillValid(player)) {
                 return;
             }
-            sendDhcpConfig(player, dhcp, "", true);
+            if (payload.page() >= 0) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                        com.covalent.ifn.net.DhcpLeases.snapshot(dhcp, payload.page()));
+            } else sendDhcpConfig(player, dhcp, "", true);
         });
     }
 
@@ -298,7 +310,9 @@ public final class IfnMod {
             if (!(context.player() instanceof ServerPlayer player)) {
                 return;
             }
-            if (!(player.serverLevel().getBlockEntity(payload.pos()) instanceof DhcpBlockEntity dhcp)) {
+            if (!(player.containerMenu instanceof com.covalent.ifn.menu.DhcpMenu menu) ||
+                    !(player.serverLevel().getBlockEntity(payload.pos()) instanceof DhcpBlockEntity dhcp) ||
+                    menu.getHost() != dhcp || !menu.stillValid(player)) {
                 return;
             }
             String error = dhcp.applyConfig(payload.config());
@@ -338,7 +352,7 @@ public final class IfnMod {
             }
             String text = payload.text().trim();
             try {
-                DeviceAddress.parse(text);
+                if (!text.equals("dhcp")) DeviceAddress.parse(text);
             } catch (IllegalArgumentException e) {
                 player.sendSystemMessage(Component.literal("[IFN] " + e.getMessage()));
                 return;

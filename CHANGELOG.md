@@ -1,4 +1,22 @@
-# IFN 0.4 — 网络、池化与 LoomOS / Networking, pooling and LoomOS
+# IFN 0.4.1 · DHCP 租约与设备身份 / DHCP leases and device identity
+
+## 中文
+
+1. 独立 DHCP 服务器需要先配置地址池。工厂 DHCP 单元会显示默认地址池，范围为厂内的 `.7` 到 `.254`。
+2. 手动指定池内地址前需要先排除该地址。新增排除项会解除已有租约。修复重复静态地址只在一端显示冲突的问题。
+3. DHCP 租约页可查看设备、坐标、IP 和租期。网络工程师眼镜显示 MAC 地址，ME 内存卡可记录 MAC 地址。
+4. 普通拆除会释放租约，使用扳手或 Mekanism 纸箱搬迁可保留 MAC。按住 Ctrl 和 Shift 拆除已保留地址的设备，可同时取消保留。
+5. 修复网络配置工具的界面和玉重复显示线缆频道的问题。
+
+## English
+
+1. Standalone DHCP servers require a configured pool. Factory DHCP units show their default pool, from `.7` through `.254` on the factory subnet.
+2. Exclude a pooled address before assigning it manually. New exclusions release existing leases. Both devices now report a conflict when they share a static address.
+3. The DHCP lease view shows devices, coordinates, IP addresses and lease times. Network Engineer Goggles display MAC addresses, and ME Memory Cards can store them.
+4. Breaking a device releases its lease. A wrench or a Mekanism Cardboard Box preserves its MAC address during relocation. Hold Ctrl and Shift while breaking a reserved device to remove its reservation.
+5. Fixed the network configuration tool screen and duplicate cable channel counts in Jade.
+
+# IFN 0.4.0 — 网络、池化与 LoomOS / Networking, pooling and LoomOS
 
 ## 中文
 

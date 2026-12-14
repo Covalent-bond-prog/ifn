@@ -20,7 +20,7 @@ A pool controller gives the main ME network access to equipment on several subne
 
 For a wired pool, connect the front ports of the controller and connector to the same ME main network with a root server. Assign the pool controller an address. Connect subnet devices to the other five faces of the connector. Keep the two cable runs separate.
 
-Sneak-use an AE2 Memory Card on the connector. Check its type, position and dimension in the tooltip, then place the card in the controller's top row. The connector uses one main-network channel and shares the controller's address. The controller aggregates storage from connected subnets. Remove the card to unbind.
+Sneak-use an AE2 Memory Card on the connector. Check its type, MAC, position and dimension in the tooltip, then place the card in the controller's top row. The connector uses one main-network channel and shares the controller's address. The controller aggregates storage from connected subnets. Remove the card to unbind.
 
 ## Reading capacity and load
 

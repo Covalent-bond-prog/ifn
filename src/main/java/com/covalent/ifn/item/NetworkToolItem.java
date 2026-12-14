@@ -2,9 +2,12 @@ package com.covalent.ifn.item;
 
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
-import appeng.api.networking.IInWorldGridNodeHost;
 import com.covalent.ifn.block.RootControllerUnitBlockEntity;
 import com.covalent.ifn.client.ClientUi;
+import com.covalent.ifn.block.DhcpBlockEntity;
+import com.covalent.ifn.factory.FactoryBus;
+import com.covalent.ifn.factory.FactoryNumbers;
+import com.covalent.ifn.net.NetworkIdentity;
 import com.covalent.ifn.factory.ChannelGate;
 import com.covalent.ifn.factory.RootServerDetector;
 import com.covalent.ifn.net.AddressAuthority;
@@ -12,7 +15,6 @@ import com.covalent.ifn.net.DeviceAddress;
 import com.covalent.ifn.registry.IfnAttachments;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -43,8 +45,9 @@ public class NetworkToolItem extends Item implements IItemExtension {
         BlockPos pos = context.getClickedPos();
 
         if (level.isClientSide) {
-            if (level.getBlockEntity(pos) instanceof RootControllerUnitBlockEntity) {
-                ClientUi.openNetworkTool(pos);
+            if (level.getBlockEntity(pos) instanceof RootControllerUnitBlockEntity
+                    || level.getBlockEntity(pos) instanceof DhcpBlockEntity dhcp && dhcp.isFactoryModule()) {
+                ClientUi.openNetworkTool(pos, readPending(stack));
             }
             return InteractionResult.SUCCESS;
         }
@@ -53,7 +56,7 @@ public class NetworkToolItem extends Item implements IItemExtension {
         }
 
         BlockEntity target = level.getBlockEntity(pos);
-        if (target instanceof AddressAuthority) {
+        if (target instanceof AddressAuthority || target instanceof DhcpBlockEntity dhcp && dhcp.isFactoryModule()) {
             writeAuthority(stack, pos);
             player.sendSystemMessage(Component.literal("[IFN] 分配目标改为 " + pos.toShortString())
                     .withStyle(ChatFormatting.AQUA));
@@ -69,6 +72,48 @@ public class NetworkToolItem extends Item implements IItemExtension {
                     .withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
+        BlockEntity target = level.getBlockEntity(pos);
+        if (target == null) {
+            return InteractionResult.FAIL;
+        }
+        var bus = FactoryBus.atDevice(level, pos);
+        if (bus != null && bus.memberAt(pos) != null) {
+            return assignFactory(level, bus, bus.memberAt(pos), pending, player);
+        }
+        var node = com.covalent.ifn.net.NetInfoBuilder.nodeOf(target, -2);
+        if (node == null || !ChannelGate.addressEndpoint(node)
+                || target instanceof appeng.blockentity.networking.ControllerBlockEntity
+                || target instanceof com.covalent.ifn.sequence.SequenceMachine sequence && !sequence.needsFactoryAddress()
+                || !(target instanceof com.covalent.ifn.block.FactoryRouterBlockEntity)
+                        && com.covalent.ifn.pool.PoolIp.sharesPoolAddress(target)) {
+            player.sendSystemMessage(Component.translatable("message.ifn.shared_endpoint"));
+            return InteractionResult.FAIL;
+        }
+        IGrid grid = node.getGrid();
+        if (grid != null && target instanceof com.covalent.ifn.block.FactoryRouterBlockEntity) {
+            for (var connector : grid.getMachines(com.covalent.ifn.pool.PoolConnectorBlockEntity.class)) {
+                if (connector.subnet() == grid && connector.admits(node)) {
+                    grid = connector.getMainNode().getGrid();
+                    break;
+                }
+            }
+        }
+        if (grid == null || !ChannelGate.addressingEnabled(grid)) {
+            player.sendSystemMessage(Component.literal("[IFN] 这台设备没接在能发地址的网络上")
+                    .withStyle(ChatFormatting.RED));
+            return InteractionResult.FAIL;
+        }
+        target = NetworkIdentity.owner(target, node);
+        if ("dhcp".equals(pending)) {
+            for (var server : grid.getMachines(com.covalent.ifn.block.DhcpBlockEntity.class)) {
+                if (server != target && server.requestAddress(target)) {
+                    player.sendSystemMessage(Component.literal("[IFN] DHCP → " + target.getData(IfnAttachments.DEVICE_ADDRESS).ipText()));
+                    return InteractionResult.SUCCESS;
+                }
+            }
+            player.sendSystemMessage(Component.translatable("message.ifn.no_dhcp"));
+            return InteractionResult.FAIL;
+        }
         int ip;
         try {
             ip = DeviceAddress.parse(pending);
@@ -77,16 +122,6 @@ public class NetworkToolItem extends Item implements IItemExtension {
             return InteractionResult.FAIL;
         }
 
-        BlockEntity target = level.getBlockEntity(pos);
-        if (target == null) {
-            return InteractionResult.FAIL;
-        }
-        IGrid grid = findGrid(level, pos);
-        if (grid == null || !ChannelGate.addressingEnabled(grid)) {
-            player.sendSystemMessage(Component.literal("[IFN] 这台设备没接在能发地址的网络上")
-                    .withStyle(ChatFormatting.RED));
-            return InteractionResult.FAIL;
-        }
         AddressAuthority authority = resolveAuthority(level, stack, grid);
         if (authority == null) {
             player.sendSystemMessage(Component.literal("[IFN] 这个网络里没有能发地址的设备")
@@ -104,8 +139,11 @@ public class NetworkToolItem extends Item implements IItemExtension {
             player.sendSystemMessage(Component.literal("[IFN] 网络地址、广播地址和网关不能分给设备"));
             return InteractionResult.FAIL;
         }
-        DeviceAddress old = target.getData(IfnAttachments.DEVICE_ADDRESS);
-        long mac = old.present() ? old.mac() : DeviceAddress.randomMac();
+        long mac = com.covalent.ifn.net.NetworkIdentity.mac(target);
+        if (DhcpBlockEntity.networkBlocksManual(grid, ip, mac)) {
+            player.sendSystemMessage(Component.translatable("message.ifn.dhcp_managed", DeviceAddress.text(ip)).withStyle(ChatFormatting.RED));
+            return InteractionResult.FAIL;
+        }
         if (!authority.lease(mac, ip)) {
             if (authority.leases().isConflicted(ip)) com.covalent.ifn.IfnAdvancement.IP_CONFLICT.award(player);
             grid.getPathingService().repath();
@@ -115,7 +153,16 @@ public class NetworkToolItem extends Item implements IItemExtension {
         }
 
         DeviceAddress assigned = new DeviceAddress(ip, authority.prefixLength(), authority.gatewayOf(ip), mac);
+        for (var other : ChannelGate.authorities(grid)) {
+            if (other != authority && other.leases().ipOf(mac) != null) other.release(mac);
+        }
+        target.setData(IfnAttachments.DHCP_LEASE, false);
         target.setData(IfnAttachments.DEVICE_ADDRESS, assigned);
+        target.setChanged();
+        if (authority.leases().isConflicted(ip)) {
+            com.covalent.ifn.IfnAdvancement.IP_CONFLICT.award(player);
+            player.sendSystemMessage(Component.translatable("message.ifn.ip_conflict", assigned.ipText()).withStyle(ChatFormatting.RED));
+        }
         grid.getPathingService().repath();
 
         player.sendSystemMessage(Component.literal("[IFN] " + assigned.ipText()
@@ -143,25 +190,48 @@ public class NetworkToolItem extends Item implements IItemExtension {
         return false;
     }
 
-    private static IGrid findGrid(Level level, BlockPos pos) {
-        BlockEntity self = level.getBlockEntity(pos);
-        if (self instanceof IInWorldGridNodeHost host) {
-            for (Direction direction : Direction.values()) {
-                IGridNode node = host.getGridNode(direction);
-                if (node != null && node.getGrid() != null) {
-                    return node.getGrid();
-                }
-            }
+    private static InteractionResult assignFactory(Level level, FactoryBus bus, FactoryBus.Member member,
+                                                   String pending, ServerPlayer player) {
+        if (member.role() != FactoryBus.Role.DEVICE || !member.needsAddress()) {
+            player.sendSystemMessage(Component.translatable("message.ifn.shared_endpoint"));
+            return InteractionResult.FAIL;
         }
-        for (Direction direction : Direction.values()) {
-            if (level.getBlockEntity(pos.relative(direction)) instanceof IInWorldGridNodeHost host) {
-                IGridNode node = host.getGridNode(direction.getOpposite());
-                if (node != null && node.getGrid() != null) {
-                    return node.getGrid();
+        var device = level.getBlockEntity(member.pos());
+        for (var unit : bus.members()) {
+            if (unit.role() != FactoryBus.Role.DHCP || device == null
+                    || !(level.getBlockEntity(unit.pos()) instanceof DhcpBlockEntity server)) continue;
+            long mac = NetworkIdentity.factoryMac(device);
+            if ("dhcp".equals(pending)) {
+                if (!server.requestFactoryAddress(device, bus)) break;
+            } else {
+                int ip;
+                try {
+                    ip = DeviceAddress.parse(pending);
+                } catch (IllegalArgumentException e) {
+                    player.sendSystemMessage(Component.literal(e.getMessage()));
+                    return InteractionResult.FAIL;
                 }
+                if (ip < FactoryNumbers.POOL_START || ip > FactoryNumbers.POOL_END) {
+                    player.sendSystemMessage(Component.translatable("message.ifn.factory_ip_range"));
+                    return InteractionResult.FAIL;
+                }
+                if (server.blocksManual(ip, mac)) {
+                    player.sendSystemMessage(Component.translatable("message.ifn.dhcp_managed", pending));
+                    return InteractionResult.FAIL;
+                }
+                device.setData(IfnAttachments.FACTORY_STATIC_IP, ip);
+                device.setData(IfnAttachments.FACTORY_LAN_ADDRESS, new DeviceAddress(ip,
+                        FactoryNumbers.PREFIX, FactoryNumbers.ADDRESS_CONTROLLER, mac));
+                device.setChanged();
             }
+            var panel = com.covalent.ifn.factory.FactoryMultiblock.masterPanel(level, unit.pos());
+            if (panel != null) panel.invalidateBus();
+            player.sendSystemMessage(Component.literal("[IFN] " + device.getData(IfnAttachments.FACTORY_LAN_ADDRESS).ipText()
+                    + "   MAC " + DeviceAddress.macText(mac)));
+            return InteractionResult.SUCCESS;
         }
-        return null;
+        player.sendSystemMessage(Component.translatable("message.ifn.no_dhcp"));
+        return InteractionResult.FAIL;
     }
 
     public static void writePending(ItemStack stack, String text) {

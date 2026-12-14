@@ -27,6 +27,19 @@ public record DhcpConfig(List<DhcpPool> pools, List<DhcpReservation> reservation
         return pools.isEmpty() && reservations.isEmpty() && excluded.isEmpty();
     }
 
+    public static java.util.Set<Integer> addedExclusions(List<Integer> oldExclusions, List<Integer> newExclusions) {
+        var added = new java.util.HashSet<>(newExclusions);
+        added.removeAll(oldExclusions);
+        return added;
+    }
+
+    public boolean blocksManual(int ip, long mac) {
+        for (var row : reservations) {
+            if (row.ip() == ip || row.mac() == mac) return true;
+        }
+        return !excluded.contains(ip) && pools.stream().anyMatch(pool -> pool.contains(ip));
+    }
+
     public java.util.Set<Integer> reservedIps() {
         java.util.Set<Integer> result = new java.util.HashSet<>();
         for (DhcpReservation reservation : reservations) {

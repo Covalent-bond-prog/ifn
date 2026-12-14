@@ -10,6 +10,8 @@ public final class NetworkAddressChecks {
             style.validate();
             for (var widget:List.of("verticalToolbar","add","save","previous","next","reload")) expect(style.getWidget(widget)!=null);
         }
+        checkConflictingClaims();
+        checkDhcpPolicy();
         var main=Ipv4Subnet.parse("10.0.0.0/16",16);
         expect(main.assignable(ip("10.0.1.0")) && main.assignable(ip("10.0.1.255")));
         expect(!main.assignable(ip("10.0.0.0")) && !main.assignable(ip("10.0.255.255")) && !main.assignable(ip("10.0.0.1")));
@@ -51,6 +53,44 @@ public final class NetworkAddressChecks {
         restored.load(stored);
         expect(restored.nextFree(small.base(),small.prefix())==0 && restored.snapshot().equals(leases.snapshot()));
     }
+    private static void checkConflictingClaims() {
+        int a = ip("10.0.0.8");
+        int b = ip("10.0.0.9");
+        var leases = new LeaseTable();
+        expect(leases.lease(1, a, 3) && leases.lease(1, a, 3));
+        expect(!leases.occupiedByOther(1, a) && leases.occupiedByOther(2, a));
+        expect(leases.lease(2, a, 3) && leases.lease(3, a, 3));
+        expect(leases.isConflicted(a) && leases.occupiedByOther(1, a));
+        expect(!leases.lease(4, b, 3) && !leases.isConflicted(b));
+        var saved = new net.minecraft.nbt.CompoundTag();
+        leases.save(saved);
+        var restored = new LeaseTable();
+        restored.load(saved);
+        expect(restored.isConflicted(a) && restored.lease(2, b, 3));
+        expect(restored.isConflicted(a) && !restored.isConflicted(b));
+        restored.retain(java.util.Set.of(1L, 2L));
+        expect(!restored.isConflicted(a) && restored.ipOf(1) == a);
+        restored.release(1);
+        expect(!restored.occupiedByOther(3, a) && restored.size() == 1);
+    }
+
+    private static void checkDhcpPolicy() {
+        int a = ip("10.0.0.100");
+        var pool = new DhcpPool(a, a + 5);
+        long mac = DeviceAddress.parseMac("02:00:00:00:00:fe");
+        var config = new DhcpConfig(List.of(pool), List.of(new DhcpReservation(a + 7, mac)), List.of(a));
+        expect(!DhcpConfig.EMPTY.blocksManual(a, mac));
+        expect(!config.blocksManual(a, 1) && config.blocksManual(a + 1, 1) && config.blocksManual(a + 5, 1));
+        expect(!config.blocksManual(a + 6, 1) && config.blocksManual(a + 7, 1));
+        expect(config.blocksManual(a, mac) && config.reservedByMac().get(mac) == a + 7);
+        expect(DhcpConfig.addedExclusions(List.of(a), List.of(a, a + 1)).equals(java.util.Set.of(a + 1)));
+        expect(DhcpConfig.addedExclusions(List.of(a), List.of(a)).isEmpty());
+        expect(DeviceAddress.parseMac(DeviceAddress.macText(mac)) == mac);
+        reject(() -> DeviceAddress.parseMac("02:0:00:00:00:01"));
+        reject(() -> DeviceAddress.parseMac("02:00:00:00:00:"));
+        reject(() -> DeviceAddress.parseMac("00:00:00:00:00:00"));
+    }
+
     private static int ip(String ip) { return DeviceAddress.parse(ip); }
     private static void expect(boolean ok) { if(!ok) throw new AssertionError(); }
     private static void reject(Runnable action) {
