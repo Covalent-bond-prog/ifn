@@ -268,7 +268,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     @Override
     protected void updateBeforeRender() {
         super.updateBeforeRender();
-        modeButton.visible = !menu.wireless() || menu.remoteConnected;
+        modeButton.visible = !menu.domainTerminal() && (!menu.wireless() || menu.remoteConnected);
         if (!diskText.equals(menu.fileText)) {
             diskText = menu.fileText;
             diskDisplayText = displayText(diskText);

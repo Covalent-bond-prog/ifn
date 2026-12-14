@@ -14,6 +14,37 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class RootControllerUnitBlockEntity extends ControllerBlockEntity implements AddressAuthority {
+    private final DnsService dns = new DnsService(this);
+    public DnsService dns() { return dns; }
+
+    private final DhcpService dhcp = new DhcpService(this);
+
+    public boolean overloaded() {
+        return getBlockState().getBlock() instanceof RootControllerUnitBlock block && block.overloaded();
+    }
+
+    public DhcpService dhcp() { return dhcp; }
+
+    public boolean globalActive() {
+        return getMainNode().isActive() && hasController() && getMainNode().getGrid().getPathingService().getControllerState()
+                == appeng.api.networking.pathing.ControllerState.CONTROLLER_ONLINE;
+    }
+
+    public boolean hasController() {
+        if (!overloaded() || level == null || getMainNode().getGrid() == null) return false;
+        for (var dir : net.minecraft.core.Direction.values()) {
+            var adjacent = level.getBlockEntity(worldPosition.relative(dir));
+            if (adjacent instanceof appeng.me.helpers.IGridConnectedBlockEntity host
+                    && host.getMainNode().getGrid() == getMainNode().getGrid()
+                    && adjacent.getLevel() == level) {
+                var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(adjacent.getBlockState().getBlock());
+                if (id.getNamespace().equals("ae2lt") && (id.getPath().equals("wireless_overloaded_controller")
+                        || id.getPath().equals("advanced_wireless_overloaded_controller"))) return true;
+            }
+        }
+        return false;
+    }
+
     private final LeaseTable table = new LeaseTable();
     private static final int MASTER_ADDRESSES = 128;
     private static final ResourceLocation NETWORK_MASTER = ResourceLocation.fromNamespaceAndPath("ifn", "factory/network_master");
@@ -27,6 +58,10 @@ public class RootControllerUnitBlockEntity extends ControllerBlockEntity impleme
         super.onLoad();
         if (level == null || level.isClientSide) {
             return;
+        }
+        if (overloaded()) {
+            com.covalent.ifn.net.WirelessLinks.register(this);
+            dhcp.updateReservationIndex();
         }
         if (!getData(com.covalent.ifn.registry.IfnAttachments.DEVICE_ADDRESS).present()) {
             long mac = com.covalent.ifn.net.NetworkIdentity.mac(this);
@@ -142,11 +177,13 @@ public class RootControllerUnitBlockEntity extends ControllerBlockEntity impleme
     public void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         table.save(tag);
+        if (overloaded()) { dhcp.save(tag); dns.save(tag); }
     }
 
     @Override
     public void loadTag(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadTag(tag, registries);
         table.load(tag);
+        if (overloaded()) { dhcp.load(tag); dns.load(tag); }
     }
 }

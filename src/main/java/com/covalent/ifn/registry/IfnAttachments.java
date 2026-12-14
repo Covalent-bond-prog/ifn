@@ -19,6 +19,10 @@ public final class IfnAttachments {
             COMPONENTS.registerComponentType("mac", b -> b.persistent(com.mojang.serialization.Codec.LONG)
                     .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_LONG));
 
+    public static final Supplier<AttachmentType<Boolean>> WIRELESS =
+            ATTACHMENTS.register("wireless", () -> AttachmentType.builder(() -> false)
+                    .serialize(com.mojang.serialization.Codec.BOOL).build());
+
     public static final Supplier<AttachmentType<Boolean>> DHCP_LEASE =
             ATTACHMENTS.register("dhcp_lease", () -> AttachmentType.builder(() -> false)
                     .serialize(com.mojang.serialization.Codec.BOOL).build());

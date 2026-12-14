@@ -6,6 +6,9 @@
   "client": ["NanoScreenBackground", "NanoPinnedWindowsMixin", "FactoryGuideMixin"],
   "mixins": [
     "PathingCalculationMixin",
+    "PathingServiceMixin",
+    "GridConnectionSnapshotMixin",
+    "ThunderboltChannelsMixin",
     "PoolMemoryCardMixin",
     "MacSettingsMixin",
     "PartMacSettingsMixin",
@@ -18,6 +21,7 @@
     "AdHocChannelUpdaterMixin",
     "FactoryTerminalSettingsMixin",
     "ControllerBlockMixin",
+    "OverloadControllerMixin",
     "GridNodeStateDataProviderMixin",
     "GridNodeStateProviderMixin",
     "LegacySequenceRecipesMixin"

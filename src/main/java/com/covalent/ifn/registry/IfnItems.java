@@ -70,6 +70,15 @@ public final class IfnItems {
     public static final Supplier<Item> NETWORK_ROUTER_L6 = blockItem("network_router_l6", IfnBlocks.NETWORK_ROUTER_L6);
     public static final Supplier<Item> NETWORK_ROUTER_L9 = blockItem("network_router_l9", IfnBlocks.NETWORK_ROUTER_L9);
     public static final Supplier<Item> NETWORK_ROUTER_MAX = blockItem("network_router_max", IfnBlocks.NETWORK_ROUTER_MAX);
+    static {
+        IfnBlocks.WIRELESS_ROUTERS.forEach(IfnItems::blockItem);
+        if (IfnBlocks.LIGHTNING) blockItem("overload_terminal", IfnBlocks.DOMAIN_TERMINAL);
+        if (IfnBlocks.LIGHTNING) blockItem("overload_root", IfnBlocks.OVERLOAD_ROOT);
+    }
+    public static final Supplier<Item> RANGE_CARD = upgrade("wireless_range_card");
+    public static final Supplier<Item> INSTANT_CARD = upgrade("wireless_instant_card");
+    public static final Supplier<Item> LIGHTNING_CARD = IfnBlocks.LIGHTNING ? upgrade("lightning_channel_card") : () -> net.minecraft.world.item.Items.AIR;
+    public static final Supplier<Item> WIRELESS_CARD = track(ITEMS.register("wireless_network_card", com.covalent.ifn.item.WirelessCard::new));
     public static final Supplier<Item> NETWORK_SWITCH = blockItem("network_switch", IfnBlocks.NETWORK_SWITCH);
     public static final Supplier<Item> NETWORK_DNS = blockItem("network_dns", IfnBlocks.NETWORK_DNS);
     public static final Supplier<Item> NETWORK_DHCP = blockItem("network_dhcp", IfnBlocks.NETWORK_DHCP);
@@ -102,6 +111,10 @@ public final class IfnItems {
 
     private static Supplier<Item> blockItem(String name, Supplier<Block> block) {
         return track(ITEMS.register(name, () -> new BlockItem(block.get(), new Item.Properties())));
+    }
+
+    private static Supplier<Item> upgrade(String id) {
+        return track(ITEMS.register(id, () -> new appeng.items.materials.UpgradeCardItem(new Item.Properties())));
     }
 
     private static Supplier<Item> simple(String name) {

@@ -1,7 +1,7 @@
 {
   "generatedBackground": {
-    "width": 195,
-    "height": 236
+    "width": 272,
+    "height": 238
   },
   "helpTopic": "ifn:network/router.md",
   "palette": {
@@ -17,23 +17,28 @@
   "text": {
     "dialog_title": {
       "position": {
-        "left": 6,
-        "top": 6
+        "left": 8,
+        "top": 7
       }
     },
     "info_text": {
       "position": {
         "left": 8,
-        "top": 24
+        "top": 66
       }
     },
     "subnet_label": {
       "position": {
         "left": 8,
-        "top": 42
+        "top": 27
       }
     },
-    "mask_label": { "position": { "left": 8, "top": 60 } },
+    "mask_label": {
+      "position": {
+        "left": 8,
+        "top": 46
+      }
+    },
     "list_label": {
       "position": {
         "left": 8,
@@ -43,33 +48,51 @@
     "notice": {
       "position": {
         "left": 8,
-        "top": 188
+        "top": 124
       },
-      "maxWidth": 180
+      "maxWidth": 255
     }
   },
   "widgets": {
-    "verticalToolbar": {
-      "left": 3,
-      "top": 1
+    "mode": {
+      "left": 187,
+      "top": 3,
+      "width": 78,
+      "height": 17
+    },
+    "dhcp": {
+      "left": 213,
+      "top": 86,
+      "width": 52,
+      "height": 17
     },
     "clear": {
-      "right": 152,
-      "bottom": 26,
-      "width": 44,
-      "height": 18
+      "left": 201,
+      "top": 105,
+      "width": 64,
+      "height": 17
     },
     "auto": {
-      "right": 102,
-      "bottom": 26,
-      "width": 44,
-      "height": 18
+      "left": 187,
+      "top": 22,
+      "width": 78,
+      "height": 17
     },
     "apply": {
-      "right": 52,
-      "bottom": 26,
-      "width": 44,
-      "height": 18
+      "left": 187,
+      "top": 41,
+      "width": 78,
+      "height": 17
+    },
+    "tune": {
+      "left": 214,
+      "top": 62,
+      "width": 51,
+      "height": 17
     }
-  }
+  },
+  "includes": [
+    "common/common.json",
+    "common/player_inventory.json"
+  ]
 }

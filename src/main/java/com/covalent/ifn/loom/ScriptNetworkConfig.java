@@ -66,7 +66,7 @@ public final class ScriptNetworkConfig {
                     + machine.panel().machine()
                     + "\n"
                     + (table.isEmpty()
-                            ? "（空）"
+                            ? ""
                             : String.join(
                                     "\n",
                                     table.entrySet().stream()

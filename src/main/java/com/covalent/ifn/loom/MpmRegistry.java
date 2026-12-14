@@ -20,11 +20,31 @@ public final class MpmRegistry {
     public boolean device(net.minecraft.world.level.block.Block block) {
         return endpoints.contains(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block));
     }
-    public String functionHelp() {
+    private static String localized(net.minecraft.world.entity.player.Player viewer, String text) {
+        return text.startsWith("mpm.ifn.") ? com.covalent.ifn.IfnText.text(viewer, text) : text;
+    }
+
+    public String displayFile(String path, String data, net.minecraft.world.entity.player.Player viewer) {
+        if (data == null || !files.containsKey(path)) return data;
+        if (path.equals(BIN + "mpm")) return data;
+        var metadata = com.google.gson.JsonParser.parseString(data).getAsJsonObject();
+        if (path.startsWith(BIN)) {
+            metadata.addProperty("help", localized(viewer, metadata.get("help").getAsString()));
+        } else {
+            metadata.addProperty("description", localized(viewer, metadata.get("description").getAsString()));
+            for (var value : metadata.getAsJsonObject("exports").entrySet()) {
+                var function = value.getValue().getAsJsonObject();
+                function.addProperty("help", localized(viewer, function.get("help").getAsString()));
+            }
+        }
+        return JSON.toJson(metadata);
+    }
+
+    public String functionHelp(net.minecraft.world.entity.player.Player viewer) {
         var result = new TreeMap<String,Map<String,String>>();
         for (var p : packages.values()) {
             var functions = new TreeMap<String,String>();
-            for (var f : p.functions()) functions.put(f.name(), f.help());
+            for (var f : p.functions()) functions.put(f.name(), localized(viewer, f.help()));
             result.put(p.id(), functions);
         }
         return JSON.toJson(result);
@@ -109,17 +129,17 @@ public final class MpmRegistry {
         return List.copyOf(result);
     }
 
-    public String summary(String id) {
+    public String summary(String id, net.minecraft.world.entity.player.Player viewer) {
         var pkg = packages.get(id);
-        return id + " " + pkg.version() + " · " + pkg.description();
+        return id + " " + pkg.version() + " · " + localized(viewer, pkg.description());
     }
 
-    public String manage(String args) throws IOException {
+    public String manage(net.minecraft.world.entity.player.Player viewer, String args) throws IOException {
         String[] parts = args.strip().split("\\s+", 2);
         return switch (parts[0].toLowerCase(Locale.ROOT)) {
             case "", "help" -> files.get(BIN + "mpm");
-            case "list" -> packages.isEmpty() ? "没有已注册的扩展包 / No extension packages" :
-                    String.join("\n", packages.keySet().stream().map(this::summary).toList());
+            case "list" -> packages.isEmpty() ? com.covalent.ifn.IfnText.text(viewer, "shell.ifn.no_packages") :
+                    String.join("\n", packages.keySet().stream().map(id -> summary(id, viewer)).toList());
             case "tools" -> String.join("\n", files.keySet().stream().filter(p -> p.startsWith(BIN)).toList());
             case "import" -> {
                 if (parts.length != 2 || !packages.containsKey(parts[1])) throw new IOException("mpm import <package|@n>");
@@ -129,9 +149,9 @@ public final class MpmRegistry {
                 var p = parts.length == 2 ? packages.get(parts[1]) : null;
                 if (p == null) throw new IOException("mpm info <package> · mpm list");
                 var lines = new ArrayList<String>();
-                lines.add(p.id() + " " + p.version() + " · " + p.description());
+                lines.add(summary(p.id(), viewer));
                 lines.add(LIB + p.id() + ".mpm");
-                for (var f : p.functions()) lines.add(f.name() + " · " + f.help() + " · " + f.cost() + " CU" + (f.rootOnly() ? " · root" : ""));
+                for (var f : p.functions()) lines.add(f.name() + " · " + localized(viewer, f.help()) + " · " + f.cost() + " CU" + (f.rootOnly() ? " · root" : ""));
                 yield String.join("\n", lines);
             }
             default -> throw new IOException(files.get(BIN + "mpm"));
@@ -152,7 +172,7 @@ public final class MpmRegistry {
 
     public static Object invoke(MpmPackage.Function f, boolean root, MpmPackage.Context context, List<String> args) throws IOException {
         if (f.rootOnly() && !root) throw new IOException("E_PERM");
-        if (args.size() != f.arity()) throw new IOException("E_ARITY " + f.help());
+        if (args.size() != f.arity()) throw new IOException("E_ARITY " + localized(null, f.help()));
         try {
             Object result = f.handler().invoke(context, List.copyOf(args));
             if (result == null || result instanceof String || result instanceof Long || result instanceof Boolean) return result;

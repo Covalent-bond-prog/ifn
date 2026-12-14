@@ -21,7 +21,11 @@ abstract class MacDropMixin {
     @Inject(method = "getDrops(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/item/ItemStack;)Ljava/util/List;", at = @At("RETURN"))
     private static void ifn$dropMac(BlockState state, ServerLevel level, BlockPos pos, BlockEntity be, Entity entity,
                                      ItemStack tool, CallbackInfoReturnable<List<ItemStack>> result) {
-        if (be == null || !Wrench.is(tool)) return;
+        if (be == null) return;
+        if (be.hasData(IfnAttachments.WIRELESS) && be.getData(IfnAttachments.WIRELESS)) {
+            result.getReturnValue().add(new ItemStack(com.covalent.ifn.registry.IfnItems.WIRELESS_CARD.get()));
+        }
+        if (!Wrench.is(tool)) return;
         long mac = NetworkIdentity.existing(be);
         if (mac == 0) return;
         for (var stack : result.getReturnValue()) {

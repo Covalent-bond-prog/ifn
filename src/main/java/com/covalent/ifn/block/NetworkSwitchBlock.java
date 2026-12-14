@@ -8,7 +8,6 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 public class NetworkSwitchBlock extends AEBaseEntityBlock<NetworkSwitchBlockEntity> {
-    public static final int UPLINK_CAPACITY = 32;
 
     public NetworkSwitchBlock() {
         super(BlockBehaviour.Properties.of()

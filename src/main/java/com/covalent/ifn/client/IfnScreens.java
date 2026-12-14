@@ -23,7 +23,7 @@ public final class IfnScreens {
                         new DhcpScreen(menu, inventory, title, AeUi.style("screens/dhcp.json")));
         event.register(IfnMenus.ROUTER.get(),
                 (RouterMenu menu, Inventory inventory, Component title) ->
-                        new RouterScreen(menu, inventory, title, AeUi.style("screens/router.json")));
+                        new RouterScreen(menu, inventory, title, aeStyle("screens/ifn_router.json")));
 
         event.register(IfnMenus.MEMORY_SLOT.get(),
                 (com.covalent.ifn.menu.MemorySlotMenu menu, Inventory inventory, Component title) ->

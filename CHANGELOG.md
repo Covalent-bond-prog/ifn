@@ -1,3 +1,25 @@
+# IFN 0.4.3 · 无线网络与频道重算 / Wireless networking and channel updates
+
+## 中文
+
+1. 路由器新增路由、桥接两种模式。路由模式独立划分子网，内置 DHCP，固定占用一个上行频道。桥接模式沿用上游 DHCP，空闲占用一个频道，转发时共占两个，每个游戏刻为一台设备转发。
+2. 交换机向上游汇总下游设备。交换机自身使用一个上行频道，路由器按下游设备的实际需求计算配额。
+3. 新增 L3、L6、L9 和 MAX 无线路由器，分别提供 8、16、32 和 128 个无线频道，另有两个有线名额。手持无线网卡右键设备安装，空手蹲下右键取回。范围升级卡扩大覆盖半径，极速升级卡免除按距离计算的接入延迟。
+4. 安装闪电科技后，可使用闪电频道卡、过载无线路由器、过载无线根服务器和过载集成工厂控制终端。制造过载根服务器会消耗整座过载序列装配矩阵。
+5. 过载根服务器支持跨维度无线接入、DHCP、DNS、供电和算力池汇集。域管理员可以在过载终端输入 ls /net 查看工厂，通过路由器 IP 访问文件，蹲下右键打开 ME 存储。
+6. 大型 ME 网络复用连接列表和寻路顺序。接入设备时，在线 DHCP 可以在本轮频道计算前发放地址。工厂和池化网络会跳过分配结果相同的重复写入。
+7. 将英文界面、物品提示、工程师眼镜、LoomShell 和指南随模组一起打包。切换游戏语言即可使用。
+
+## English
+
+1. Routers now support routing and bridging. Routing creates a subnet with its own DHCP service and uses one uplink channel. A bridge uses upstream DHCP and one channel while idle. It uses two channels while forwarding for one device per tick.
+2. Switches aggregate their downstream devices onto one uplink channel. The parent router counts downstream demand against its own budget.
+3. L3, L6, L9 and MAX wireless routers provide 8, 16, 32 and 128 wireless channels respectively, plus two wired slots. Use a Wireless Network Card on a device to install it. Sneak-use an empty hand to retrieve it. Range and Instant upgrades extend coverage and remove connection delay.
+4. Lightning Tech adds frequency matching, an overloaded wireless router, a wireless root server and a domain terminal. Crafting the overloaded root consumes the entire overload assembly matrix.
+5. The overloaded root provides cross-dimensional wireless access, DHCP, DNS, power and pooled compute. Domain administrators can list factories with ls /net and access files by router IP. Sneak-use the terminal to open ME storage.
+6. Large ME grids reuse connection snapshots and path discovery order. Active DHCP servers can assign addresses before the first channel calculation. Factory and pool networks skip redundant channel writes.
+7. English UI text, tooltips, goggles, LoomShell messages and guides ship in the mod JAR. Select English in the game language settings.
+
 # IFN 0.4.2 · 网络调配工具 / Network Configurator
 
 ## 中文

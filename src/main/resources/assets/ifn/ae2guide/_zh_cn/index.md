@@ -14,7 +14,7 @@ navigation:
 1. [根服务器与 IPv4](network/root-ipv4.md) —— 认清主网网关、网段和设备身份。
 2. [DHCP 地址池](network/dhcp.md)与[网络调配工具](network/tool.md) —— 自动发址、保留地址与手动分配。
 3. [局域网、LAN 与 WAN](network/lan-wan.md) —— 从设备所在的网络看懂路由器的两侧。
-4. [路由器与交换机](network/router.md) —— 选择分配目标，查租约和容量。
+4. [路由器与交换机](network/router.md) —— 划分子网、桥接和分配频道。远处的设备可以通过[无线路由器与无线网卡](network/radio.md)接入。
 5. [DNS、域与域名](network/dns.md) —— 管理域、子域与名称记录。
 6. [网络工程师眼镜](network/status.md) —— 从设备的状态查到具体故障。
 

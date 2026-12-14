@@ -174,7 +174,7 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
         if (!received) { showNotice(Component.translatable("gui.ifn.dhcp.loading").getString(), false); return; }
         if (page == Page.POOL && list.isEmpty() && !subnet.isEmpty()) {
             int base = DeviceAddress.parse(subnet.split("/")[0]);
-            int start = getMenu().getHost().isFactoryModule() ? 7 : 100;
+            int start = getMenu().getHost() instanceof com.covalent.ifn.block.DhcpBlockEntity server && server.isFactoryModule() ? 7 : 100;
             list.add(new String[]{DeviceAddress.text(base | start), DeviceAddress.text(base | 254)});
         } else if (page == Page.RESERVE) {
             var addresses = NetworkToolItem.savedMacs(inventory);
@@ -252,7 +252,7 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
         try {
             config = collect();
         } catch (IllegalArgumentException e) {
-            showNotice(e.getMessage(), true);
+            showNotice(Component.translatable(e.getMessage()).getString(), true);
             return;
         }
         PacketDistributor.sendToServer(new SetDhcpPayload(getMenu().getHost().getBlockPos(), config));
@@ -292,7 +292,7 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
             try {
                 reservations.add(new DhcpReservation(DeviceAddress.parse(ipText), DeviceAddress.parseMac(macText)));
             } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException(Component.translatable("gui.ifn.dhcp.invalid_reservation", line, e.getMessage()).getString());
+                throw new IllegalArgumentException(Component.translatable("gui.ifn.dhcp.invalid_reservation", line, Component.translatable(e.getMessage()).getString()).getString());
             }
         }
 
@@ -317,7 +317,7 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
         try {
             return DeviceAddress.parse(trimmed);
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException(Component.translatable("gui.ifn.dhcp.invalid_ip", trimmed, e.getMessage()).getString());
+            throw new IllegalArgumentException(Component.translatable("gui.ifn.dhcp.invalid_ip", trimmed, Component.translatable(e.getMessage()).getString()).getString());
         }
     }
 

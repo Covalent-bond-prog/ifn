@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ifn:block/overload_terminal"
+    },
+    "facing=east": {
+      "model": "ifn:block/overload_terminal",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ifn:block/overload_terminal",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ifn:block/overload_terminal",
+      "y": 270
+    }
+  }
+}

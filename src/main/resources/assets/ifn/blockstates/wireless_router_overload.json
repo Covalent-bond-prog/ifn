@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ifn:block/wireless_router_overload"
+    },
+    "facing=east": {
+      "model": "ifn:block/wireless_router_overload",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ifn:block/wireless_router_overload",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ifn:block/wireless_router_overload",
+      "y": 270
+    }
+  }
+}

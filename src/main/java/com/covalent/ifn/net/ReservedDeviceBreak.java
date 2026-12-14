@@ -1,7 +1,7 @@
 package com.covalent.ifn.net;
 
 import com.covalent.ifn.Wrench;
-import com.covalent.ifn.block.DhcpBlockEntity;
+import com.covalent.ifn.block.DhcpService;
 import com.covalent.ifn.registry.IfnAttachments;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -17,7 +17,7 @@ import java.util.*;
 @EventBusSubscriber(modid = "ifn")
 public final class ReservedDeviceBreak {
     private record Gesture(ServerLevel level, BlockPos pos, long expires) {}
-    private record Removal(ServerLevel level, BlockEntity device, long mac, List<AddressAuthority> authorities, Map<Long, List<DhcpBlockEntity>> reservations) {}
+    private record Removal(ServerLevel level, BlockEntity device, long mac, List<AddressAuthority> authorities, Map<Long, List<DhcpService>> reservations) {}
     private static final Map<ServerPlayer, Gesture> gestures = new WeakHashMap<>();
     private static final List<Removal> pending = new ArrayList<>();
     private static final Set<BlockEvent.BreakEvent> packing = Collections.newSetFromMap(new WeakHashMap<>());
@@ -46,7 +46,7 @@ public final class ReservedDeviceBreak {
         long mac = NetworkIdentity.existing(device);
         if (mac == 0) return;
         var index = ReservationIndex.of(level);
-        var reservations = new HashMap<Long, List<DhcpBlockEntity>>();
+        var reservations = new HashMap<Long, List<DhcpService>>();
         reservations.put(mac, index.servers(level, mac));
         if (device.hasData(IfnAttachments.FACTORY_LAN_ADDRESS)) {
             long lan = device.getData(IfnAttachments.FACTORY_LAN_ADDRESS).mac();

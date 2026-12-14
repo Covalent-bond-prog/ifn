@@ -4,7 +4,6 @@ import com.covalent.ifn.factory.FactoryMultiblock;
 import com.covalent.ifn.factory.FactoryCoverBlock;
 import com.covalent.ifn.factory.FactoryPattern;
 import com.covalent.ifn.factory.FactoryShape;
-import com.covalent.ifn.registry.IfnBlockEntities;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -140,16 +139,16 @@ public class FactoryControllerPanelBlock extends FactoryCoverBlock implements En
                         appeng.menu.locator.MenuLocators.forBlockEntity(terminalHost));
                 return ItemInteractionResult.SUCCESS;
             }
-            serverPlayer.sendSystemMessage(Component.literal("[IFN] 集成工厂已成型，但没有找到工厂路由器")
+            serverPlayer.sendSystemMessage(Component.literal(com.covalent.ifn.IfnText.text(serverPlayer, "factory.ifn.missing_router"))
                     .withStyle(ChatFormatting.RED));
             return ItemInteractionResult.SUCCESS;
         }
 
-        FactoryPattern.Result result = FactoryPattern.validate(level, pos);
-        serverPlayer.sendSystemMessage(Component.literal("[IFN] 集成工厂未成型：")
+        FactoryPattern.Result result = FactoryPattern.validate(level, pos, serverPlayer);
+        serverPlayer.sendSystemMessage(Component.literal(com.covalent.ifn.IfnText.text(serverPlayer, "factory.ifn.ifn_factory_incomplete"))
                 .withStyle(ChatFormatting.RED));
         if (result.problems().isEmpty()) {
-            serverPlayer.sendSystemMessage(Component.literal("  - 结构看起来没问题；一秒后会再算一次").withStyle(ChatFormatting.GRAY));
+            serverPlayer.sendSystemMessage(Component.literal(com.covalent.ifn.IfnText.text(serverPlayer, "factory.ifn.checking_structure")).withStyle(ChatFormatting.GRAY));
         }
         for (String problem : result.problems()) {
             serverPlayer.sendSystemMessage(Component.literal("  - " + problem).withStyle(ChatFormatting.GRAY));

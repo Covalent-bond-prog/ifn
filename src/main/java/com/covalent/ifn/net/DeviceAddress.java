@@ -46,20 +46,13 @@ public record DeviceAddress(int address, int prefix, int gateway, long mac) {
     public static int parse(String text) {
         String[] parts = text.trim().split("\\.", -1);
         if (parts.length != 4) {
-            throw new IllegalArgumentException("需要四段，例如 10.0.0.5");
+            throw new IllegalArgumentException("validation.ifn.enter_four_decimal_octets_e_g_10_0_0_5");
         }
         int value = 0;
         for (String part : parts) {
-            if (part.isEmpty() || part.length()>3 || !part.chars().allMatch(c -> c>='0' && c<='9')) throw new IllegalArgumentException("IPv4: 0..255");
-            int octet;
-            try {
-                octet = Integer.parseInt(part);
-            } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("「" + part + "」不是数字");
-            }
-            if (octet < 0 || octet > 255) {
-                throw new IllegalArgumentException("「" + part + "」超出 0-255");
-            }
+            if (part.isEmpty() || part.length()>3 || !part.chars().allMatch(c -> c>='0' && c<='9')) throw new IllegalArgumentException("validation.ifn.ip_octet");
+            int octet = Integer.parseInt(part);
+            if (octet > 255) throw new IllegalArgumentException("validation.ifn.ip_octet");
             value = (value << 8) | octet;
         }
         return value;
@@ -67,29 +60,21 @@ public record DeviceAddress(int address, int prefix, int gateway, long mac) {
 
     public static long parseMac(String text) {
         if (text == null) {
-            throw new IllegalArgumentException("唯一地址不能为空");
+            throw new IllegalArgumentException("validation.ifn.enter_a_mac_address");
         }
         String normalized = text.trim().replace('-', ':').replace('.', ':');
         String[] parts = normalized.split(":", -1);
         if (parts.length != 6) {
-            throw new IllegalArgumentException("需要六段，例如 02:00:00:00:00:01");
+            throw new IllegalArgumentException("validation.ifn.enter_six_pairs_e_g_02_00_00_00_00_01");
         }
         long mac = 0L;
         for (String part : parts) {
-            if (!part.matches("[0-9A-Fa-f]{2}")) throw new IllegalArgumentException("MAC 每段须为两位十六进制数");
-            int octet;
-            try {
-                octet = Integer.parseInt(part, 16);
-            } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("「" + part + "」不是十六进制");
-            }
-            if (octet < 0 || octet > 255) {
-                throw new IllegalArgumentException("「" + part + "」超出 00-FF");
-            }
+            if (!part.matches("[0-9A-Fa-f]{2}")) throw new IllegalArgumentException("validation.ifn.mac_pair_length");
+            int octet = Integer.parseInt(part, 16);
             mac = (mac << 8) | octet;
         }
         if (mac == 0L) {
-            throw new IllegalArgumentException("唯一地址不能全 0");
+            throw new IllegalArgumentException("validation.ifn.the_mac_address_cannot_be_all_zeros");
         }
         return mac;
     }

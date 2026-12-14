@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 
 public final class Ipv4FieldChecks {
     public static void run() throws Exception {
-        try (var stream = Ipv4FieldChecks.class.getResourceAsStream("/assets/ifn/screens/router.json");
+        try (var stream = Ipv4FieldChecks.class.getResourceAsStream("/assets/ae2/screens/ifn_router.json");
              var reader = new InputStreamReader(Objects.requireNonNull(stream), StandardCharsets.UTF_8)) {
             var style = ScreenStyle.GSON.fromJson(reader, ScreenStyle.class);
             var field = new Ipv4Field(style, null, 0, 0, 104, Component.literal("IPv4"), "", s -> {});

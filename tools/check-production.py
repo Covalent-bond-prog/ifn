@@ -7,6 +7,10 @@ import re
 RESOURCES = Path(__file__).resolve().parents[1] / "src/main/resources"
 RECIPES = RESOURCES / "data/ifn/recipe"
 OPTIONAL = {
+    "ifn:lightning_channel_card": "ae2lt",
+    "ifn:overload_root": "ae2lt",
+    "ifn:overload_terminal": "ae2lt",
+    "ifn:wireless_router_overload": "ae2lt",
     "ifn:sequence_overload": "ae2lt",
     "ifn:sequence_frame": "ae2lt",
     "ifn:sequence_supply": "ae2lt",
@@ -35,7 +39,7 @@ def check(mods):
             continue
         if recipe["type"] == "ifn:sequence":
             tier = recipe["tier"]
-            assert tier not in ("universal", "overload"), f"Pack-owned machine recipe: {path}"
+            assert tier not in ("universal", "overload") or (tier == "overload" and recipe["output"]["item"] == "ifn:overload_root" and "ae2lt" in required), f"Pack-owned machine recipe: {path}"
             steps = recipe["steps"]
             inputs = [f"ifn:sequence_{tier}"] + [s["item"] for s in steps]
             output = recipe["output"]["item"]

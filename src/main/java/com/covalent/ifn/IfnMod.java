@@ -5,7 +5,7 @@ import com.covalent.ifn.block.NetworkRouterBlock;
 import com.covalent.ifn.block.NetworkSwitchBlock;
 import com.covalent.ifn.block.RootControllerUnitBlock;
 import com.covalent.ifn.item.NetworkToolItem;
-import com.covalent.ifn.block.DhcpBlockEntity;
+import com.covalent.ifn.block.DhcpService;
 import com.covalent.ifn.block.NetworkRouterBlockEntity;
 import com.covalent.ifn.net.AskDhcpPayload;
 import com.covalent.ifn.net.AskNetInfoPayload;
@@ -89,6 +89,16 @@ public final class IfnMod {
                         appeng.api.upgrades.Upgrades.add(card, connector.get(), 1);
                     }
                 }));
+        if (IfnBlocks.LIGHTNING) {
+            ((com.covalent.ifn.block.DomainTerminalBlock)IfnBlocks.DOMAIN_TERMINAL.get()).bind();
+            ((RootControllerUnitBlock)IfnBlocks.OVERLOAD_ROOT.get()).attachBlockEntity(IfnBlockEntities.ROOT_CONTROLLER_UNIT.get());
+        }
+        for (var holder : IfnBlocks.WIRELESS_ROUTERS.values()) {
+            bindRouter(holder);
+            appeng.api.upgrades.Upgrades.add(IfnItems.RANGE_CARD.get(), holder.get(), 2);
+            appeng.api.upgrades.Upgrades.add(IfnItems.INSTANT_CARD.get(), holder.get(), 1);
+            if (IfnBlocks.LIGHTNING) appeng.api.upgrades.Upgrades.add(IfnItems.LIGHTNING_CARD.get(), holder.get(), 1);
+        }
         bindRouter(IfnBlocks.NETWORK_ROUTER_L3);
         bindRouter(IfnBlocks.NETWORK_ROUTER_L6);
         bindRouter(IfnBlocks.NETWORK_ROUTER_L9);
@@ -129,6 +139,12 @@ public final class IfnMod {
         appeng.api.networking.GridServices.register(
                 com.covalent.ifn.factory.IIfnChannelService.class,
                 com.covalent.ifn.factory.IfnChannelService.class);
+        appeng.api.networking.GridHelper.addGridServiceEventHandler(
+                appeng.api.networking.events.GridBootingStatusChange.class,
+                com.covalent.ifn.factory.IIfnChannelService.class,
+                (service, boot) -> {
+                    if (boot.isBooting()) ((com.covalent.ifn.factory.IfnChannelService) service).onReboot();
+                });
         LOGGER.info("[IFN] IFN channel budget service registered");
         if (IfnBlocks.POOL_CONTROLLER.get() instanceof com.covalent.ifn.pool.PoolControllerBlock poolCtrl) {
             poolCtrl.setBlockEntity(com.covalent.ifn.pool.PoolControllerBlockEntity.class,
@@ -189,17 +205,18 @@ public final class IfnMod {
             if (!(player.serverLevel().getBlockEntity(payload.pos()) instanceof NetworkRouterBlockEntity router)) {
                 return;
             }
-            sendRouterConfig(player, router, "");
+            if (player.containerMenu instanceof com.covalent.ifn.menu.RouterMenu menu && menu.getHost() == router && menu.stillValid(player))
+                sendRouterConfig(player, router, "");
         });
     }
 
-    private static void sendRouterConfig(ServerPlayer player, NetworkRouterBlockEntity router, String notice) {
+    public static void sendRouterConfig(ServerPlayer player, NetworkRouterBlockEntity router, String notice) {
         java.util.List<RouterLease> leases = new java.util.ArrayList<>();
         router.leaseSnapshot().entrySet().stream()
                 .sorted(java.util.Comparator.comparingInt(java.util.Map.Entry::getValue))
                 .forEach(entry -> leases.add(new RouterLease(entry.getValue(), entry.getKey())));
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
-                new RouterConfigPayload(router.getBlockPos(), router.subnet(), router.prefixLength(),
+                new RouterConfigPayload(router.getBlockPos(), router.routing() ? router.subnet() : 0, router.prefixLength(),
                         router.capacity(), leases, notice == null ? "" : notice));
     }
 
@@ -211,36 +228,33 @@ public final class IfnMod {
             if (!(player.serverLevel().getBlockEntity(payload.pos()) instanceof NetworkRouterBlockEntity router)) {
                 return;
             }
-            if (!(player.containerMenu instanceof com.covalent.ifn.menu.RouterMenu menu) || menu.getHost() != router || !menu.stillValid(player)) return;
+            if (!(player.containerMenu instanceof com.covalent.ifn.menu.RouterMenu menu) || menu.getHost() != router || !menu.editable() || !router.routing()) return;
             String notice;
             try { switch (payload.action()) {
                 case RouterActionPayload.ACTION_SET_SUBNET -> {
                     if (payload.subnet() == 0) {
-                        notice = "网段不能为空";
+                        notice = IfnText.text(player, "network.ifn.enter_a_subnet");
                     } else {
                         router.setSubnet(payload.subnet(), payload.prefix());
-                        notice = "已保存 " + DeviceAddress.text(router.subnet()) + "/" + router.prefixLength();
+                        notice = IfnText.text(player, "network.ifn.saved") + DeviceAddress.text(router.subnet()) + "/" + router.prefixLength();
                     }
                 }
                 case RouterActionPayload.ACTION_CLEAR_ALL -> {
                     router.clearLeases();
-                    notice = "租约已全部清空；这些设备需要重新分配地址";
+                    notice = IfnText.text(player, "network.ifn.leases_cleared_devices_need_new_addresses");
                 }
                 case RouterActionPayload.ACTION_RELEASE -> {
                     router.release(payload.mac());
-                    notice = "已释放 " + DeviceAddress.macText(payload.mac()) + "；它需要重新分配地址";
+                    notice = IfnText.text(player, "network.ifn.released") + DeviceAddress.macText(payload.mac()) + IfnText.text(player, "network.ifn.a_new_address_is_required");
                 }
                 case RouterActionPayload.ACTION_AUTO_SUBNET -> {
                     router.setSubnet(0,16);
                     int picked = router.subnet();
-                    notice = picked == 0 ? "没有可领取的 /16 网段" : "已领取网段 " + DeviceAddress.text(picked) + "/" + router.prefixLength();
+                    notice = picked == 0 ? IfnText.text(player, "network.ifn.no_free_16_subnet") : IfnText.text(player, "network.ifn.claimed_subnet") + DeviceAddress.text(picked) + "/" + router.prefixLength();
                 }
-                default -> notice = "未知操作";
-            } } catch (IllegalArgumentException | ArithmeticException ex) { notice = ex.getMessage(); }
-            var grid = router.getMainNode().getGrid();
-            if (grid != null) {
-                grid.getPathingService().repath();
-            }
+                default -> notice = IfnText.text(player, "network.ifn.unknown_action");
+            } } catch (IllegalArgumentException | ArithmeticException ex) { notice = IfnText.text(player, ex.getMessage()); }
+            if (router.lan() != null) com.covalent.ifn.net.NetworkTopology.repath(router.lan());
             sendRouterConfig(player, router, notice);
         });
     }
@@ -289,9 +303,10 @@ public final class IfnMod {
             if (!(context.player() instanceof ServerPlayer player)) {
                 return;
             }
-            if (!(player.containerMenu instanceof com.covalent.ifn.menu.DhcpMenu menu) ||
-                    !(player.serverLevel().getBlockEntity(payload.pos()) instanceof DhcpBlockEntity dhcp) ||
-                    menu.getHost() != dhcp || !menu.stillValid(player)) {
+            if (!(player.containerMenu instanceof com.covalent.ifn.menu.DhcpMenu menu)
+                    || !menu.getHost().getBlockPos().equals(payload.pos()) || !menu.stillValid(player)) return;
+            var dhcp = DhcpService.of(menu.getHost());
+            if (dhcp == null) {
                 return;
             }
             if (payload.page() >= 0) {
@@ -301,7 +316,7 @@ public final class IfnMod {
         });
     }
 
-    private static void sendDhcpConfig(ServerPlayer player, DhcpBlockEntity dhcp, String notice, boolean refresh) {
+    private static void sendDhcpConfig(ServerPlayer player, DhcpService dhcp, String notice, boolean refresh) {
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
                 new DhcpConfigPayload(dhcp.getBlockPos(), dhcp.config(), dhcp.subnetText(), dhcp.leaseCount(),
                         notice == null ? "" : notice, refresh));
@@ -312,16 +327,17 @@ public final class IfnMod {
             if (!(context.player() instanceof ServerPlayer player)) {
                 return;
             }
-            if (!(player.containerMenu instanceof com.covalent.ifn.menu.DhcpMenu menu) ||
-                    !(player.serverLevel().getBlockEntity(payload.pos()) instanceof DhcpBlockEntity dhcp) ||
-                    menu.getHost() != dhcp || !menu.stillValid(player)) {
+            if (!(player.containerMenu instanceof com.covalent.ifn.menu.DhcpMenu menu)
+                    || !menu.getHost().getBlockPos().equals(payload.pos()) || !menu.stillValid(player)) return;
+            var dhcp = DhcpService.of(menu.getHost());
+            if (dhcp == null) {
                 return;
             }
-            String error = dhcp.applyConfig(payload.config());
+            String error = dhcp.applyConfig(payload.config(), player);
             if (error != null) {
                 player.sendSystemMessage(Component.literal("[IFN] " + error));
             } else {
-                player.sendSystemMessage(Component.literal("[IFN] 配置已保存"));
+                player.sendSystemMessage(Component.literal(IfnText.text(player, "network.ifn.ifn_configuration_saved")));
             }
             sendDhcpConfig(player, dhcp, error == null ? "" : error, error == null);
         });
@@ -356,7 +372,7 @@ public final class IfnMod {
             try {
                 if (!text.equals("dhcp")) DeviceAddress.parse(text);
             } catch (IllegalArgumentException e) {
-                player.sendSystemMessage(Component.literal("[IFN] " + e.getMessage()));
+                player.sendSystemMessage(Component.literal("[IFN] " + com.covalent.ifn.IfnText.text(player, e.getMessage())));
                 return;
             }
             for (InteractionHand hand : InteractionHand.values()) {
@@ -364,11 +380,11 @@ public final class IfnMod {
                 if (stack.getItem() instanceof NetworkToolItem && NetworkToolItem.mode(stack) == NetworkToolItem.Mode.IP) {
                     NetworkToolItem.writePending(stack, text);
                     NetworkToolItem.writeAuthority(stack, payload.pos());
-                    player.sendSystemMessage(Component.literal("[IFN] 待分配地址 " + text));
+                    player.sendSystemMessage(Component.literal(IfnText.text(player, "network.ifn.ifn_pending_ip") + text));
                     return;
                 }
             }
-            player.sendSystemMessage(Component.literal("[IFN] 手上没有网络调配工具"));
+            player.sendSystemMessage(Component.literal(IfnText.text(player, "network.ifn.ifn_hold_the_network_configurator")));
         });
     }
 }

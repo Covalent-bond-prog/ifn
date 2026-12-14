@@ -23,7 +23,7 @@ public class PoolStorage implements MEStorage {
 
     @Override
     public Component getDescription() {
-        return Component.literal("池化存储（" + controller.boundConnectorCount() + " 个连接器）");
+        return Component.translatable("storage.ifn.pool", controller.boundConnectorCount());
     }
 
     @Override

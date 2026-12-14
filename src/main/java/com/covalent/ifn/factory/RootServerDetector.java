@@ -16,12 +16,15 @@ public final class RootServerDetector {
     }
 
     public static RootControllerUnitBlockEntity findRoot(IGrid grid) {
+        if (grid == null) return null;
+        RootControllerUnitBlockEntity regular = null;
         for (IGridNode node : grid.getMachineNodes(RootControllerUnitBlockEntity.class)) {
             if (node.getOwner() instanceof RootControllerUnitBlockEntity root) {
-                return root;
+                if (root.hasController()) return root;
+                if (!root.overloaded() && regular == null) regular = root;
             }
         }
-        return null;
+        return regular;
     }
 
     public static boolean isRootServerAround(Level level, BlockPos pos) {

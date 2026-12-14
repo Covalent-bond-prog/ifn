@@ -73,6 +73,7 @@ public final class ScriptJobs {
     public static String status(LoomMachine m, String arg, boolean stop, UUID user, boolean admin)
             throws IOException {
         var group = on(m);
+        var viewer = m.router().getLevel().getServer().getPlayerList().getPlayer(user);
         if (arg.isBlank() && !stop) {
             var lines =
                     group.jobs.values().stream()
@@ -80,7 +81,7 @@ public final class ScriptJobs {
                             .filter(j -> admin || user.equals(j.owner))
                             .map(j -> j.id + " " + j.state + " " + j.path + " " + j.last())
                             .toList();
-            return lines.isEmpty() ? "无作业" : String.join("\n", lines);
+            return lines.isEmpty() ? com.covalent.ifn.IfnText.text(viewer, "shell.ifn.no_jobs") : String.join("\n", lines);
         }
         int id;
         try {
@@ -92,7 +93,7 @@ public final class ScriptJobs {
         if (j == null || !j.machine.equals(m.panel().machine())) throw new IOException("E_JOB_ID");
         if (!admin && !user.equals(j.owner)) throw new IOException("E_PERM");
         if (stop) {
-            j.stop("已停止");
+            j.stop(com.covalent.ifn.IfnText.text(viewer, "shell.ifn.job_stopped"));
         }
         return j.state + "\n" + j.log();
     }

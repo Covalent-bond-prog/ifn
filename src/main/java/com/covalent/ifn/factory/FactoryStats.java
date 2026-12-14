@@ -176,9 +176,9 @@ public final class FactoryStats {
 
     private static String reservationText(List<DhcpReservation> reservations) {
         if (reservations.isEmpty()) {
-            return "0 条";
+            return "0";
         }
-        StringBuilder builder = new StringBuilder(reservations.size() + " 条");
+        StringBuilder builder = new StringBuilder(Integer.toString(reservations.size()));
         int shown = 0;
         for (DhcpReservation reservation : reservations) {
             if (shown >= 2) {
@@ -197,16 +197,16 @@ public final class FactoryStats {
     }
 
     private static String fixedReservationsText(List<DhcpReservation> reservations) {
-        String fixed = "固定 .1–.6（6 个）";
+        String fixed = ".1–.6 (6)";
         if (reservations.isEmpty()) {
             return fixed;
         }
-        return fixed + " + " + reservations.size() + " 条自配";
+        return fixed + " + " + reservations.size();
     }
 
     private static String excludedText(List<Integer> excluded) {
         if (excluded.isEmpty()) {
-            return "0 个";
+            return "0";
         }
         List<String> texts = new ArrayList<>();
         for (int ip : excluded) {

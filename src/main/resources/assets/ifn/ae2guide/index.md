@@ -14,7 +14,7 @@ Start with [Root Servers and IPv4](network/root-ipv4.md). In your inventory, hov
 1. [Root Servers and IPv4](network/root-ipv4.md) explains gateways, subnets and device identity.
 2. Use [DHCP pools](network/dhcp.md) for leases and reservations, or the [Network Configurator](network/tool.md) to assign addresses by hand.
 3. [Local networks, LAN and WAN](network/lan-wan.md) explains the two sides of a factory router.
-4. Choose a [router or switch](network/router.md) and check its lease table and capacity.
+4. Set up [routers and switches](network/router.md), then connect devices with [wireless network cards](network/radio.md).
 5. Configure [DNS domains and records](network/dns.md) to look up devices by name.
 6. Read the device status with [Network Engineer Goggles](network/status.md).
 

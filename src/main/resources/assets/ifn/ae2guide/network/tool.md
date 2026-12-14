@@ -18,7 +18,7 @@ Hold the configurator in your main hand and **sneak and scroll** to switch betwe
 ## Registering a device
 
 1. Hold the **Network Configurator** and sneak-use it on the root server. Enter the IPv4 address for the device. Choose an unused host in the intended subnet, leaving its network, gateway and broadcast addresses reserved.
-2. To register a lease with a router or switch, enter an address from its subnet at the root server, then sneak-use the tool on that router or switch to select it.
+2. Assign the router or switch its upstream IP. For downstream devices, the configurator follows the cabling to the router or root server managing that subnet.
 3. With the same tool, **sneak-use the target device**. The chat message reports the IP, MAC and allocation authority. A normal right-click opens the machine.
 4. Open the authority's lease table, verify the entry and inspect the device with goggles. Exclude a pooled address in DHCP before assigning it manually. Giving two devices the same static IP puts both in conflict until one changes address. To return to automatic allocation, select “Request IP via DHCP” and sneak-use the device.
 

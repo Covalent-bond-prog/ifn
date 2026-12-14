@@ -23,9 +23,15 @@ public final class IfnBlockEntities {
                     .of(FactoryControllerPanelBlockEntity::new, IfnBlocks.FACTORY_CONTROLLER_PANEL.get())
                     .build(null));
 
+    public static final Supplier<BlockEntityType<com.covalent.ifn.block.DomainTerminalBlockEntity>> DOMAIN_TERMINAL =
+            IfnBlocks.LIGHTNING ? BLOCK_ENTITIES.register("overload_terminal", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.block.DomainTerminalBlockEntity::new, IfnBlocks.DOMAIN_TERMINAL.get()).build(null)) : null;
+
     public static final Supplier<BlockEntityType<RootControllerUnitBlockEntity>> ROOT_CONTROLLER_UNIT =
             BLOCK_ENTITIES.register("root_controller_unit", () -> BlockEntityType.Builder
-                    .of(RootControllerUnitBlockEntity::new, IfnBlocks.ROOT_CONTROLLER_UNIT.get())
+                    .of(RootControllerUnitBlockEntity::new, IfnBlocks.LIGHTNING
+                            ? new Block[]{IfnBlocks.ROOT_CONTROLLER_UNIT.get(), IfnBlocks.OVERLOAD_ROOT.get()}
+                            : new Block[]{IfnBlocks.ROOT_CONTROLLER_UNIT.get()})
                     .build(null));
 
     public static final Supplier<BlockEntityType<com.covalent.ifn.block.DnsServerBlockEntity>> NETWORK_DNS =
@@ -39,10 +45,9 @@ public final class IfnBlockEntities {
     public static final Supplier<BlockEntityType<NetworkRouterBlockEntity>> NETWORK_ROUTER =
             BLOCK_ENTITIES.register("network_router", () -> BlockEntityType.Builder
                     .of(NetworkRouterBlockEntity::new,
-                            IfnBlocks.NETWORK_ROUTER_L3.get(),
-                            IfnBlocks.NETWORK_ROUTER_L6.get(),
-                            IfnBlocks.NETWORK_ROUTER_L9.get(),
-                            IfnBlocks.NETWORK_ROUTER_MAX.get())
+                            java.util.stream.Stream.concat(java.util.stream.Stream.of(IfnBlocks.NETWORK_ROUTER_L3,
+                                    IfnBlocks.NETWORK_ROUTER_L6, IfnBlocks.NETWORK_ROUTER_L9, IfnBlocks.NETWORK_ROUTER_MAX),
+                                    IfnBlocks.WIRELESS_ROUTERS.values().stream()).map(Supplier::get).toArray(Block[]::new))
                     .build(null));
 
     public static final Supplier<BlockEntityType<NetworkSwitchBlockEntity>> NETWORK_SWITCH =

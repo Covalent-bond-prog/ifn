@@ -31,15 +31,15 @@ public final class FissionMpm {
         }
         event.device(ResourceLocation.parse("mekanismgenerators:fission_reactor_port"));
         event.device(ResourceLocation.parse("mekanismgenerators:fission_reactor_logic_adapter"));
-        event.register(new MpmPackage("mek_fission", "1.0.0", "Mekanism Generators · 裂变反应堆 / Fission reactor",
+        event.register(new MpmPackage("mek_fission", "1.0.0", "mpm.ifn.fission_reactor",
                 Map.of("UNIT", "K"), List.of(
-                function("start", "<ip> 启动 / Start", 1, true),
-                function("stop", "<ip> 停堆 / Scram", 1, true),
-                function("active", "<ip> 运行状态 / Active", 1, false),
-                function("temperature", "<ip> 当前温度 / Temperature (K)", 1, false),
-                function("target", "<ip> <K> <mB/t> 目标温度与最高燃烧率 / Set temperature and burn ceiling", 3, true),
-                function("setpoint", "<ip> 目标温度 / Target (K), 0 = off", 1, false),
-                function("manual", "<ip> 退出温控 / Release temperature control", 1, true))));
+                function("start", "mpm.ifn.start", 1, true),
+                function("stop", "mpm.ifn.scram", 1, true),
+                function("active", "mpm.ifn.active", 1, false),
+                function("temperature", "mpm.ifn.temperature_k", 1, false),
+                function("target", "mpm.ifn.set_temperature_and_burn_ceiling", 3, true),
+                function("setpoint", "mpm.ifn.target_k_off", 1, false),
+                function("manual", "mpm.ifn.release_temperature_control", 1, true))));
     }
 
     private static MpmPackage.Function function(String name, String help, int arity, boolean root) {

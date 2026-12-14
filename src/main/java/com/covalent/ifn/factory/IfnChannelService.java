@@ -14,15 +14,24 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import appeng.api.networking.GridFlags;
+import com.covalent.ifn.block.DhcpService;
+import com.covalent.ifn.net.BridgeChannels;
+import com.covalent.ifn.net.WirelessLinks;
 import java.util.Map;
 
 public class IfnChannelService implements IIfnChannelService, IGridServiceProvider {
 
     private final IGrid grid;
     private int lastGranted = 0;
-    private boolean budgetApplied;
     private int advancementCooldown;
     private boolean joinedAddressesPending;
+    private final Map<IGridNode, IFactoryChannelSource> sources = new LinkedHashMap<>();
+    private final Set<IGridNode> joining = new LinkedHashSet<>();
+    private Set<IGridNode> applied;
 
     public IfnChannelService(IGrid grid, IPathingService pathing) {
         this.grid = grid;
@@ -35,8 +44,35 @@ public class IfnChannelService implements IIfnChannelService, IGridServiceProvid
 
     @Override
     public void addNode(IGridNode node, CompoundTag savedData) {
+        applied = null;
+        var source = node.getService(IFactoryChannelSource.class);
+        if (source != null) sources.put(node, source);
+        WirelessLinks.track(node);
+        if (!ChannelGate.addressEndpoint(node)) return;
         var address = ChannelGate.addressOfOwner(node.getOwner());
         if (address != null && address.present()) joinedAddressesPending = true;
+        else joining.add(node);
+    }
+
+    @Override
+    public void removeNode(IGridNode node) {
+        applied = null;
+        BridgeChannels.forget(grid);
+        sources.remove(node);
+        joining.remove(node);
+        WirelessLinks.untrack(node);
+    }
+
+    public void beforePathing() {
+        if (joining.isEmpty()) return;
+        var batch = List.copyOf(joining);
+        joining.clear();
+        if (ChannelGate.addressingEnabled(grid)) DhcpService.assignJoining(grid, batch);
+    }
+
+    public void onReboot() {
+        applied = null;
+        BridgeChannels.forget(grid);
     }
 
     private void checkJoinedAddresses() {
@@ -62,6 +98,10 @@ public class IfnChannelService implements IIfnChannelService, IGridServiceProvid
 
     @Override
     public void onServerEndTick() {
+        for (var node : grid.getMachineNodes(RootControllerUnitBlockEntity.class)) {
+            var root = (RootControllerUnitBlockEntity) node.getOwner();
+            if (root.overloaded() && root.globalActive()) root.dhcp().tick();
+        }
         if (joinedAddressesPending) {
             joinedAddressesPending = false;
             if (ChannelGate.addressingEnabled(grid)) checkJoinedAddresses();
@@ -72,42 +112,38 @@ public class IfnChannelService implements IIfnChannelService, IGridServiceProvid
                 root.checkNetworkOwner();
             }
         }
-        List<Source> sources = findSources();
-        if (sources.isEmpty()) {
-            if (budgetApplied) grid.getPathingService().repath();
-            budgetApplied = false;
-            this.lastGranted = 0;
+        int budget = 0;
+        int active = 0;
+        IFactoryChannelSource single = null;
+        for (var source : sources.values()) {
+            if (!source.sourceActive()) continue;
+            single = source;
+            active++;
+            budget += source.channelBudget();
+        }
+        if (active == 0) {
+            if (applied != null) grid.getPathingService().repath();
+            applied = null;
+            lastGranted = 0;
             return;
         }
 
-        int budget = 0;
-        for (Source source : sources) {
-            budget += source.budget();
-        }
-
-        List<IGridNode> consumers = new ArrayList<>();
-        for (IGridNode node : grid.getNodes()) {
-            if (node.hasFlag(appeng.api.networking.GridFlags.REQUIRE_CHANNEL)) consumers.add(node);
-        }
-        consumers.sort(Comparator.comparingLong(IfnChannelService::sortKey));
-        Map<IGridNode, Integer> granted = new HashMap<>();
-        if (sources.size() == 1) {
-            var admitted = sources.get(0).node().getService(IFactoryChannelSource.class).admittedNodes();
-            if (admitted != null) {
-                consumers = admitted;
-                budget = admitted.size();
+        List<IGridNode> consumers = active == 1 ? single.admittedNodes() : null;
+        if (consumers == null) {
+            consumers = new ArrayList<>();
+            for (var node : grid.getNodes()) {
+                if (node.hasFlag(GridFlags.REQUIRE_CHANNEL)) consumers.add(node);
             }
+            consumers.sort(Comparator.comparingLong(IfnChannelService::sortKey));
+            if (consumers.size() > budget) consumers = consumers.subList(0, budget);
         }
-        for (IGridNode node : consumers) {
-            if (granted.size() >= budget) break;
-            granted.put(node, 1);
-        }
-        budgetApplied = true;
-        this.lastGranted = granted.size();
-
-        BudgetedChannelUpdater updater = new BudgetedChannelUpdater(granted);
-        this.grid.getPivot().beginVisit(updater);
-        this.grid.getPivot().beginVisit(new ChannelFinalizer());
+        var granted = new java.util.HashSet<>(consumers);
+        if (granted.equals(applied)) return;
+        applied = granted;
+        lastGranted = granted.size();
+        BridgeChannels.forget(grid);
+        grid.getPivot().beginVisit(new BudgetedChannelUpdater(granted));
+        grid.getPivot().beginVisit(new ChannelFinalizer());
     }
 
     private static long sortKey(IGridNode node) {
@@ -116,19 +152,5 @@ public class IfnChannelService implements IIfnChannelService, IGridServiceProvid
             return be.getBlockPos().asLong();
         }
         return 0L;
-    }
-
-    private List<Source> findSources() {
-        List<Source> sources = new ArrayList<>();
-        for (IGridNode node : this.grid.getNodes()) {
-            IFactoryChannelSource source = node.getService(IFactoryChannelSource.class);
-            if (source != null && source.sourceActive()) {
-                sources.add(new Source(node, source.channelBudget()));
-            }
-        }
-        return sources;
-    }
-
-    private record Source(IGridNode node, int budget) {
     }
 }

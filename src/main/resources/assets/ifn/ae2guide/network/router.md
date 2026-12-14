@@ -14,18 +14,32 @@ item_ids:
 
 # Routers and Switches
 
-A network router keeps a separate lease table for its configured subnet, initially /16. Connect it to a powered ME network and open its interface to see the subnet, leases and capacity. Use the **Claim subnet** button in the router configuration screen to select a free network starting at `10.1.0.0/16`. When assigning manually, use the configured mask to determine which host addresses belong to the subnet.
+The front socket is the WAN port. Connect it to a powered upstream ME cable and assign the router a WAN address. The remaining five sides are LAN ports for machines and switches. Open the panel to choose how the router handles addresses.
 
-| Router | Registered devices |
+## Routing
+
+A routed LAN manages its own addresses. The router selects a free /16 subnet, reserves the first host address for its gateway and starts leasing at the next address. Open **DHCP** to view leases, edit pools, exclude addresses or reserve an IP for a MAC. Release existing leases before changing the subnet and mask.
+
+Traffic leaves through the router’s WAN address. The router uses one upstream channel regardless of the number of channels in use on the LAN.
+
+| Tier | LAN channels |
 | --- | --- |
 | L3 | 8 |
 | L6 | 16 |
 | L9 | 32 |
 | MAX | 128 |
 
-Choose a free host address in the router’s subnet. Prepare it with the [Network Configurator](tool.md), select the router, then assign the address to a downstream device. Check its IP and MAC in the lease table. Deleting a row releases the lease. An eligible DHCP device can acquire another on the next round.
+## Bridging
 
-A switch can act as the allocation target and store up to 32 leases. The **Factory Router** fits into the [controller](../factory/controller.md) and forwards traffic between the factory and its parent network.
+A bridge extends the upstream address space. Switching modes releases dynamic leases. Configure an available pool on the [upstream DHCP server](dhcp.md) and check that static addresses fit the new subnet.
+
+Forwarded traffic identifies both the device and the router. A bridge uses one upstream channel while idle and two during a tick in which it forwards traffic. Only one device can forward per tick. A full uplink has to free a channel before forwarding can resume.
+
+## Switches
+
+Connect the front port upstream and attach machines to the other five sides. A switch sends their MAC addresses upstream and uses one channel on its uplink cable. The router counts the actual channel demand of those devices against its budget. A switch can supply up to 128 downstream channels.
+
+[Wireless routers](radio.md) support both modes. The factory router installed in a [factory controller](../factory/controller.md) connects its internal bus to the parent network.
 
 ## Custom subnet masks
 

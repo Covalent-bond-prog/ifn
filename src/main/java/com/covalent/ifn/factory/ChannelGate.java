@@ -5,6 +5,7 @@ import appeng.api.networking.IGridNode;
 import appeng.me.GridNode;
 import appeng.parts.AEBasePart;
 import com.covalent.ifn.net.AddressAuthority;
+import com.covalent.ifn.net.NetworkTopology;
 import com.covalent.ifn.net.DeviceAddress;
 import com.covalent.ifn.block.FactoryRouterBlockEntity;
 import com.covalent.ifn.block.DhcpBlockEntity;
@@ -16,7 +17,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -48,12 +48,12 @@ public final class ChannelGate {
     }
 
     public static boolean addressingEnabled(IGrid grid) {
-        return forced || RootServerDetector.isRootServer(grid);
+        return forced || NetworkTopology.authority(grid) != null;
     }
 
     public static boolean addressEndpoint(IGridNode node) {
         Object owner = node.getOwner();
-        return !(owner instanceof appeng.api.implementations.parts.ICablePart)
+        return !NetworkTopology.localPort(node) && !(owner instanceof appeng.api.implementations.parts.ICablePart)
                 && !(owner instanceof com.covalent.ifn.block.FactoryCableBlockEntity)
                 && blockEntityOf(owner) != null;
     }
@@ -76,14 +76,15 @@ public final class ChannelGate {
             }
         }
         if (poolSubnet) return true;
-        return addressingEnabled(grid) && shouldDeny(n);
+        var authority = NetworkTopology.authority(grid);
+        return (authority != null || forced) && reason(n, authority) != Deny.NONE;
     }
 
     public static boolean requiresProtocol(IGridNode node) {
         var owner = node.getOwner();
         if (owner instanceof PoolConnectorBlockEntity connector)
             return connector.getMainNode().getNode() == node && connector.controllerPos() != null;
-        return owner instanceof com.covalent.ifn.block.DnsServerBlockEntity || owner instanceof AddressAuthority || owner instanceof FactoryRouterBlockEntity
+        return owner instanceof com.covalent.ifn.block.DomainTerminalBlockEntity || owner instanceof com.covalent.ifn.block.DnsServerBlockEntity || owner instanceof AddressAuthority || owner instanceof FactoryRouterBlockEntity
                 || owner instanceof PoolControllerBlockEntity
                 || owner instanceof DhcpBlockEntity dhcp && !dhcp.isFactoryModule();
     }
@@ -104,16 +105,22 @@ public final class ChannelGate {
     }
 
     public static Deny reason(GridNode node) {
+        return reason(node, NetworkTopology.authority(node.getInternalGrid()));
+    }
+
+    public static Deny reason(GridNode node, AddressAuthority authority) {
         IGrid grid = node.getInternalGrid();
         if (node.getOwner() instanceof FactoryRouterBlockEntity) {
             for (var connector : grid.getMachines(PoolConnectorBlockEntity.class)) {
                 if (connector.subnet() == grid && connector.admits(node)) {
                     grid = connector.getMainNode().getGrid();
+                    authority = NetworkTopology.authority(grid);
                     break;
                 }
             }
         }
-        if (!RootServerDetector.isRootServer(grid)) {
+        if (NetworkTopology.localPort(node)) return Deny.NONE;
+        if (authority == null) {
             if (requiresProtocol(node)) return Deny.PROTOCOL_CONFLICT;
             if (!forced) return Deny.NONE;
         }
@@ -125,10 +132,7 @@ public final class ChannelGate {
             return pool.getMainNode().getNode() instanceof GridNode head ? reason(head) : Deny.NO_IP;
         }
 
-        List<AddressAuthority> authorities = authorities(grid);
-        if (authorities.isEmpty()) {
-            return Deny.NO_AUTHORITY;
-        }
+        if (authority == null) return Deny.NO_AUTHORITY;
         DeviceAddress address = owner == null ? null : com.covalent.ifn.net.NetworkIdentity.owner(owner, node).getData(IfnAttachments.DEVICE_ADDRESS);
         if(owner instanceof com.covalent.ifn.sequence.SequenceMachine member) {
             var core=member.controller();
@@ -137,31 +141,17 @@ public final class ChannelGate {
         if (address == null || !address.present()) {
             return Deny.NO_IP;
         }
-        boolean conflicted = false;
-        for (AddressAuthority authority : authorities) {
-            if (!DeviceAddress.sameSubnet(address.address(), authority.subnet(), authority.prefixLength())) {
-                continue;
-            }
-            Integer leased = authority.leases().ipOf(address.mac());
-            if (leased != null && leased == address.address()) {
-                if (!authority.leases().isConflicted(address.address())) {
-                    return Deny.NONE;
-                }
-                conflicted = true;
-            }
+        if (!DeviceAddress.sameSubnet(address.address(), authority.subnet(), authority.prefixLength())) {
+            return Deny.NOT_LEASED;
         }
-        return conflicted ? Deny.CONFLICT : Deny.NOT_LEASED;
+        Integer leased = authority.leases().ipOf(address.mac());
+        if (leased == null || leased != address.address()) return Deny.NOT_LEASED;
+        return authority.leases().isConflicted(address.address()) ? Deny.CONFLICT : Deny.NONE;
     }
 
     public static List<AddressAuthority> authorities(IGrid grid) {
-        List<AddressAuthority> result = new ArrayList<>();
-        for (Class<?> type : grid.getMachineClasses()) {
-            if (AddressAuthority.class.isAssignableFrom(type)) {
-                for (IGridNode node : grid.getMachineNodes(type))
-                    result.add((AddressAuthority) node.getOwner());
-            }
-        }
-        return result;
+        var authority = NetworkTopology.authority(grid);
+        return authority == null ? List.of() : List.of(authority);
     }
 
     public static DeviceAddress addressOf(GridNode node) {
@@ -174,17 +164,11 @@ public final class ChannelGate {
     }
 
     public static void prune(IGrid grid) {
-        List<AddressAuthority> authorities = authorities(grid);
-        if (authorities.isEmpty()) {
-            return;
-        }
-        var present = new java.util.HashMap<Long, Integer>();
-        visitAddresses(grid, present::put);
-        for (var authority : authorities) {
-            authority.retain(present.keySet());
-        }
         var root = RootServerDetector.findRoot(grid);
         if (root == null) return;
+        var present = new HashSet<Long>();
+        visitAddresses(grid, (mac, ip) -> present.add(mac));
+        root.retain(present);
         var excluded = new HashSet<Integer>();
         for (var server : grid.getMachines(DhcpBlockEntity.class))
             if (!server.isFactoryModule()) excluded.addAll(server.config().excluded());
@@ -203,7 +187,7 @@ public final class ChannelGate {
     }
 
     public static void visitAddresses(IGrid grid, BiConsumer<Long, Integer> visitor) {
-        for (IGridNode node : grid.getNodes()) {
+        for (var segment : NetworkTopology.domain(grid)) for (IGridNode node : segment.getNodes()) {
             var be = blockEntityOf(node.getOwner());
             if (be == null || be.isRemoved() || !addressEndpoint(node)
                     || com.covalent.ifn.net.NetworkIdentity.owner(be, node) != be) continue;

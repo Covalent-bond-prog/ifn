@@ -1,0 +1,40 @@
+{
+  "type": "ifn:sequence",
+  "tier": "overload",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:root_controller_unit"
+    },
+    {
+      "face": 8,
+      "item": "ifn:network_dhcp"
+    },
+    {
+      "face": 15,
+      "item": "ifn:network_dns"
+    },
+    {
+      "face": 22,
+      "item": "ifn:pool_controller"
+    },
+    {
+      "face": 29,
+      "item": "ifn:wireless_router_overload"
+    },
+    {
+      "face": 36,
+      "item": "ae2lt:wireless_overloaded_controller"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:overload_root"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2lt"
+    }
+  ]
+}

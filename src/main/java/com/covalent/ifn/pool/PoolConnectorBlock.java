@@ -51,7 +51,7 @@ public class PoolConnectorBlock extends AEBaseEntityBlock<PoolConnectorBlockEnti
                 stack.set(com.covalent.ifn.registry.IfnAttachments.CARD_MAC.get(), com.covalent.ifn.net.NetworkIdentity.mac(be));
                 player.displayClientMessage(
                         net.minecraft.network.chat.Component.literal(
-                                "已记录池连接器 " + pos.toShortString()),
+                                com.covalent.ifn.IfnText.text(player, "pool.ifn.recorded_pool_connector_at") + pos.toShortString()),
                         true);
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
@@ -60,8 +60,7 @@ public class PoolConnectorBlock extends AEBaseEntityBlock<PoolConnectorBlockEnti
         if (player.isShiftKeyDown()) {
             if (!level.isClientSide) {
                 player.displayClientMessage(
-                        net.minecraft.network.chat.Component.literal(
-                                be.statusText()),
+                        net.minecraft.network.chat.Component.translatable("gui.ifn.pool.state." + be.statusKey()),
                         true);
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);

@@ -217,7 +217,27 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
             if(energy<kind().cost * batch)return;
             energy-=kind().cost * batch;assembling=true;startMotion(speed(kind().assembly));
         }
-        if(delay==0) {output=recipe.getResultItem(level.registryAccess());outputRemaining=output.getCount()*batch;outFace=recipe.output().face();pending=null;assembling=false;prefix.clear();}
+        if (delay != 0) return;
+        output = recipe.getResultItem(level.registryAccess());
+        outputRemaining = output.getCount() * batch;
+        outFace = recipe.output().face();
+        pending = null;
+        assembling = false;
+        prefix.clear();
+        if (kind() == SequenceBlock.Kind.OVERLOAD && com.covalent.ifn.registry.IfnBlocks.LIGHTNING
+                && output.is(com.covalent.ifn.registry.IfnBlocks.OVERLOAD_ROOT.get().asItem())) {
+            var parts = List.copyOf(structure());
+            var product = output.copyWithCount(outputRemaining);
+            output = ItemStack.EMPTY;
+            outputRemaining = 0;
+            for (var part : parts) level.destroyBlock(part, false);
+            var center = worldPosition.getCenter();
+            level.explode(null, center.x, center.y, center.z, 0.0f, net.minecraft.world.level.Level.ExplosionInteraction.NONE);
+            if (level instanceof net.minecraft.server.level.ServerLevel server)
+                server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER,
+                        center.x, center.y, center.z, 1, 0, 0, 0, 0);
+            net.minecraft.world.level.block.Block.popResource(level, worldPosition, product);
+        }
         setChanged();
     }
     public ItemStack insert(int face,ItemStack stack,boolean simulate) {

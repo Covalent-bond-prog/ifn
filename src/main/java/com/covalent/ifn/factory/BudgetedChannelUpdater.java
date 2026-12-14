@@ -5,20 +5,20 @@ import appeng.api.networking.IGridConnectionVisitor;
 import appeng.api.networking.IGridNode;
 import appeng.me.pathfinding.IPathItem;
 
-import java.util.Map;
+import java.util.Set;
 
 public class BudgetedChannelUpdater implements IGridConnectionVisitor {
 
-    private final Map<IGridNode, Integer> granted;
+    private final Set<IGridNode> granted;
 
-    public BudgetedChannelUpdater(Map<IGridNode, Integer> granted) {
+    public BudgetedChannelUpdater(Set<IGridNode> granted) {
         this.granted = granted;
     }
 
     @Override
     public boolean visitNode(IGridNode n) {
         if (n instanceof IPathItem item) {
-            int channels = this.granted.getOrDefault(n, 0);
+            int channels = this.granted.contains(n) ? 1 : 0;
             item.setAdHocChannels(channels);
         }
         return true;

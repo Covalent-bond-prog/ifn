@@ -1,0 +1,40 @@
+{
+  "type": "ifn:sequence",
+  "tier": "fluix",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:wireless_terminal"
+    },
+    {
+      "face": 2,
+      "item": "ifn:network_dns"
+    },
+    {
+      "face": 3,
+      "item": "ae2:wireless_receiver"
+    },
+    {
+      "face": 4,
+      "item": "ae2lt:overload_circuit_board"
+    },
+    {
+      "face": 5,
+      "item": "ifn:pool_controller"
+    },
+    {
+      "face": 6,
+      "item": "ae2:engineering_processor"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:overload_terminal"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2lt"
+    }
+  ]
+}

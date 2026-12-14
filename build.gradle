@@ -103,3 +103,38 @@ var checkLoomOrderQuantities = tasks.register('checkLoomOrderQuantities', JavaEx
     mainClass = 'com.covalent.ifn.loom.LoomOrderQuantityChecks'
 }
 tasks.named('check') { dependsOn checkLoomOrderQuantities }
+
+var checkBundledLanguages = tasks.register('checkBundledLanguages') {
+    dependsOn jar
+    def archive = tasks.named('jar').flatMap { it.archiveFile }
+    inputs.file(archive)
+    doLast {
+        new java.util.zip.ZipFile(archive.get().asFile).withCloseable { zip ->
+            def readEntry = { name ->
+                def entry = zip.getEntry(name)
+                if (!entry) throw new GradleException("Missing JAR entry $name")
+                zip.getInputStream(entry).withCloseable { it.getText('UTF-8') }
+            }
+            def languages = ['en_us', 'zh_cn'].collect { locale ->
+                new groovy.json.JsonSlurper().parseText(readEntry("assets/ifn/lang/$locale" + '.json'))
+            }
+            def (en, zh) = languages
+            if (en.keySet() != zh.keySet()) throw new GradleException('Language keys differ: ' + (en.keySet() - zh.keySet()) + (zh.keySet() - en.keySet()))
+            def slots = { text -> text.findAll(/%(?:\d+\$)?[sd]/).sort() }
+            en.each { key, value ->
+                if (slots(value) != slots(zh[key]) || value.find(/\p{IsHan}/)) {
+                    throw new GradleException("Check translation for $key")
+                }
+            }
+            def guides = zip.entries().findAll { it.name.contains('assets/ifn/ae2guide/') && it.name.endsWith('.md') }*.name
+            def english = guides.findAll { !it.contains('/_zh_cn/') }
+            if (!english || english.size() * 2 != guides.size()) throw new GradleException('Expected paired guide pages')
+            english.each { name ->
+                readEntry(name.replace('/ae2guide/', '/ae2guide/_zh_cn/'))
+                if (readEntry(name).find(/\p{IsHan}/)) throw new GradleException("Check English guide $name")
+            }
+            logger.lifecycle('Verified ' + en.size() + ' translations and ' + english.size() + ' guide pairs in the JAR')
+        }
+    }
+}
+tasks.named('check') { dependsOn checkBundledLanguages }

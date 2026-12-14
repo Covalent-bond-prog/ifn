@@ -64,7 +64,7 @@ public abstract class GridNodeStateDataProviderMixin {
     private void ifn$tooltip(BlockEntity be, TooltipContext context, TooltipBuilder tooltip, CallbackInfo ci) {
         CompoundTag data = context.serverData();
         if (data.getBoolean("ifnFactoryModule")) {
-            tooltip.addLine(Component.literal("集成工厂模块"));
+            tooltip.addLine(Component.literal(Component.translatable("jade.ifn.factory_module").getString()));
             return;
         }
         if (data.getBoolean("ifnFactoryDevice")) {

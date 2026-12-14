@@ -1,0 +1,40 @@
+{
+  "type": "ifn:sequence",
+  "tier": "fluix",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:wireless_router_max"
+    },
+    {
+      "face": 2,
+      "item": "ae2lt:overload_circuit_board"
+    },
+    {
+      "face": 3,
+      "item": "ifn:wireless_instant_card"
+    },
+    {
+      "face": 4,
+      "item": "ifn:wireless_range_card"
+    },
+    {
+      "face": 5,
+      "item": "ae2lt:overloaded_frequency_card"
+    },
+    {
+      "face": 6,
+      "item": "ae2:wireless_access_point"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:wireless_router_overload"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2lt"
+    }
+  ]
+}

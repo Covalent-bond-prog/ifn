@@ -99,7 +99,7 @@ public class MemorySlotBlockEntity extends AEBaseInvBlockEntity implements IFact
     public String tierName() {
         for (int slot = 0; slot < SLOT_COUNT; slot++) {
             if (this.card.getStackInSlot(slot).getItem() instanceof MemoryCardItem item) {
-                return cardCount() > 1 ? cardCount() + " 张" : item.tier();
+                return cardCount() > 1 ? "× " + cardCount() : item.tier();
             }
         }
         return "-";

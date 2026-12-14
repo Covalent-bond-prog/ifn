@@ -121,6 +121,6 @@ public final class DnsScreen extends AEBaseScreen<DnsMenu> {
             String data=draft.toString();
             if(data.length()>16000) {error=tr("full").getString();return;}
             DnsZone.parse(data); getMenu().submit(data);
-        }catch(IllegalArgumentException e){error=e.getMessage();}
+        }catch(IllegalArgumentException e){error=Component.translatable(e.getMessage()).getString();}
     }
 }

@@ -84,7 +84,11 @@ public final class LoomCompute {
         var seen = Collections.newSetFromMap(new IdentityHashMap<Object,Boolean>());
         var issues = new TreeSet<String>();
         if (main != null) {
-            for (var head : main.getMachines(PoolControllerBlockEntity.class)) {
+            var network = com.covalent.ifn.net.NetworkTopology.reachable(main);
+            boolean aggregate = network.stream().anyMatch(segment -> segment.getMachines(
+                    com.covalent.ifn.block.RootControllerUnitBlockEntity.class).stream().anyMatch(root -> root.globalActive()));
+            for (var segment : aggregate ? network : Set.of(main))
+            for (var head : segment.getMachines(PoolControllerBlockEntity.class)) {
                 for (var remote : head.loadedConnectors()) {
                     if (remote.onlineInPool()) scan(remote.subnet(), remote, seen, sources, issues);
                 }

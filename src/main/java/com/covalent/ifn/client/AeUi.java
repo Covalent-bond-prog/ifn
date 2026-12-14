@@ -41,7 +41,7 @@ public final class AeUi {
             style.validate();
             return style;
         } catch (Exception e) {
-            throw new RuntimeException("读不了界面样式 " + id + "：" + e.getMessage(), e);
+            throw new RuntimeException( "Cannot load screen style " + id + "：" + e.getMessage(), e);
         }
     }
 

@@ -1,6 +1,6 @@
 package com.covalent.ifn.net;
 
-import com.covalent.ifn.block.DhcpBlockEntity;
+import com.covalent.ifn.block.DhcpService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
@@ -35,11 +35,12 @@ public final class ReservationIndex extends SavedData {
             if (owners.computeIfAbsent(mac, k -> new HashSet<>()).add(server)) setDirty();
     }
 
-    public List<DhcpBlockEntity> servers(ServerLevel world, long mac) {
-        var result = new ArrayList<DhcpBlockEntity>();
+    public List<DhcpService> servers(ServerLevel world, long mac) {
+        var result = new ArrayList<DhcpService>();
         for (var pos : Set.copyOf(owners.getOrDefault(mac, Set.of()))) {
             var level = world.getServer().getLevel(pos.dimension());
-            if (level != null && level.getBlockEntity(pos.pos()) instanceof DhcpBlockEntity server && server.reserves(mac))
+            var server = level == null ? null : DhcpService.of(level.getBlockEntity(pos.pos()));
+            if (server != null && server.reserves(mac))
                 result.add(server);
             else {
                 var entries = owners.get(mac);

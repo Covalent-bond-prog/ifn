@@ -2,6 +2,7 @@ package com.covalent.ifn.client;
 
 import appeng.client.gui.AEBaseScreen;
 import appeng.client.gui.Icon;
+import appeng.client.gui.widgets.AETextField;
 import appeng.client.gui.style.PaletteColor;
 import appeng.client.gui.style.ScreenStyle;
 import com.covalent.ifn.net.Ipv4Subnet;
@@ -23,9 +24,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class RouterScreen extends AEBaseScreen<RouterMenu> {
-    private static final int ROW_HEIGHT = 22;
-    private static final int VISIBLE_ROWS = 4;
-    private static final int LIST_TOP = 92;
+    private static final int ROW_HEIGHT = 17;
+    private static final int VISIBLE_ROWS = 2;
+    private static final int LIST_TOP = 86;
 
     private static RouterScreen current;
 
@@ -34,8 +35,10 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
 
     private Ipv4Field subnetField;
     private Ipv4Field maskField;
+    private final Button mode, dhcp, apply, claim, clear, tune;
+    private AETextField frequency;
+    private int displayedFrequency = -1;
     private int scroll;
-    private int subnet;
     private int prefix = 16;
     private int capacity;
     private String notice = "";
@@ -44,7 +47,17 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
     public RouterScreen(RouterMenu menu, Inventory playerInventory, Component title, ScreenStyle style) {
         super(menu, playerInventory, title, style);
         current = this;
-        this.widgets.addButton("apply", Component.translatable("gui.ifn.router.apply"), () -> {
+        if (menu.getHost().wireless()) {
+            widgets.add("upgrades", new appeng.client.gui.widgets.UpgradesPanel(
+                    menu.getSlots(appeng.menu.SlotSemantics.UPGRADE),
+                    () -> appeng.api.upgrades.Upgrades.getTooltipLinesForMachine(menu.getHost().getBlockState().getBlock())));
+        }
+        mode = widgets.addButton("mode", Component.empty(), menu::toggle);
+        dhcp = widgets.addButton("dhcp", Component.literal("DHCP"), menu::openDhcp);
+        tune = widgets.addButton("tune", Component.translatable("gui.ifn.router.tune"), () -> {
+            if (!frequency.getValue().isBlank()) menu.tune(Integer.parseInt(frequency.getValue()));
+        });
+        apply = this.widgets.addButton("apply", Component.translatable("gui.ifn.router.apply"), () -> {
             if (!subnetField.complete() || !maskField.complete()) {
                 showNotice(Component.translatable("gui.ifn.router.incomplete").getString());
                 return;
@@ -52,11 +65,11 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
             try {
                 var net = Ipv4Subnet.parse(subnetField.getValue() + "/" + maskField.getValue(), prefix);
                 PacketDistributor.sendToServer(new RouterActionPayload(getMenu().getHost().getBlockPos(), net.base(), RouterActionPayload.ACTION_SET_SUBNET, 0L, net.prefix()));
-            } catch (IllegalArgumentException e) { showNotice(e.getMessage()); }
+            } catch (IllegalArgumentException e) { showNotice(Component.translatable(e.getMessage()).getString()); }
         });
-        this.widgets.addButton("auto", Component.translatable("gui.ifn.router.claim"), () ->
+        claim = this.widgets.addButton("auto", Component.translatable("gui.ifn.router.claim"), () ->
                 sendAction(RouterActionPayload.ACTION_AUTO_SUBNET, 0, 0L));
-        this.widgets.addButton("clear", Component.translatable("gui.ifn.router.clear"), () ->
+        clear = this.widgets.addButton("clear", Component.translatable("gui.ifn.router.clear"), () ->
                 sendAction(RouterActionPayload.ACTION_CLEAR_ALL, 0, 0L));
         setTextContent("dialog_title", title);
     }
@@ -68,7 +81,6 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
     }
 
     private void apply(RouterConfigPayload payload) {
-        this.subnet = payload.subnet();
         this.prefix = payload.prefix();
         this.capacity = payload.capacity();
         this.leases = payload.leases();
@@ -90,16 +102,21 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
     @Override
     protected void init() {
         super.init();
-        subnetField = addRenderableWidget(new Ipv4Field(style, font, leftPos + 69, topPos + 36, 115,
+        frequency = new AETextField(style, font, leftPos + 155, topPos + 63, 57, 16);
+        frequency.setMaxLength(10);
+        frequency.setFilter(value -> value.isEmpty() || value.matches("[0-9]{1,10}") && Long.parseLong(value) <= Integer.MAX_VALUE);
+        displayedFrequency = -1;
+        addRenderableWidget(frequency);
+        subnetField = addRenderableWidget(new Ipv4Field(style, font, leftPos + 71, topPos + 23, 112,
                 Component.translatable("gui.ifn.router.subnet"), "", s -> {}));
-        maskField = addRenderableWidget(new Ipv4Field(style, font, leftPos + 69, topPos + 56, 115,
+        maskField = addRenderableWidget(new Ipv4Field(style, font, leftPos + 71, topPos + 42, 112,
                 Component.translatable("gui.ifn.router.mask"), DeviceAddress.text(Ipv4Subnet.mask(prefix)), s -> {}));
         subnetField.onSubnetPaste(clip -> {
             try {
                 var net = Ipv4Subnet.parse(clip, prefix);
                 subnetField.setValue(DeviceAddress.text(net.base()));
                 maskField.setValue(DeviceAddress.text(Ipv4Subnet.mask(net.prefix())));
-            } catch (IllegalArgumentException invalid) { showNotice(invalid.getMessage()); }
+            } catch (IllegalArgumentException invalid) { showNotice(Component.translatable(invalid.getMessage()).getString()); }
         });
         rebuildRows();
         PacketDistributor.sendToServer(new AskRouterPayload(getMenu().getHost().getBlockPos()));
@@ -121,7 +138,7 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
 
         for (int i = scroll; i < Math.min(leases.size(), scroll + VISIBLE_ROWS); i++) {
             RouterLease lease = leases.get(i);
-            ReleaseButton button = new ReleaseButton(lease, leftPos + 164, topPos + LIST_TOP + (i - scroll) * ROW_HEIGHT + 2);
+            ReleaseButton button = new ReleaseButton(lease, leftPos + 180, topPos + LIST_TOP + (i - scroll) * ROW_HEIGHT + 2);
             rowWidgets.add(button);
             this.addRenderableWidget(button);
         }
@@ -130,17 +147,30 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
     @Override
     protected void updateBeforeRender() {
         super.updateBeforeRender();
-        setTextContent("info_text", Component.translatable("gui.ifn.router.stats", prefix,
-                capacity <= 0 ? Component.translatable("gui.ifn.router.unlimited").getString() : Component.translatable("gui.ifn.router.capacity", capacity).getString(), leases.size()));
-        setTextContent("subnet_label", Component.translatable("gui.ifn.router.subnet"));
-        setTextContent("mask_label", Component.translatable("gui.ifn.router.mask"));
-        setTextContent("list_label", Component.translatable("gui.ifn.router.leases", leases.size()));
+        var m = getMenu();
+        mode.setMessage(Component.translatable(m.routing ? "gui.ifn.router.routed" : "gui.ifn.router.bridge"));
+        dhcp.active = claim.active = clear.active = apply.active = m.routing;
+        subnetField.visible = maskField.visible = m.routing;
+        for (var row : rowWidgets) row.visible = m.routing;
+        tune.visible = frequency.visible = m.lightning;
+        if (m.frequency != displayedFrequency) {
+            displayedFrequency = m.frequency;
+            frequency.setValue(Integer.toString(displayedFrequency));
+        }
+        var info = Component.translatable(m.online ? "gui.ifn.router.online" : "gui.ifn.router.offline",
+                m.channels, capacity + (m.getHost().wireless() ? 2 : 0));
+        if (m.radius > 0) info.append(" · " + (m.radius == Integer.MAX_VALUE ? "∞" : m.radius + " m"));
+        setTextContent("info_text", info);
+        setTextContent("subnet_label", Component.translatable(m.routing ? "gui.ifn.router.subnet" : "gui.ifn.router.parent_dhcp"));
+        setTextContent("mask_label", m.routing ? Component.translatable("gui.ifn.router.mask") : Component.empty());
+        setTextContent("list_label", Component.empty());
         setTextContent("notice", Component.literal(noticeTicks > 0 ? notice : ""));
     }
 
     @Override
     public void drawFG(GuiGraphics graphics, int offsetX, int offsetY, int mouseX, int mouseY) {
         super.drawFG(graphics, offsetX, offsetY, mouseX, mouseY);
+        if (!getMenu().routing) return;
         if (leases.isEmpty()) {
             graphics.drawString(this.font, Component.translatable("gui.ifn.router.no_leases"),
                     8, LIST_TOP + 6, mutedColor(), false);
@@ -149,9 +179,9 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
         int color = this.style.getColor(PaletteColor.DEFAULT_TEXT_COLOR).toARGB();
         for (int i = scroll; i < Math.min(leases.size(), scroll + VISIBLE_ROWS); i++) {
             RouterLease lease = leases.get(i);
-            int y = LIST_TOP + (i - scroll) * ROW_HEIGHT + 7;
+            int y = LIST_TOP + (i - scroll) * ROW_HEIGHT + 5;
             graphics.drawString(this.font, lease.ipText(), 8, y, color, false);
-            graphics.drawString(this.font, lease.macText(), 58, y, mutedColor(), false);
+            graphics.drawString(this.font, lease.macText(), 83, y, mutedColor(), false);
         }
     }
 
@@ -195,11 +225,9 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
     }
 
     private final class ReleaseButton extends IconButton {
-        private final long mac;
 
         private ReleaseButton(RouterLease lease, int x, int y) {
             super((Button.OnPress) button -> sendAction(RouterActionPayload.ACTION_RELEASE, 0, lease.mac()));
-            this.mac = lease.mac();
             this.setX(x);
             this.setY(y);
             this.width = 16;

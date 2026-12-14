@@ -10,7 +10,6 @@ import com.covalent.ifn.factory.FactoryNumbers;
 import com.covalent.ifn.net.NetworkIdentity;
 import com.covalent.ifn.net.NetInfoBuilder;
 import com.covalent.ifn.factory.ChannelGate;
-import com.covalent.ifn.factory.RootServerDetector;
 import com.covalent.ifn.net.AddressAuthority;
 import com.covalent.ifn.net.DeviceAddress;
 import com.covalent.ifn.registry.IfnAttachments;
@@ -134,9 +133,9 @@ public class NetworkToolItem extends Item implements IItemExtension {
         }
 
         BlockEntity target = level.getBlockEntity(pos);
-        if (target instanceof AddressAuthority || target instanceof DhcpBlockEntity dhcp && dhcp.isFactoryModule()) {
+        if (target instanceof RootControllerUnitBlockEntity || target instanceof DhcpBlockEntity dhcp && dhcp.isFactoryModule()) {
             writeAuthority(stack, pos);
-            player.sendSystemMessage(Component.literal("[IFN] 分配目标改为 " + pos.toShortString())
+            player.sendSystemMessage(Component.literal(com.covalent.ifn.IfnText.text(player, "configurator.ifn.ifn_address_authority_set_to") + pos.toShortString())
                     .withStyle(ChatFormatting.AQUA));
             return InteractionResult.SUCCESS;
         }
@@ -146,7 +145,7 @@ public class NetworkToolItem extends Item implements IItemExtension {
     private InteractionResult assign(Level level, BlockPos pos, ItemStack stack, ServerPlayer player) {
         String pending = readPending(stack);
         if (pending == null) {
-            player.sendSystemMessage(Component.literal("[IFN] 先蹲下右键根服务器，填一个地址")
+            player.sendSystemMessage(Component.literal(com.covalent.ifn.IfnText.text(player, "configurator.ifn.configure_root"))
                     .withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
@@ -177,14 +176,14 @@ public class NetworkToolItem extends Item implements IItemExtension {
             }
         }
         if (grid == null || !ChannelGate.addressingEnabled(grid)) {
-            player.sendSystemMessage(Component.literal("[IFN] 这台设备没接在能发地址的网络上")
+            player.sendSystemMessage(Component.literal(com.covalent.ifn.IfnText.text(player, "configurator.ifn.connect_first"))
                     .withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
         target = NetworkIdentity.owner(target, node);
         if ("dhcp".equals(pending)) {
-            for (var server : grid.getMachines(com.covalent.ifn.block.DhcpBlockEntity.class)) {
-                if (server != target && server.requestAddress(target)) {
+            for (var server : com.covalent.ifn.block.DhcpService.servers(grid)) {
+                if (server.requestAddress(target)) {
                     player.sendSystemMessage(Component.literal("[IFN] DHCP → " + target.getData(IfnAttachments.DEVICE_ADDRESS).ipText()));
                     return InteractionResult.SUCCESS;
                 }
@@ -196,25 +195,25 @@ public class NetworkToolItem extends Item implements IItemExtension {
         try {
             ip = DeviceAddress.parse(pending);
         } catch (IllegalArgumentException e) {
-            player.sendSystemMessage(Component.literal("[IFN] " + e.getMessage()).withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal("[IFN] " + com.covalent.ifn.IfnText.text(player, e.getMessage())).withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
 
         AddressAuthority authority = resolveAuthority(level, stack, grid);
         if (authority == null) {
-            player.sendSystemMessage(Component.literal("[IFN] 这个网络里没有能发地址的设备")
+            player.sendSystemMessage(Component.literal(com.covalent.ifn.IfnText.text(player, "configurator.ifn.no_authority"))
                     .withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
         if (!DeviceAddress.sameSubnet(ip, authority.subnet(), authority.prefixLength())) {
-            player.sendSystemMessage(Component.literal("[IFN] 这个网络的地址段是 "
+            player.sendSystemMessage(Component.literal(com.covalent.ifn.IfnText.text(player, "configurator.ifn.ifn_subnet")
                             + DeviceAddress.text(authority.subnet()) + "/" + authority.prefixLength()
-                            + "，地址不在里面").withStyle(ChatFormatting.RED));
+                            + com.covalent.ifn.IfnText.text(player, "configurator.ifn.does_not_contain_that_ip")).withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
 
         if (!new com.covalent.ifn.net.Ipv4Subnet(authority.subnet(),authority.prefixLength()).assignable(ip)) {
-            player.sendSystemMessage(Component.literal("[IFN] 网络地址、广播地址和网关不能分给设备"));
+            player.sendSystemMessage(Component.literal(com.covalent.ifn.IfnText.text(player, "configurator.ifn.reserved_address")));
             return InteractionResult.FAIL;
         }
         long mac = com.covalent.ifn.net.NetworkIdentity.mac(target);
@@ -225,8 +224,8 @@ public class NetworkToolItem extends Item implements IItemExtension {
         if (!authority.lease(mac, ip)) {
             if (authority.leases().isConflicted(ip)) com.covalent.ifn.IfnAdvancement.IP_CONFLICT.award(player);
             grid.getPathingService().repath();
-            player.sendSystemMessage(Component.literal("[IFN] 地址 " + DeviceAddress.text(ip)
-                            + " 已被占用，或这一段的地址已经发满").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal(com.covalent.ifn.IfnText.text(player, "configurator.ifn.ifn_ip") + DeviceAddress.text(ip)
+                            + com.covalent.ifn.IfnText.text(player, "configurator.ifn.is_in_use_or_the_subnet_is_full")).withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
 
@@ -245,17 +244,17 @@ public class NetworkToolItem extends Item implements IItemExtension {
 
         player.sendSystemMessage(Component.literal("[IFN] " + assigned.ipText()
                 + "  mac " + assigned.macText()
-                + "  由" + authority.displayName() + "分配").withStyle(ChatFormatting.GREEN));
+                + com.covalent.ifn.IfnText.text(player, "configurator.ifn.assigned_by") + authority.displayName(player) + com.covalent.ifn.IfnText.text(player, "configurator.ifn.suffix_10")).withStyle(ChatFormatting.GREEN));
         return InteractionResult.SUCCESS;
     }
 
     private static AddressAuthority resolveAuthority(Level level, ItemStack stack, IGrid grid) {
         BlockPos stored = readAuthority(stack);
         if (stored != null && level.getBlockEntity(stored) instanceof AddressAuthority authority
-                && inGrid(grid, stored)) {
+                && com.covalent.ifn.net.NetworkTopology.authority(grid) == authority) {
             return authority;
         }
-        return RootServerDetector.findRoot(grid);
+        return com.covalent.ifn.net.NetworkTopology.authority(grid);
     }
 
     private static boolean inGrid(IGrid grid, BlockPos pos) {
@@ -286,7 +285,7 @@ public class NetworkToolItem extends Item implements IItemExtension {
                 try {
                     ip = DeviceAddress.parse(pending);
                 } catch (IllegalArgumentException e) {
-                    player.sendSystemMessage(Component.literal(e.getMessage()));
+                    player.sendSystemMessage(Component.literal(com.covalent.ifn.IfnText.text(player, e.getMessage())));
                     return InteractionResult.FAIL;
                 }
                 if (ip < FactoryNumbers.POOL_START || ip > FactoryNumbers.POOL_END) {

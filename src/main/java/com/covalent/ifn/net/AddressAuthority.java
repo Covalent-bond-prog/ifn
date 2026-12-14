@@ -21,7 +21,7 @@ public interface AddressAuthority extends appeng.me.helpers.IGridConnectedBlockE
         if (subnet() == 0 || !new Ipv4Subnet(subnet(),prefixLength()).assignable(ip)) return false;
         LeaseTable table = leases();
         boolean alreadyConflicted = table.isConflicted(ip);
-        boolean accepted = table.lease(mac, ip, capacity());
+        boolean accepted = table.lease(mac, ip, 0);
         if (accepted && !alreadyConflicted && table.isConflicted(ip)) {
             com.covalent.ifn.IfnAdvancement.IP_CONFLICT.awardOwner(getMainNode().getNode());
         }
@@ -52,11 +52,11 @@ public interface AddressAuthority extends appeng.me.helpers.IGridConnectedBlockE
         return "authority";
     }
 
-    default String displayName() {
+    default String displayName(net.minecraft.world.entity.player.Player player) {
         return switch (authorityName()) {
-            case "root" -> "根服务器";
-            case "router" -> "路由器";
-            case "switch" -> "交换机";
+            case "root" -> com.covalent.ifn.IfnText.text(player, "authority.ifn.root_server");
+            case "router" -> com.covalent.ifn.IfnText.text(player, "authority.ifn.router");
+            case "switch" -> com.covalent.ifn.IfnText.text(player, "authority.ifn.switch");
             default -> authorityName();
         };
     }

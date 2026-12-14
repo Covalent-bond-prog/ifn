@@ -1,0 +1,34 @@
+{
+  "type": "ifn:sequence",
+  "tier": "certus",
+  "steps": [
+    {
+      "face": 3,
+      "item": "ifn:network_router_l6"
+    },
+    {
+      "face": 4,
+      "item": "ae2:wireless_receiver"
+    },
+    {
+      "face": 1,
+      "item": "ae2:wireless_booster"
+    },
+    {
+      "face": 2,
+      "item": "ae2:engineering_processor"
+    },
+    {
+      "face": 3,
+      "item": "ae2:fluix_pearl"
+    },
+    {
+      "face": 4,
+      "item": "ae2:wireless_access_point"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:wireless_router_l6"
+  }
+}

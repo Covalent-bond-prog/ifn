@@ -1,0 +1,34 @@
+{
+  "type": "ifn:sequence",
+  "tier": "basic",
+  "steps": [
+    {
+      "face": 1,
+      "item": "ifn:network_router_l3"
+    },
+    {
+      "face": 2,
+      "item": "ae2:wireless_receiver"
+    },
+    {
+      "face": 1,
+      "item": "ae2:wireless_booster"
+    },
+    {
+      "face": 2,
+      "item": "ae2:engineering_processor"
+    },
+    {
+      "face": 1,
+      "item": "ae2:fluix_pearl"
+    },
+    {
+      "face": 2,
+      "item": "ae2:wireless_access_point"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:wireless_router_l3"
+  }
+}

@@ -13,7 +13,7 @@ item_ids:
 
 # Overload Sequence Assembly Matrix
 
-The matrix offers **36 logical faces**. Scripts select these by number, independently of which casing faces east. IFN supplies recipes to manufacture the structure, and modpacks supply recipes to run inside it.
+The matrix offers **36 logical faces**. Scripts select these by number, independently of which casing faces east. The matrix can assemble an [overloaded wireless root](../network/overload.md). This consumes the entire matrix. Modpacks can supply additional recipes.
 
 With AE2 Lightning Tech (`ae2lt`) installed, gather **14 Overload Assembly Blocks, 12 Overload Supply Units and 1 Overload Assembly Core** for a **3×3×3** matrix. Drag each model to rotate it.
 

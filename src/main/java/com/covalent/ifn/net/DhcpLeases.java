@@ -1,10 +1,9 @@
 package com.covalent.ifn.net;
 
-import com.covalent.ifn.block.DhcpBlockEntity;
+import com.covalent.ifn.block.DhcpService;
 import com.covalent.ifn.block.FactoryRouterBlockEntity;
 import com.covalent.ifn.factory.ChannelGate;
 import com.covalent.ifn.factory.FactoryBus;
-import com.covalent.ifn.factory.RootServerDetector;
 import com.covalent.ifn.item.FactoryWirelessTerminal;
 import com.covalent.ifn.pool.PoolControllerBlockEntity;
 import com.covalent.ifn.registry.IfnAttachments;
@@ -47,7 +46,7 @@ public record DhcpLeases(BlockPos server, int page, int total, List<Row> rows) i
                 Objects.equals(ip, reserved.get(mac)));
     }
 
-    public static DhcpLeases snapshot(DhcpBlockEntity dhcp, int requested) {
+    public static DhcpLeases snapshot(DhcpService dhcp, int requested) {
         var rows = new HashMap<Long,Row>();
         var level = dhcp.getLevel();
         var reserved = dhcp.config().reservedByMac();
@@ -61,17 +60,17 @@ public record DhcpLeases(BlockPos server, int page, int total, List<Row> rows) i
                 if (address.present()) rows.put(address.mac(), row(device, address.address(), address.mac(), reserved));
             }
         } else {
-            var grid = dhcp.getMainNode().getGrid();
-            var root = grid == null ? null : RootServerDetector.findRoot(grid);
+            var grid = dhcp.serviceGrid();
+            var root = grid == null ? null : dhcp.authority();
             if (root != null) {
-                var leases = root.leaseSnapshot();
+                var leases = root.leases().snapshot();
                 java.util.function.Consumer<BlockEntity> add = be -> {
                     if (be == null || !be.hasData(IfnAttachments.DEVICE_ADDRESS)) return;
                     var addr = be.getData(IfnAttachments.DEVICE_ADDRESS);
                     if (Objects.equals(leases.get(addr.mac()), addr.address()) && !rows.containsKey(addr.mac()))
                         rows.put(addr.mac(), row(be, addr.address(), addr.mac(), reserved));
                 };
-                for (var node : grid.getNodes()) add.accept(ChannelGate.blockEntityOf(node.getOwner()));
+                for (var segment : NetworkTopology.domain(grid)) for (var node : segment.getNodes()) add.accept(ChannelGate.blockEntityOf(node.getOwner()));
                 for (var head : grid.getMachines(PoolControllerBlockEntity.class))
                     for (var port : head.loadedConnectors()) if (port.onlineInPool())
                         for (var remote : port.subnet().getMachines(FactoryRouterBlockEntity.class))

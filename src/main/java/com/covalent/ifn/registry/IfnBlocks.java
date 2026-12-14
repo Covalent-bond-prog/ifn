@@ -101,7 +101,7 @@ public final class IfnBlocks {
     public static final Supplier<Block> MEMORY_BLOCK = machine("memory_block");
 
     public static final Supplier<Block> ROOT_CONTROLLER_UNIT = BLOCKS.register("root_controller_unit",
-            RootControllerUnitBlock::new);
+            () -> new RootControllerUnitBlock());
 
     public static final Supplier<Block> NETWORK_ROUTER_L3 = BLOCKS.register("network_router_l3",
             () -> new NetworkRouterBlock(8));
@@ -111,6 +111,25 @@ public final class IfnBlocks {
             () -> new NetworkRouterBlock(32));
     public static final Supplier<Block> NETWORK_ROUTER_MAX = BLOCKS.register("network_router_max",
             () -> new NetworkRouterBlock(128));
+
+    public static final boolean LIGHTNING = net.neoforged.fml.ModList.get().isLoaded("ae2lt");
+    public static final java.util.Map<String,Supplier<Block>> WIRELESS_ROUTERS = new java.util.LinkedHashMap<>();
+    static {
+        wireless("l3", 8);
+        wireless("l6", 16);
+        wireless("l9", 32);
+        wireless("max", 128);
+        if (LIGHTNING) wireless("overload", 128);
+    }
+    private static void wireless(String tier, int capacity) {
+        String id = "wireless_router_" + tier;
+        WIRELESS_ROUTERS.put(id, BLOCKS.register(id, () -> new NetworkRouterBlock(capacity, true, tier.equals("overload"))));
+    }
+
+    public static final Supplier<Block> DOMAIN_TERMINAL = LIGHTNING ? BLOCKS.register("overload_terminal",
+            com.covalent.ifn.block.DomainTerminalBlock::new) : null;
+    public static final Supplier<Block> OVERLOAD_ROOT = LIGHTNING ? BLOCKS.register("overload_root",
+            () -> new RootControllerUnitBlock(true)) : null;
 
     public static final Supplier<Block> NETWORK_SWITCH = BLOCKS.register("network_switch", NetworkSwitchBlock::new);
 

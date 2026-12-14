@@ -142,14 +142,14 @@ public final class NetworkGogglesOverlay {
         String title = state.getBlock().getName().getString();
         List<Row> rows = new ArrayList<>();
         if (data.getBoolean("factory") && !data.getBoolean("factoryFloor") && !data.getBoolean("factoryFormed"))
-            rows.add(Row.text("集成工厂", "未成型"));
+            rows.add(Row.text(label("factory"), label("incomplete")));
 
         if (data.contains("mac")) rows.add(Row.text("MAC", data.getString("mac")));
-        if (data.contains("deviceState")) rows.add(Row.text("状态", DeviceStatus.component(data).getString()));
-        if (data.contains("clusterFormed")) rows.add(Row.text("多方块结构",
-                data.getBoolean("clusterFormed") ? "已成型" : "未成型"));
-        if (data.contains("clusterPos")) rows.add(Row.text("结构入口", data.getString("clusterPos")));
-        if (data.contains("clusterIp")) rows.add(Row.text("入口 IP", data.getString("clusterIp")));
+        if (data.contains("deviceState")) rows.add(Row.text(label("status"), DeviceStatus.component(data).getString()));
+        if (data.contains("clusterFormed")) rows.add(Row.text(label("multiblock"),
+                data.getBoolean("clusterFormed") ? label("formed") : label("incomplete")));
+        if (data.contains("clusterPos")) rows.add(Row.text(label("access_point"), data.getString("clusterPos")));
+        if (data.contains("clusterIp")) rows.add(Row.text(label("entry_ip"), data.getString("clusterIp")));
         if (data.getBoolean("pooledDevice")) pooledDeviceRows(data, rows);
 
         if (data.getBoolean("factoryDevice")) {
@@ -169,9 +169,9 @@ public final class NetworkGogglesOverlay {
         }
         if (data.getBoolean("factoryStats")) {
             if (data.getBoolean("factoryRouter")) {
-                rows.add(Row.text("WAN IP", data.contains("ip") ? data.getString("ip") : "未分配"));
-                rows.add(Row.text("上行槽", data.getInt("fbusSlotsUsed") + " / " + data.getInt("fbusRouterSlots")));
-                if (data.contains("deny")) rows.add(Row.text("父网拒因", denyText(data.getString("deny"))));
+                rows.add(Row.text("WAN IP", data.contains("ip") ? data.getString("ip") : label("unassigned")));
+                rows.add(Row.text(label("uplink_slots"), data.getInt("fbusSlotsUsed") + " / " + data.getInt("fbusRouterSlots")));
+                if (data.contains("deny")) rows.add(Row.text(label("uplink_issue"), denyText(data.getString("deny"))));
             } else {
                 factoryRows(data, rows, mc.player.isShiftKeyDown());
             }
@@ -195,11 +195,11 @@ public final class NetworkGogglesOverlay {
         }
         if (!data.getBoolean("node") && !data.getBoolean("authority")) {
             if (data.getBoolean("factory")) {
-                if (data.getBoolean("factoryFormed")) rows.add(Row.text("集成工厂", "已成型"));
+                if (data.getBoolean("factoryFormed")) rows.add(Row.text(label("factory"), label("formed")));
                 if (data.getBoolean("factoryFormed") && data.contains("factorySide")) {
                     int side = data.getInt("factorySide");
-                    rows.add(Row.muted("形状", "4×2×2 · 地板 " + side + "×" + side
-                            + " · 体积 " + side + "×8×" + side));
+                    rows.add(Row.muted(label("structure"), label("4_2_2_floor") + side + "×" + side
+                            + label("volume") + side + "×8×" + side));
                 }
                 return new Panel(title, rows);
             }
@@ -212,52 +212,52 @@ public final class NetworkGogglesOverlay {
 
     private static void poolSlots(CompoundTag data, List<Row> rows) {
         int used = data.getInt("poolOccupied"), demand = data.getInt("poolDemand");
-        rows.add(Row.text("已用池位 / 上限", used + " / " + data.getInt("poolBudget")));
-        if (demand > used) rows.add(Row.text("等待接入的池位", String.valueOf(demand - used)));
+        rows.add(Row.text(label("pool_slots_used_total"), used + " / " + data.getInt("poolBudget")));
+        if (demand > used) rows.add(Row.text(label("waiting_slots"), String.valueOf(demand - used)));
     }
 
     private static void cableRows(CompoundTag data, List<Row> rows) {
         String controller = data.getString("cableController");
-        rows.add(Row.text("工厂控制器", controller.isEmpty() ? "未绑定" : controller));
+        rows.add(Row.text(label("factory_controller"), controller.isEmpty() ? label("unbound") : controller));
         if (data.contains("cableRemaining")) {
-            rows.add(Row.text("剩余频道",
+            rows.add(Row.text(label("free_channels"),
                     data.getInt("cableRemaining") + " / " + data.getInt("cableChannels")));
         }
     }
 
     private static void pooledDeviceRows(CompoundTag data, List<Row> rows) {
         boolean inPool = data.getBoolean("pooledDeviceInPool");
-        if (data.contains("poolControllerPos")) rows.add(Row.text("池化控制器", data.getString("poolControllerPos")));
-        rows.add(Row.text("池化状态", inPool ? "已计入池" : "未计入池"));
+        if (data.contains("poolControllerPos")) rows.add(Row.text(label("pool_controller"), data.getString("poolControllerPos")));
+        rows.add(Row.text(label("pool_status"), inPool ? label("in_pool") : label("outside_pool")));
         poolSlots(data, rows);
         String sharedIp = data.getString("poolSharedIp");
         if (!sharedIp.isEmpty()) {
-            rows.add(Row.text("共享池 IP", sharedIp));
+            rows.add(Row.text(label("shared_ip"), sharedIp));
         }
     }
 
     private static void poolControllerRows(CompoundTag data, List<Row> rows) {
-        rows.add(Row.text("连接卡槽位", data.getInt("poolSlotsFilled") + " / 9"));
-        rows.add(Row.text("在线 / 已绑定", data.getInt("poolConnected") + " / " + data.getInt("poolConnectors")));
-        rows.add(Row.text("主网 IP", data.contains("ip") ? data.getString("ip") : "未分配"));
+        rows.add(Row.text(label("card_slots"), data.getInt("poolSlotsFilled") + " / 9"));
+        rows.add(Row.text(label("online_linked"), data.getInt("poolConnected") + " / " + data.getInt("poolConnectors")));
+        rows.add(Row.text(label("main_ip"), data.contains("ip") ? data.getString("ip") : label("unassigned")));
         poolSlots(data, rows);
     }
 
     private static void poolConnectorRows(CompoundTag data, List<Row> rows) {
         poolSlots(data, rows);
-        rows.add(Row.text("池连接", net.minecraft.network.chat.Component.translatable("gui.ifn.pool.state." + data.getString("poolReason")).getString()));
-        if (!data.getString("poolSharedIp").isEmpty()) rows.add(Row.text("共享池 IP", data.getString("poolSharedIp")));
+        rows.add(Row.text(label("pool_link"), Component.translatable("gui.ifn.pool.state." + data.getString("poolReason")).getString()));
+        if (!data.getString("poolSharedIp").isEmpty()) rows.add(Row.text(label("shared_ip"), data.getString("poolSharedIp")));
         boolean bound = data.getBoolean("poolConnectorBound");
-        rows.add(Row.text("绑定池头", bound ? data.getString("poolControllerPos") : "未绑定（在野）"));
+        rows.add(Row.text(label("pool_head"), bound ? data.getString("poolControllerPos") : label("pool_unbound")));
     }
 
     private static void factoryDeviceRows(CompoundTag data, List<Row> rows) {
         String address = data.getString("factoryAddr");
-        rows.add(Row.text("工厂 LAN 地址", address.isEmpty() ? (data.getBoolean("factoryNeedsAddress") ? "等待工厂 DHCP" : "仅占频道") : address));
-        if (data.contains("factoryCoreAddr")) rows.add(Row.text("核心 IP", data.getString("factoryCoreAddr")));
+        rows.add(Row.text(label("factory_lan"), address.isEmpty() ? (data.getBoolean("factoryNeedsAddress") ? label("awaiting_dhcp") : label("channel_only")) : address));
+        if (data.contains("factoryCoreAddr")) rows.add(Row.text(label("core_ip"), data.getString("factoryCoreAddr")));
 
 
-        rows.add(Row.text("设备频道", String.valueOf(data.getInt("factoryChannels"))));
+        rows.add(Row.text(label("device_channels"), String.valueOf(data.getInt("factoryChannels"))));
     }
 
     private static void factoryRows(CompoundTag data, List<Row> rows, boolean details) {
@@ -265,42 +265,42 @@ public final class NetworkGogglesOverlay {
         long memoryUsed = data.getLong("fmemUsed");
         if (memoryTotal > 0L) {
             double ratio = memoryUsed / (double) memoryTotal;
-            rows.add(Row.bar("内存", GogglesPanel.bytes(memoryUsed) + " / " + GogglesPanel.bytes(memoryTotal),
+            rows.add(Row.bar(label("ram"), GogglesPanel.bytes(memoryUsed) + " / " + GogglesPanel.bytes(memoryTotal),
                     ratio, GogglesPanel.memoryColor(ratio)));
         } else {
-            rows.add(Row.text("内存", "未插内存卡"));
+            rows.add(Row.text(label("ram"), label("no_memory_cards")));
         }
 
         long storageTotal = data.getLong("fstoTotal");
         long storageUsed = data.getLong("fstoUsed");
         if (storageTotal > 0L) {
             double ratio = storageUsed / (double) storageTotal;
-            rows.add(Row.bar("存储", GogglesPanel.bytes(storageUsed) + " / " + GogglesPanel.bytes(storageTotal),
+            rows.add(Row.bar(label("storage"), GogglesPanel.bytes(storageUsed) + " / " + GogglesPanel.bytes(storageTotal),
                     ratio, GogglesPanel.storageColor(ratio)));
         } else {
-            rows.add(Row.text("存储", "没有存储单元"));
+            rows.add(Row.text(label("storage"), label("no_cells")));
         }
 
         String address = data.getString("faddr");
-        if (!data.getBoolean("factoryDevice")) rows.add(Row.text("控制器 LAN", address.isEmpty() ? "未分配" : address));
+        if (!data.getBoolean("factoryDevice")) rows.add(Row.text(label("controller_lan"), address.isEmpty() ? label("unassigned") : address));
         String lan = data.getString("flan");
         if (details) {
-            rows.add(Row.text("LAN", lan.isEmpty() ? "未配置" : lan));
+            rows.add(Row.text("LAN", lan.isEmpty() ? label("unset") : lan));
             rows.add(Row.text("IO", data.getInt("fio") + " /tick"));
         }
 
         if (data.getBoolean("frouter")) {
             boolean grid = data.getBoolean("frouterGrid");
             boolean online = data.getBoolean("frouterOnline");
-            String parent = online ? "已连接" : (grid ? "已接入，但未上线（缺频道或地址）" : "未连接（路由器没有贴父网线缆）");
-            rows.add(Row.text("父网", parent));
+            String parent = online ? label("connected") : (grid ? label("offline_channel_or_ip") : label("no_uplink_cable"));
+            rows.add(Row.text(label("parent_network"), parent));
             String routerAddress = data.getString("frouterAddr");
             if (!routerAddress.isEmpty()) {
-                rows.add(Row.text("父网地址", routerAddress));
+                rows.add(Row.text(label("parent_ip"), routerAddress));
             }
             String deny = data.getString("frouterDeny");
             if (!deny.isEmpty()) {
-                rows.add(Row.text("父网拒因", denyText(deny)));
+                rows.add(Row.text(label("uplink_issue"), denyText(deny)));
             }
         }
 
@@ -308,16 +308,16 @@ public final class NetworkGogglesOverlay {
         int busChannels = data.getInt("fbusChannels");
         int busSlotsUsed = data.getInt("fbusSlotsUsed");
         int busRouterSlots = data.getInt("fbusRouterSlots");
-        String bus = "频道 " + busChannelsUsed + "/" + busChannels + " · 上行 "
+        String bus = label("channels") + busChannelsUsed + "/" + busChannels + label("uplink")
                 + busSlotsUsed + "/" + busRouterSlots;
         if (data.getBoolean("fbusOverflow")) {
-            bus += "（超限）";
+            bus += label("over_limit");
         }
-        rows.add(Row.text("工厂总线", bus));
+        rows.add(Row.text(label("factory_bus"), bus));
 
         int side = data.getInt("fside");
         if (side > 0 && details) {
-            rows.add(Row.muted("形状", "4×2×2 · 地板 " + side + "×" + side + " · 体积 " + side + "×8×" + side));
+            rows.add(Row.muted(label("structure"), label("4_2_2_floor") + side + "×" + side + label("volume") + side + "×8×" + side));
         }
     }
 
@@ -326,112 +326,125 @@ public final class NetworkGogglesOverlay {
         long used = data.getLong("driveUsed");
         if (total > 0L) {
             double ratio = used / (double) total;
-            rows.add(Row.bar("存储", GogglesPanel.bytes(used) + " / " + GogglesPanel.bytes(total),
+            rows.add(Row.bar(label("storage"), GogglesPanel.bytes(used) + " / " + GogglesPanel.bytes(total),
                     ratio, GogglesPanel.storageColor(ratio)));
         } else if (data.getInt("driveUsedSlots") > 0) {
-            rows.add(Row.text("存储", "单元不报字节"));
+            rows.add(Row.text(label("storage"), label("size_unavailable")));
         } else {
-            rows.add(Row.text("存储", "没有存储单元"));
+            rows.add(Row.text(label("storage"), label("no_cells")));
         }
-        rows.add(Row.text("槽位", data.getInt("driveUsedSlots") + " / " + data.getInt("driveSlots")));
+        rows.add(Row.text(label("slots"), data.getInt("driveUsedSlots") + " / " + data.getInt("driveSlots")));
         int disks = data.getInt("driveDisks");
         if (disks > 0) {
-            rows.add(Row.text("工厂盘", disks + " 块"));
+            rows.add(Row.text(label("factory_disks"), disks + label("disks")));
         }
 
         if (data.getBoolean("factoryDevice") || data.getBoolean("pooledDevice")) return;
         String address = data.getString("ip");
         if (data.getBoolean("addressingEnabled"))
-            rows.add(Row.text("地址", address.isEmpty() ? "未分配" : address));
+            rows.add(Row.text(label("ip_address"), address.isEmpty() ? label("unassigned") : address));
         String subnet = firstNonEmpty(data.getString("subnet"), data.getString("driveFixedLan"));
         if (!subnet.isEmpty()) {
-            rows.add(Row.text("网段", subnet));
+            rows.add(Row.text(label("subnet"), subnet));
         }
         if (data.contains("gateway")) {
-            rows.add(Row.text("网关", data.getString("gateway")));
+            rows.add(Row.text(label("gateway"), data.getString("gateway")));
         }
     }
 
     private static void dhcpRows(CompoundTag data, List<Row> rows) {
         String address = data.getString("dhcpAddr");
-        rows.add(Row.text("地址", address.isEmpty() ? "未分配" : address));
+        rows.add(Row.text(label("ip_address"), address.isEmpty() ? label("unassigned") : address));
         String subnet = data.getString("dhcpSubnet");
-        rows.add(Row.text("网段", subnet.isEmpty() ? "未接入根服务器" : subnet));
-        rows.add(Row.text("地址池", data.getString("dhcpPools")));
-        rows.add(Row.text("保留", data.getString("dhcpReserved")));
-        rows.add(Row.text("排除", data.getString("dhcpExcluded")));
+        rows.add(Row.text(label("subnet"), subnet.isEmpty() ? label("no_root_server") : subnet));
+        rows.add(Row.text(label("address_pools"), data.getString("dhcpPools")));
+        rows.add(Row.text(label("reservations"), data.getString("dhcpReserved")));
+        rows.add(Row.text(label("exclusions"), data.getString("dhcpExcluded")));
 
         int leases = data.getInt("dhcpLeases");
         int capacity = data.getInt("dhcpCapacity");
         String leaseText;
         if (data.getBoolean("dhcpFactory")) {
-            leaseText = leases + " 个动态租约";
-            rows.add(Row.muted("状态", "工厂模块（总线 " + data.getInt("fbusDevices") + " 设备）"));
+            leaseText = leases + label("dynamic_leases");
+            rows.add(Row.muted(label("status"), label("factory_module_bus") + data.getInt("fbusDevices") + label("devices")));
         } else if (capacity > 0) {
             leaseText = leases + " / " + capacity;
         } else {
-            leaseText = leases + " / 不限";
+            leaseText = leases + label("unlimited");
         }
-        rows.add(Row.text("租约", leaseText));
+        rows.add(Row.text(label("leases"), leaseText));
     }
 
     private static void floorRows(CompoundTag data, List<Row> rows) {
         if (data.contains("factoryProblem")) {
-            rows.add(Row.text("工厂地板", "不合法：" + data.getString("factoryProblem")));
+            rows.add(Row.text(label("factory_floor"), label("invalid_floor") + data.getString("factoryProblem")));
             return;
         }
         int side = data.getInt("factorySide");
-        rows.add(Row.text("工厂地板", side + "×" + side + " @ " + data.getString("factoryMin")));
-        rows.add(Row.text("作业空间", side + "×8×" + side + "（" + (side * 8 * side) + " 格）"));
+        rows.add(Row.text(label("factory_floor"), side + "×" + side + " @ " + data.getString("factoryMin")));
+        rows.add(Row.text(label("work_area"), side + "×8×" + side + "（" + (side * 8 * side) + label("blocks")));
     }
 
     private static void genericRows(Minecraft mc, BlockPos pos, CompoundTag data, List<Row> rows) {
         if (data.getBoolean("plainCable")) {
-            rows.add(Row.text("根服务器", rootText(data)));
-            rows.add(Row.text("网段", data.contains("subnet") ? data.getString("subnet") : "无"));
-            rows.add(Row.text("频道", data.getInt("usedChannels") + " / " + data.getInt("maxChannels")));
+            rows.add(Row.text(label("root_server"), rootText(data)));
+            rows.add(Row.text(label("subnet"), data.contains("subnet") ? data.getString("subnet") : label("none")));
+            rows.add(Row.text(label("channel_label"), data.getInt("usedChannels") + " / " + data.getInt("maxChannels")));
             return;
         }
         boolean details = mc.player.isShiftKeyDown();
         if (data.contains("controllerIp")) {
-            rows.add(Row.text("整台 IP", data.getString("controllerIp")));
+            rows.add(Row.text(label("controller_ip"), data.getString("controllerIp")));
         } else if (data.getBoolean("addressingEnabled") && !data.getBoolean("pooledDevice")
                 && !data.contains("clusterIp") && !data.getBoolean("controller")) {
-            rows.add(Row.text("本机 IP", data.contains("ip") ? data.getString("ip") : "未分配"));
+            rows.add(Row.text(label("device_ip"), data.contains("ip") ? data.getString("ip") : label("unassigned")));
         }
 
         int dups = data.getInt("dups");
         if (dups > 1) {
-            rows.add(Row.text("地址冲突", "同一个地址有 " + dups + " 台设备在用"));
+            rows.add(Row.text(label("ip_conflict"), label("used_by") + dups + label("device_suffix")));
         }
         if (details && data.contains("gateway")) {
-            rows.add(Row.text("网关", data.getString("gateway")));
+            rows.add(Row.text(label("gateway"), data.getString("gateway")));
         }
         if ((details || data.getBoolean("authority")) && data.contains("subnet")) {
-            rows.add(Row.text("网段", data.getString("subnet")));
+            rows.add(Row.text(label("subnet"), data.getString("subnet")));
         }
-        if (details && data.contains("rootPos")) rows.add(Row.text("根服务器", rootText(data)));
+        if (details && data.contains("rootPos")) rows.add(Row.text(label("root_server"), rootText(data)));
         if (data.getBoolean("needsChannel") && (details || !data.getBoolean("channel")))
-            rows.add(Row.text("频道", data.getBoolean("channel") ? "有" : "无"));
-        if (data.contains("factoryCoreAddr")) rows.add(Row.text("核心 IP", data.getString("factoryCoreAddr")));
+            rows.add(Row.text(label("channel_label"), data.getBoolean("channel") ? label("yes") : label("none")));
+        if (data.contains("factoryCoreAddr")) rows.add(Row.text(label("core_ip"), data.getString("factoryCoreAddr")));
 
 
         if (data.getBoolean("authority")) {
-            int capacity = data.getInt("capacity");
-            rows.add(Row.text("本机租约", data.getInt("leases") + " / "
-                    + (capacity <= 0 ? "∞" : String.valueOf(capacity))));
+            rows.add(Row.text(label("local_lease"), Integer.toString(data.getInt("leases"))));
+        }
+        if (data.contains("wirelessConnected")) {
+            rows.add(Row.text(label("wireless_card"), label(data.getBoolean("wirelessConnected") ? "connected" : "standby")));
         }
         if (data.contains("deny") && (details || data.getString("deny").equals("not_leased"))) {
-            rows.add(Row.text("拒绝原因", denyText(data.getString("deny"))));
+            rows.add(Row.text(label("reason"), denyText(data.getString("deny"))));
         }
         var state = mc.level.getBlockState(pos);
-        if (state.getBlock() instanceof com.covalent.ifn.block.NetworkRouterBlock router) {
+        boolean router = state.getBlock() instanceof com.covalent.ifn.block.NetworkRouterBlock;
+        if (router || state.getBlock() instanceof com.covalent.ifn.block.NetworkSwitchBlock) {
+            if (router) rows.add(Row.text(label("mode"), Component.translatable(
+                    data.getBoolean("routing") ? "gui.ifn.router.routed" : "gui.ifn.router.bridge").getString()));
+            rows.add(Row.text(label("lan_channels"), data.getInt("lanUsed") + " / " + data.getInt("lanCapacity")));
+            if (data.contains("radius")) {
+                int radius = data.getInt("radius");
+                rows.add(Row.text(label("radius"), radius == Integer.MAX_VALUE ? "∞" : radius + " m"));
+            }
             net.minecraft.core.Direction front = state.getValue(
                     com.covalent.ifn.block.NetworkRouterBlock.FACING);
             if (mc.hitResult instanceof BlockHitResult hit) {
-                rows.add(Row.text("端口", hit.getDirection() == front ? "WAN 端（上联）" : "LAN 端"));
+                rows.add(Row.text(label("port"), hit.getDirection() == front ? label("wan_uplink") : label("lan")));
             }
         }
+    }
+
+    private static String label(String key) {
+        return Component.translatable("goggles.ifn." + key).getString();
     }
 
     private static String firstNonEmpty(String first, String second) {
@@ -443,7 +456,7 @@ public final class NetworkGogglesOverlay {
 
     private static String rootText(CompoundTag data) {
         if (!data.contains("rootPos")) {
-            return "无";
+            return label("none");
         }
         BlockPos root = BlockPos.of(data.getLong("rootPos"));
         return "(" + root.getX() + ", " + root.getY() + ", " + root.getZ() + ")";
@@ -451,10 +464,10 @@ public final class NetworkGogglesOverlay {
 
     private static String denyText(String key) {
         return switch (key) {
-            case "no_ip" -> "缺少网络地址";
-            case "not_leased" -> "地址与租约对不上";
-            case "conflict" -> "地址冲突";
-            case "no_authority" -> "网络里没有能发地址的设备";
+            case "no_ip" -> label("missing_ip_address");
+            case "not_leased" -> label("ip_and_lease_differ");
+            case "conflict" -> label("ip_conflict");
+            case "no_authority" -> label("no_address_authority");
             case "protocol_conflict" -> Component.translatable("ifn.jade.deny.protocol_conflict").getString();
             default -> key;
         };

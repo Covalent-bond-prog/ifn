@@ -26,6 +26,8 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     @GuiSync(13) public String paths = "";
     private FactoryRouterBlockEntity router;
     private final com.covalent.ifn.item.FactoryWirelessTerminal.Host mobile;
+    private final com.covalent.ifn.block.DomainTerminalBlockEntity domain;
+    public boolean domainTerminal() { return domain != null; }
     private int loginIp;
     @GuiSync(14) public boolean passwordPrompt;
     @GuiSync(15) public boolean remoteConnected;
@@ -83,6 +85,8 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     private UUID resetMachine;
     public boolean wireless(){return mobile!=null;}
     public boolean authorized(LoomMachine m) {
+        if (domain != null) return stillValid(getPlayer()) && domain.permits(getPlayer()) && router == m.router()
+                && LoomLogin.factories(domain.network()).containsKey(router);
         if(mobile==null || mobile.network()==null || !stillValid(getPlayer()))return false;
         var s=LoomLogin.session(getPlayer().getUUID());
         if(s==null || s.terminal()!=mobile.mac() || !s.machine().equals(m.panel().machine()))return false;
@@ -111,6 +115,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
 
     public FactoryLoomShellMenu(MenuType<FactoryLoomShellMenu> type, int id, Inventory inventory, ITerminalHost host) {
         super(type,id,inventory,host);
+        domain = host instanceof com.covalent.ifn.block.DomainTerminalBlockEntity terminal ? terminal : null;
         mobile=host instanceof com.covalent.ifn.item.FactoryWirelessTerminal.Host terminal?terminal:null;
         router=host instanceof FactoryRouterBlockEntity r?r:null;
         registerClientAction("line",String.class,this::handle);
@@ -121,8 +126,12 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         if(isServerSide()){
             String playerName=getPlayer().getGameProfile().getName();
             identity=playerName+(wireless()?"@wireless":"@local");
-            output="LoomShell\n输入 help 查看命令，ls / 列出目录，devices 查看设备。";
-            if(mobile!=null) {
+            output=text("shell.ifn.welcome");
+            if (domain != null) {
+                identity = playerName + "(admin)@domain";
+                directory = "/net";
+                if (domain.permits(getPlayer())) listShares();
+            } else if(mobile!=null) {
                 knownHosts=mobile.hosts();var grid=mobile.network();int ip=mobile.lease(grid);
                 output="IFN SSH · RAM 1 KiB · disk 1 KiB\n"+(ip==0?"DHCP: —":com.covalent.ifn.net.DeviceAddress.text(ip))+"\nssh root@<router-ip>";
                 if(LoomLogin.session(getPlayer().getUUID())!=null)try{var h=machine();enterRemote();openPage(h);}catch(IOException offline){}
@@ -130,7 +139,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                 var h=machine();
                 if(h.canWrite(getPlayer().getUUID())) identity=playerName+"(root)@local";
                 openPage(h);
-                if(!LoomLogin.configured(h) && (savedPage==null || savedPage.isEmpty()))report(h.canWrite(getPlayer().getUUID())?"首次启动，请输入 passwd 设置 root 密码":"WAIT_ROOT_SETUP");
+                if(!LoomLogin.configured(h) && (savedPage==null || savedPage.isEmpty()))report(h.canWrite(getPlayer().getUUID())?text("shell.ifn.setup_root"):"WAIT_ROOT_SETUP");
             }catch(IOException offline){}
         }
     }
@@ -149,7 +158,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     private void updateMpmIndex() {
         var registry = MpmRegistry.current();
         packageIndex = registry.index();
-        mpmHelp = registry.functionHelp();
+        mpmHelp = registry.functionHelp(getPlayer());
         mpmTools = String.join("\n", registry.tools().keySet());
         mpmLibraries = String.join("\n", packageIndex.stream().map(p -> "/os/lib/mpm/" + p + ".mpm").toList());
     }
@@ -207,7 +216,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         String transcript = beforeTop==null ? output : beforeTop;
         if (passwordPrompt) {
             int lastLine = transcript.lastIndexOf('\n');
-            transcript = (lastLine < 0 ? "" : transcript.substring(0, lastLine)) + "\n口令输入已取消";
+            transcript = (lastLine < 0 ? "" : transcript.substring(0, lastLine)) + text("shell.ifn.npassword_entry_canceled");
         }
         page.putString("output",transcript);
         page.putBoolean("top",beforeTop!=null);
@@ -292,7 +301,51 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         if (vm!=null) vm.log(message);
     }
 
+    private void listShares() {
+        paths = LoomLogin.factories(domain.network()).keySet().stream()
+                .map(r -> r.getData(com.covalent.ifn.registry.IfnAttachments.DEVICE_ADDRESS))
+                .filter(DeviceAddress::present).map(a -> "/net/" + a.ipText()).sorted().distinct().limit(128)
+                .collect(java.util.stream.Collectors.joining("\n"));
+        report("cd /net/<IPv4>  ·  ls /net\n" + paths);
+    }
+
+    private boolean domainCommand(String cmd, String arg) throws IOException {
+        if (!domain.permits(getPlayer()) || !stillValid(getPlayer())) throw new IOException("E_NO_NETWORK");
+        if (cmd.equals("pwd") && router == null) { report(directory); return true; }
+        if (cmd.equals("ls") && (arg.equals("/net") || router == null && arg.isEmpty())) {
+            listShares();
+            return true;
+        }
+        if (!cmd.equals("cd")) return false;
+        var path = resolve(arg.isEmpty() ? "/" : arg);
+        if (!path.equals("/net") && !path.startsWith("/net/")) return false;
+        var parts = path.split("/", 4);
+        var target = parts.length > 2 ? LoomLogin.find(domain.network(), LoomPing.ipv4(parts[2])) : null;
+        String folder = parts.length > 3 ? "/" + parts[3] : "/";
+        if (target != null) {
+            var mount = LoomMachine.at(target).mount(folder);
+            mount.volume().list(mount.name());
+        }
+        cancelPlan();
+        closeFile();
+        pending = null;
+        vm = null;
+        router = target;
+        sessionMachine = null;
+        paths = "";
+        directory = target == null ? "/net" : folder;
+        identity = getPlayer().getGameProfile().getName() + "(admin)@" + (target == null ? "domain" : parts[2]);
+        if (target == null) listShares();
+        return true;
+    }
+
     private LoomMachine machine() throws IOException {
+        if (domain != null) {
+            if (router == null || !domain.permits(getPlayer()) || !stillValid(getPlayer())) throw new IOException("E_NO_ROUTE");
+            var ip = router.getData(com.covalent.ifn.registry.IfnAttachments.DEVICE_ADDRESS).address();
+            if (LoomLogin.find(domain.network(), ip) != router) throw new IOException("E_FACTORY_CHANGED");
+            return LoomMachine.at(router);
+        }
         if(mobile!=null) {
             var s=LoomLogin.session(getPlayer().getUUID());
             if(s==null || s.terminal()!=mobile.mac() || !stillValid(getPlayer()))throw new IOException("E_LOGIN");
@@ -350,18 +403,19 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             if(passwordPrompt) {
                 passwordPrompt=false;
                 if(setPassword) {
-                    setPassword=false;LoomLogin.set(machine(),(net.minecraft.server.level.ServerPlayer)getPlayer(),raw);report("root 密码已保存");return;
+                    setPassword=false;LoomLogin.set(machine(),(net.minecraft.server.level.ServerPlayer)getPlayer(),raw);report(text("shell.ifn.root_password_saved"));return;
                 }
                 if(mobile==null)throw new IOException("E_LOGIN");
                 var target=LoomMachine.at(LoomLogin.find(mobile.network(),loginIp));
                 LoomLogin.login(target,(net.minecraft.server.level.ServerPlayer)getPlayer(),mobile.mac(),loginIp,raw);
                 mobile.remember(loginIp);knownHosts=mobile.hosts();enterRemote();router=target.router();pending=null;cancelPlan();closeFile();vm=null;
-                output="LoomShell";openPage(target);report("已登录 root");return;
+                output="LoomShell";openPage(target);report(text("shell.ifn.logged_in_as_root"));return;
             }
             view=null;
             lastCommand = cmd.equals("passwd") ? "passwd" : raw.strip();
             String context = List.of("ls", "cat", "nano", "cd","ping","run","ps","kill").contains(cmd) ? raw.strip() : pair[0];
             report(prompt()+" "+context);
+            if (domain != null && domainCommand(cmd, arg)) return;
             if(mobile!=null && cmd.equals("exit")) {
                 if(remoteConnected) LoomLogin.exit(getPlayer().getUUID());
                 leaveRemote();report("ssh root@<router-ip>");return;
@@ -372,24 +426,24 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                 if ((loginIp >>> 24)==127) throw new IOException("E_NO_SSH_SERVER · localhost");
                 var h=LoomMachine.at(LoomLogin.find(mobile.network(),loginIp));
                 if(!LoomLogin.configured(h))throw new IOException("WAIT_ROOT_SETUP");
-                passwordPrompt=true;report("请输入 root 密码");return;
+                passwordPrompt=true;report(text("shell.ifn.enter_the_root_password"));return;
             }
             if((cmd.equals("ping") || cmd.equals("resolve")) && mobile!=null && !remoteConnected){
                 int ip=com.covalent.ifn.block.DnsServerBlockEntity.resolve(mobile.network(),arg);
-                report(cmd.equals("resolve") ? arg+" → "+DeviceAddress.text(ip) : "收到应答 "+LoomPing.probe(null,mobile.network(),ip));return;
+                report(cmd.equals("resolve") ? arg+" → "+DeviceAddress.text(ip) : text("shell.ifn.reply_from")+LoomPing.probe(null,mobile.network(),ip));return;
             }
             if(mobile!=null && LoomLogin.session(getPlayer().getUUID())==null)throw new IOException("ssh root@<router-ip>");
-            if (cmd.equals("help")) { report("文件：pwd、cd <目录>、ls、cat <路径>、nano <路径>\nLoomScript：run <文件> 运行，ps <作业号> 查看输出，run <文件> publish 发布样板\n网络：resolve <域名>、ping <IPv4 或域名>、firewall list、tunnel list、route list\n全部命令：" + String.join(" ",COMMANDS)); return; }
+            if (cmd.equals("help")) { report(text("shell.ifn.help") + String.join(" ",COMMANDS)); return; }
             var host=machine();
             if (cmd.equals("factory-reset")) {
                 factoryReset(host, arg);
                 return;
             }
             checkSession(host);
-            if(cmd.equals("passwd") && mobile==null && host.canWrite(getPlayer().getUUID())) {
-                setPassword=true;passwordPrompt=true;report("请输入新的 root 密码");return;
+            if(cmd.equals("passwd") && domain==null && mobile==null && host.canWrite(getPlayer().getUUID())) {
+                setPassword=true;passwordPrompt=true;report(text("shell.ifn.enter_a_new_root_password"));return;
             }
-            if(!LoomLogin.configured(host))throw new IOException("首次启动，请工厂所有者在本地输入 passwd 设置 root 密码");
+            if(domain == null && !LoomLogin.configured(host))throw new IOException(text("shell.ifn.owner_setup"));
             if (cmd.startsWith("$") || arg.contains("$")) {
                 var env = new MpmEnvironment(host);
                 cmd = env.expand(pair[0]).toLowerCase(Locale.ROOT);
@@ -406,10 +460,10 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                         report("MPM · " + packageIndex.size());
                         for (int i=0; i<packageIndex.size(); i++) report("@" + (i+1) + "  " + packageIndex.get(i));
                     } else if (arg.equalsIgnoreCase("list") && !packageIndex.isEmpty()) {
-                        for (String id : packageIndex) report(MpmRegistry.current().summary(id));
+                        for (String id : packageIndex) report(MpmRegistry.current().summary(id, getPlayer()));
                     } else {
                         var request = arg.split("\\s+", 2);
-                        report(MpmRegistry.current().manage(request.length == 2
+                        report(MpmRegistry.current().manage(getPlayer(), request.length == 2
                                 ? request[0] + " " + MpmRegistry.expandIndex(packageIndex, request[1]) : arg));
                     }
                 }
@@ -419,10 +473,13 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                     int ip=com.covalent.ifn.block.DnsServerBlockEntity.resolve(host.mainGrid(),arg);
                     if((ip >>> 24)!=127 && router.scriptNetwork().gateway(ip)!=null && !DeviceAddress.sameSubnet(ip,com.covalent.ifn.factory.FactoryNumbers.SUBNET,com.covalent.ifn.factory.FactoryNumbers.PREFIX)){
                         ScriptNetworkConfig.resolve(host,ip);
-                        report("收到应答 "+DeviceAddress.text(ip)+" · 路由");
-                    }else report("收到应答 "+LoomPing.probe(host,host.mainGrid(),ip));
+                        report(text("shell.ifn.reply_from")+DeviceAddress.text(ip)+text("shell.ifn.routed"));
+                    }else report(text("shell.ifn.reply_from")+LoomPing.probe(host,host.mainGrid(),ip));
                 }
-                case "firewall","route","tunnel" -> report(router.scriptNetwork().configure(cmd,arg,host,root(host)));
+                case "firewall","route","tunnel" -> {
+                    String result = router.scriptNetwork().configure(cmd,arg,host,root(host));
+                    report(result.isEmpty() ? text("shell.ifn.empty") : result);
+                }
                 case "ps","kill" -> report(ScriptJobs.status(host,arg,cmd.equals("kill"),getPlayer().getUUID(),root(host)));
                 case "top" -> {beforeTop=output;nextTop=0;}
                 case "deps" -> {
@@ -451,15 +508,15 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                     report(power.status());
                 }
                 case "run" -> {
-                    if(arg.isBlank())throw new IOException("run <脚本路径> [publish]");
+                    if(arg.isBlank())throw new IOException(text("shell.ifn.run_script_publish"));
                     int space=arg.lastIndexOf(' ');
                     boolean publishing=space>=0 && arg.substring(space+1).equalsIgnoreCase("publish");
                     String path=resolve(publishing?arg.substring(0,space).strip():arg);
                     if(publishing){
-                        router.loom().publish(host,path,getPlayer());report("已发布 "+path);
+                        router.loom().publish(host,path,getPlayer());report(text("shell.ifn.published")+path);
                     }else{
                         int job=ScriptJobs.start(host,path,read(host.mount(path)),getPlayer().getUUID(),root(host));
-                        report("已启动 LS 作业 "+job+" · ps "+job+" 查看输出");
+                        report(text("shell.ifn.started_ls_job")+job+" · ps "+job+text("shell.ifn.to_view_output"));
                     }
                 }
                 case "unpublish" -> { String path=resolve(arg); router.loom().unpublish(host,path,getPlayer()); report("unpublished "+path); }
@@ -486,10 +543,10 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                     var members = host.panel().bus().members();
                     var devices = members.stream().filter(m -> m.needsAddress()).toList();
                     for (var m : devices) {
-                        String address = m.address() == 0 ? "等待 DHCP" : com.covalent.ifn.net.DeviceAddress.text(m.address());
+                        String address = m.address() == 0 ? text("shell.ifn.awaiting_dhcp") : com.covalent.ifn.net.DeviceAddress.text(m.address());
                         report(address + "  " + m.name());
                     }
-                    report("需地址设备 " + devices.size() + " 台，另有 " + (members.size() - devices.size()) + " 个仅占频道的构件");
+                    report(text("shell.ifn.addressable_devices") + devices.size() + text("shell.ifn.suffix_17") + (members.size() - devices.size()) + text("shell.ifn.channel_only_parts"));
                 }
                 case "inspect" -> {
                     var args=arg.split("\\s+");
@@ -504,7 +561,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                     report(String.join("\n",LoomResources.inspect((ServerLevel)router.getLevel(),pos,side)));
                 }
                 case "resources" -> {
-                    var grid=host.mainGrid();
+                    var grid=domain == null ? host.mainGrid() : domain.network();
                     if(grid==null) throw new IOException("E_NO_NETWORK");
                     var rows=new ArrayList<String>();
                     for(var entry:grid.getStorageService().getCachedInventory()) {
@@ -527,9 +584,12 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                     if(change) {
                         directory=dir;
                         if(remoteConnected) LoomLogin.changeDirectory(getPlayer().getUUID(),dir);
-                    } else report(entries.isEmpty() ? "目录为空" : String.join("  ",entries));
+                    } else report(entries.isEmpty() ? text("shell.ifn.empty_directory") : String.join("  ",entries));
                 }
-                case "cat" -> report(read(host.mount(resolve(arg))));
+                case "cat" -> {
+                    String path = resolve(arg);
+                    report(MpmRegistry.current().displayFile(path, read(host.mount(path)), getPlayer()));
+                }
                 case "nano" -> {
                     String path=resolve(arg);
                     view=null;
@@ -538,30 +598,33 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                     if (m.name().equals("/") || m.volume().isDirectory(m.name())) throw new IOException("E_ISDIR");
                     original=m.volume().read(m.name());
                     if (original!=null && original.length()>12000) throw new IOException("E_EDITOR_SIZE");
-                    edited=m; editedMachine=host.panel().machine(); fileText=original==null?"":original; fileName=path;
+                    edited = m;
+                    editedMachine = host.panel().machine();
+                    fileText = original == null ? "" : MpmRegistry.current().displayFile(path, original, getPlayer());
+                    fileName = path;
                 }
                 case "compute" -> {
                     var inventory=LoomCompute.discover(host.mainGrid());
                     var config=policy(host);
                     var selected=inventory.select(config);
                     var server = getPlayer().getServer();
-                    report("算力来源优先级：" + String.join(" → ", config.order().stream().map(FactoryLoomShellMenu::sourceName).toList())
-                            + "；自动回退：" + (config.fallback() ? "开启" : "关闭"));
+                    report(text("shell.ifn.compute_priority") + String.join(" → ", config.order().stream().map(this::sourceName).toList())
+                            + text("shell.ifn.fallback") + (config.fallback() ? text("shell.ifn.on") : text("shell.ifn.off")));
                     var current = LoomCompute.meter(server, selected);
-                    report(selected.isEmpty() ? "等待算力：当前策略没有可调度的设备。检查主网上行、池连接器或调整来源优先级。"
-                            : "当前来源：" + sourceName(selected.getFirst().route()) + "，" + selected.size() + " 台。"
-                            + "总算力 " + current.capacity() + " CU/t，合成占用 " + current.reserved()
-                            + "，脚本近一秒峰值 " + current.scripts() + " CU/t");
+                    report(selected.isEmpty() ? text("shell.ifn.compute_wait_help")
+                            : text("shell.ifn.selected_source") + sourceName(selected.getFirst().route()) + " · " + selected.size() + text("shell.ifn.devices")
+                            + text("shell.ifn.capacity") + current.capacity() + text("shell.ifn.cu_t_crafting") + current.reserved()
+                            + text("shell.ifn.script_peak_1_s") + current.scripts() + " CU/t");
                     for (var source : inventory.sources().stream().limit(16).toList()) {
                         var meter = LoomCompute.meter(server, List.of(source));
                         String hardware = sourceName(source.kind());
-                        report((source.route().equals("pool") ? "池内 · " : "主网 · ") + hardware
-                                + "　已用/总算力 " + meter.used() + "/" + meter.capacity() + " CU/t"
-                                + "　可调度/总存储 " + source.bytes() + "/" + source.totalBytes() + " B　并行数 " + source.parallel());
+                        report((source.route().equals("pool") ? text("shell.ifn.pool") : text("shell.ifn.main")) + hardware
+                                + text("shell.ifn.used_total") + meter.used() + "/" + meter.capacity() + " CU/t"
+                                + text("shell.ifn.available_total") + source.bytes() + "/" + source.totalBytes() + text("shell.ifn.b_parallelism") + source.parallel());
                     }
-                    if (inventory.sources().size() > 16) report("另有 " + (inventory.sources().size() - 16) + " 台设备");
-                    for (String issue : inventory.unavailable()) report("算力适配器读取失败：" + issue);
-                    report("配置文件 /os/etc/compute.json　单位 CU/t 表示每游戏刻的算力");
+                    if (inventory.sources().size() > 16) report(text("shell.ifn.plus") + (inventory.sources().size() - 16) + text("shell.ifn.devices_36"));
+                    for (String issue : inventory.unavailable()) report(text("shell.ifn.compute_adapter_failed") + issue);
+                    report(text("shell.ifn.compute_settings"));
                 }
                 case "print" -> {
                     if (pending!=null) throw new IOException("E_BUSY");
@@ -585,13 +648,13 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         } catch(IOException ex) { report(hint(ex.getMessage())); }
     }
 
-    private String message(String zh, String en) {
-        return ((net.minecraft.server.level.ServerPlayer)getPlayer()).clientInformation().language().startsWith("zh") ? zh : en;
+    private String text(String key) {
+        return com.covalent.ifn.IfnText.text(getPlayer(), key);
     }
 
     private void factoryReset(LoomMachine host, String arg) throws IOException {
-        if (mobile != null || !host.canWrite(getPlayer().getUUID()))
-            throw new IOException(message("请由工厂所有者在本地终端恢复出厂设置。", "Use the owner's local factory terminal."));
+        if (domain != null || mobile != null || !host.canWrite(getPlayer().getUUID()))
+            throw new IOException(text("shell.ifn.reset.local_only"));
         var slots = host.drive().getInternalInventory();
         var stack = slots.getStackInSlot(0);
         UUID disk = diskId(host);
@@ -603,16 +666,14 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         if (arg.isEmpty()) {
             resetDisk = disk;
             resetMachine = machine;
-            report(message("恢复出厂会擦除 A 盘上的自建文件和设置，清除密码、会话、作业和已发布的样板，重置软件路由与供电策略。B 数据盘保留。确认请输入 factory-reset --confirm。其他命令可取消。",
-                    "Erase custom files and settings on A, credentials, sessions, jobs and published patterns. Reset software routes and power policy. B is preserved. Type factory-reset --confirm to proceed. Any other command cancels."));
+            report(text("shell.ifn.reset.warning"));
             return;
         }
         boolean confirmed = arg.equalsIgnoreCase("--confirm") && disk.equals(resetDisk) && machine.equals(resetMachine);
         resetDisk = null;
         resetMachine = null;
-        if (!confirmed) throw new IOException(message("请先输入 factory-reset，查看当前启动盘的清除范围。", "Run factory-reset first to review the current boot disk."));
-        if (host.router().loom().isBusy()) throw new IOException(message("ME 订单尚未结清。输入 orders 检查订单，完成交付或回收材料后再重试。",
-                "An ME order is outstanding. Check orders, then deliver or recover its contents before retrying."));
+        if (!confirmed) throw new IOException(text("shell.ifn.reset.review"));
+        if (host.router().loom().isBusy()) throw new IOException(text("shell.ifn.reset.busy"));
 
         var server = getPlayer().getServer();
         ShellPageStore.clearLocalPages(ShellPageStore.local(host, getPlayer().getUUID()).getParent());
@@ -639,40 +700,42 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         output = "LoomShell";
         openPage(host);
         LoomLogin.reset(host);
-        report(message("已恢复出厂设置。输入 passwd 为 root 设置新密码。", "Factory settings restored. Run passwd to set a new root password."));
+        report(text("shell.ifn.reset.done"));
     }
 
-    private static String sourceName(String route) {
+    private String sourceName(String route) {
         return switch (route) {
-            case "pool" -> "主网虚拟池";
-            case "neoeco" -> "Neo ECO 计算子系统";
-            case "quantum" -> "量子计算机";
-            case "ae2" -> "AE2 合成 CPU";
+            case "pool" -> text("shell.ifn.main_network_pool");
+            case "neoeco" -> text("shell.ifn.neo_eco_compute_subsystem");
+            case "quantum" -> text("shell.ifn.quantum_computer");
+            case "ae2" -> text("shell.ifn.ae2_crafting_cpu");
             default -> route;
         };
     }
 
-    private static String hint(String error) {
+    private String hint(String error) {
         String help = switch (error) {
-            case "E_COMPUTE_CONFIG" -> "请检查 /os/etc/compute.json 的来源顺序和回退开关";
-            case "E_PATH" -> "路径格式无效。可用绝对路径，也可先 cd /data 再输入文件名";
-            case "E_NOTDIR" -> "这里需要目录，输入的是文件名";
-            case "E_COMMAND" -> "未识别上面的命令。输入 help 查看命令";
-            case "E_NOENT" -> "找不到文件或目录。输入 ls / 或 ls /data 核对名称";
-            case "E_ISDIR" -> "这里需要文件名。输入 ls 查看目录内容";
-            case "E_PERM" -> "权限不足。请使用工厂所有者账户或以 root 远程登录";
-            case "E_DEVICE", "E_NO_DEVICE" -> "找不到设备。输入 devices 查看当前工厂地址";
-            case "E_SIDE" -> "方向可填 up、down、north、south、east 或 west";
-            case "E_NO_MEMORY" -> "可用内存不足。启动 LoomOS 至少需要 2 KiB";
-            case "NO VOLUME A:" -> "请在工厂驱动器 A 槽插入系统盘";
-            case "NO VOLUME B:" -> "请在工厂驱动器 B 槽插入数据盘";
-            case "E_LOGIN" -> "登录失败。请核对 root 口令和连接目标";
-            case "E_NO_ROUTE" -> "无法连接目标工厂。请核对路由器的主网 IP";
-            case "E_JOB_ID" -> "输入 ps 查看本厂可见作业，再输入 ps 加作业号查看输出";
-            case "E_JOB_LIMIT" -> "作业数量已满。用 ps 查找作业，kill 加作业号可停止";
-            case "E_ROUTE_LOOP" -> "路由形成了环路。用 route list 检查各工厂的下一跳";
-            case "E_HOP_LIMIT" -> "路由超过八跳。请检查目的地址与下一跳";
-            case "E_BUSY" -> "已有请求正在执行。可等待完成或输入 cancel";
+            case "E_IP" -> text("shell.ifn.invalid_ip");
+            case "E_NO_NETWORK" -> text("shell.ifn.offline");
+            case "E_COMPUTE_CONFIG" -> text("shell.ifn.check_compute");
+            case "E_PATH" -> text("shell.ifn.invalid_path");
+            case "E_NOTDIR" -> text("shell.ifn.expected_a_directory_got_a_file");
+            case "E_COMMAND" -> text("shell.ifn.unknown_command_type_help_for_a_list");
+            case "E_NOENT" -> text("shell.ifn.file_missing");
+            case "E_ISDIR" -> text("shell.ifn.expected_a_file_use_ls_to_list_the_directory");
+            case "E_PERM" -> text("shell.ifn.access_denied");
+            case "E_DEVICE", "E_NO_DEVICE" -> text("shell.ifn.device_missing");
+            case "E_SIDE" -> text("shell.ifn.use_up_down_north_south_east_or_west");
+            case "E_NO_MEMORY" -> text("shell.ifn.low_memory");
+            case "NO VOLUME A:" -> text("shell.ifn.insert_a_system_disk_into_drive_slot_a");
+            case "NO VOLUME B:" -> text("shell.ifn.insert_a_data_disk_into_drive_slot_b");
+            case "E_LOGIN" -> text("shell.ifn.login_failed");
+            case "E_NO_ROUTE" -> text("shell.ifn.factory_unreachable");
+            case "E_JOB_ID" -> text("shell.ifn.run_ps_to_list_jobs_then_ps_id_for_output");
+            case "E_JOB_LIMIT" -> text("shell.ifn.job_limit");
+            case "E_ROUTE_LOOP" -> text("shell.ifn.route_loop");
+            case "E_HOP_LIMIT" -> text("shell.ifn.hop_limit");
+            case "E_BUSY" -> text("shell.ifn.a_request_is_in_progress_wait_or_type_cancel");
             default -> "";
         };
         return help.isEmpty() ? error : error + "  " + help;
@@ -682,7 +745,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         if (preview!=null) { preview.result().cancel(true); preview=null; }
     }
 
-    private static void scriptDeps(LoomMachine host,String path,Set<String> seen,List<String> rows)throws IOException{
+    private void scriptDeps(LoomMachine host,String path,Set<String> seen,List<String> rows)throws IOException{
         if(!seen.add(path))return;
         if (path.startsWith("/os/lib/mpm/") && MpmRegistry.current().index().stream().anyMatch(k -> path.equals("/os/lib/mpm/" + k + ".mpm"))) {
             rows.add(path + " · MPM");
@@ -691,7 +754,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         if(seen.size()>32)throw new IOException("E_MODULE_LIMIT");
         try{
             var imports=LoomScript.imports(read(host.mount(path)));
-            rows.add(path+" → "+(imports.isEmpty()?"（无依赖）":String.join(", ",imports)));
+            rows.add(path+" → "+(imports.isEmpty()?text("shell.ifn.no_dependencies"):String.join(", ",imports)));
             for(String entry:imports)if(entry.startsWith("/"))scriptDeps(host,entry,seen,rows);
         }catch(LoomScript.Fault fault){throw new IOException(fault.getMessage());}
     }
@@ -731,11 +794,11 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     public void broadcastChanges() {
         if(isServerSide()&&beforeTop!=null && getPlayer().getServer().getTickCount()>=nextTop){
             nextTop=getPlayer().getServer().getTickCount()+20;
-            try{var host=machine();output="LS 作业 · 输入 q 退出\n"+ScriptJobs.status(host,"",false,getPlayer().getUUID(),root(host));}
+            try{var host=machine();output=text("shell.ifn.ls_jobs_q_to_exit_n")+ScriptJobs.status(host,"",false,getPlayer().getUUID(),root(host));}
             catch(IOException e){output=beforeTop;beforeTop=null;report(hint(e.getMessage()));}
         }
         if (isServerSide() && remoteConnected && LoomLogin.session(getPlayer().getUUID())==null) {
-            leaveRemote(); report("远程会话已结束");
+            leaveRemote(); report(text("shell.ifn.remote_session_ended"));
         }
         if(isServerSide() && mobile!=null && getPlayer().getServer().getTickCount()%100==0)mobile.lease(mobile.network());
         if (isServerSide() && preview!=null) pollPlan();
@@ -751,7 +814,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                         var sources=LoomCompute.discover(host.mainGrid()).select(policy(host));
                         if (sources.isEmpty()) {
                             checkAfter=now+20;
-                            if (!output.endsWith("等待可用算力")) report("WAIT_COMPUTE · 等待可用算力");
+                            if (!output.endsWith(text("shell.ifn.waiting_for_compute"))) report(text("shell.ifn.wait_compute_waiting_for_compute"));
                         }
                         due-=LoomBudget.spend(level.getServer(),sources,due);
                         if (due==0) {
@@ -781,7 +844,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             if (fileName.equals("/os/etc/compute.json")) LoomCompute.Policy.parse(text);
             m.volume().save(m.name(),text);
             original=text; fileText=text;
-            report("已保存 "+fileName);
+            report(text("shell.ifn.saved")+fileName);
         } catch(IOException ex) { report(hint(ex.getMessage())); }
     }
 }

@@ -52,16 +52,35 @@ public final class LoomLogin {
         if(saved.length!=48 || !MessageDigest.isEqual(hash(password,Arrays.copyOf(saved,16)),Arrays.copyOfRange(saved,16,48)))throw new IOException("E_LOGIN");
         sessions.put(p.getUUID(),new Session(m.panel().machine(),terminal,ip,"/", new net.minecraft.nbt.CompoundTag()));
     }
-    public static FactoryRouterBlockEntity find(IGrid grid,int ip)throws IOException{
-        if(grid==null || ip==0)throw new IOException("E_NO_ROUTE");
-        var all=new LinkedHashSet<>(grid.getMachines(FactoryRouterBlockEntity.class));
-        for(var head:grid.getMachines(com.covalent.ifn.pool.PoolControllerBlockEntity.class)) for(var c:head.loadedConnectors())
-            if(c.onlineInPool()) for(var r:c.subnet().getMachines(FactoryRouterBlockEntity.class))if(c.admits(r.getMainNode().getNode()))all.add(r);
-        FactoryRouterBlockEntity found=null;
-        for(var r:all)if(r.getMainNode().isActive() && r.getData(IfnAttachments.DEVICE_ADDRESS).address()==ip) {
-            if(found!=null)throw new IOException("E_IP_CONFLICT");found=r;
+    public static Map<FactoryRouterBlockEntity,IGrid> factories(IGrid grid) {
+        var result = new LinkedHashMap<FactoryRouterBlockEntity,IGrid>();
+        for (var segment : com.covalent.ifn.net.NetworkTopology.reachable(grid)) {
+            for (var router : segment.getMachines(FactoryRouterBlockEntity.class))
+                if (router.getMainNode().isActive() && !com.covalent.ifn.factory.ChannelGate.blocksWork(router.getMainNode().getNode()))
+                    result.put(router, segment);
+            for (var head : segment.getMachines(com.covalent.ifn.pool.PoolControllerBlockEntity.class))
+                for (var connector : head.loadedConnectors()) {
+                    if (!connector.onlineInPool()) continue;
+                    for (var router : connector.subnet().getMachines(FactoryRouterBlockEntity.class))
+                        if (router.getMainNode().isActive() && connector.admits(router.getMainNode().getNode()))
+                            result.put(router, segment);
+                }
         }
-        if(found==null)throw new IOException("E_NO_ROUTE");return found;
+        return result;
+    }
+
+    public static FactoryRouterBlockEntity find(IGrid grid, int ip) throws IOException {
+        if (grid == null || ip == 0) throw new IOException("E_NO_ROUTE");
+        var all = factories(grid);
+        FactoryRouterBlockEntity found = null;
+        for (var router : all.keySet()) {
+            if (router.getData(IfnAttachments.DEVICE_ADDRESS).address() != ip) continue;
+            if (found != null) throw new IOException("E_IP_CONFLICT");
+            found = router;
+        }
+        if (found == null || !com.covalent.ifn.net.NetworkTopology.forward(grid, all.get(found),
+                com.covalent.ifn.net.NetworkIdentity.mac(found), ip)) throw new IOException("E_NO_ROUTE");
+        return found;
     }
     public static Session session(UUID player){return sessions.get(player);}
     public static void changeDirectory(UUID player,String directory){

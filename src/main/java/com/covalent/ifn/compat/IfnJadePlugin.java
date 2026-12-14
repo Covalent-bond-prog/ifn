@@ -83,28 +83,28 @@ public class IfnJadePlugin implements IWailaPlugin {
             if (data.contains("deviceState")) tooltip.add(DeviceStatus.component(data), STATE);
             if (data.getBoolean("factoryFloor")) {
                 tooltip.add(Component.literal(data.contains("factoryProblem")
-                        ? data.getString("factoryProblem") : "工厂地板 " + data.getInt("factorySide") + "×" + data.getInt("factorySide")));
+                        ? data.getString("factoryProblem") : Component.translatable("jade.ifn.factory_floor").getString() + data.getInt("factorySide") + "×" + data.getInt("factorySide")));
             } else if (data.getBoolean("factory")) {
-                tooltip.add(Component.literal(data.getBoolean("factoryFormed") ? "集成工厂：已成型" : "集成工厂：未成型"));
+                tooltip.add(Component.literal(data.getBoolean("factoryFormed") ? Component.translatable("jade.ifn.factory_formed").getString() : Component.translatable("jade.ifn.factory_incomplete").getString()));
             }
-            if (data.contains("machine")) tooltip.add(Component.literal("机器 " + data.getString("machine")));
+            if (data.contains("machine")) tooltip.add(Component.literal(Component.translatable("jade.ifn.machines").getString() + data.getString("machine")));
             if (data.getBoolean("factoryCable") || data.getBoolean("plainCable")) {
                 if (data.getBoolean("plainCable") && !data.getBoolean("aeChannelTooltip"))
-                    tooltip.add(Component.literal("频道 " + data.getInt("usedChannels") + " / " + data.getInt("maxChannels")), CABLE);
-                if (data.contains("cableController")) tooltip.add(Component.literal("工厂控制器 " +
-                        (data.getString("cableController").isEmpty() ? "未绑定" : data.getString("cableController"))), CABLE);
-                if (data.contains("cableRemaining")) tooltip.add(Component.literal("剩余频道 " + data.getInt("cableRemaining")));
-                if (data.contains("rootPos")) tooltip.add(Component.literal("根服务器 " +
+                    tooltip.add(Component.literal(Component.translatable("jade.ifn.channels").getString() + data.getInt("usedChannels") + " / " + data.getInt("maxChannels")), CABLE);
+                if (data.contains("cableController")) tooltip.add(Component.literal(Component.translatable("jade.ifn.factory_controller").getString() +
+                        (data.getString("cableController").isEmpty() ? Component.translatable("jade.ifn.unbound").getString() : data.getString("cableController"))), CABLE);
+                if (data.contains("cableRemaining")) tooltip.add(Component.literal(Component.translatable("jade.ifn.free_channels").getString() + data.getInt("cableRemaining")));
+                if (data.contains("rootPos")) tooltip.add(Component.literal(Component.translatable("jade.ifn.root_server").getString() +
                         net.minecraft.core.BlockPos.of(data.getLong("rootPos")).toShortString()));
             }
             if (data.contains("clusterFormed")) tooltip.add(Component.literal(
-                    data.getBoolean("clusterFormed") ? "多方块结构：已成型" : "多方块结构：未成型"));
-            if (data.contains("clusterPos")) tooltip.add(Component.literal("结构入口 " + data.getString("clusterPos")));
-            if (data.contains("clusterIp")) tooltip.add(Component.literal("入口 IP " + data.getString("clusterIp")));
+                    data.getBoolean("clusterFormed") ? Component.translatable("jade.ifn.multiblock_formed").getString() : Component.translatable("jade.ifn.multiblock_incomplete").getString()));
+            if (data.contains("clusterPos")) tooltip.add(Component.literal(Component.translatable("jade.ifn.access_point").getString() + data.getString("clusterPos")));
+            if (data.contains("clusterIp")) tooltip.add(Component.literal(Component.translatable("jade.ifn.entry_ip").getString() + data.getString("clusterIp")));
             if (data.getBoolean("factoryDevice")) {
                 if (!data.getString("factoryAddr").isEmpty())
                     tooltip.add(Component.translatable("ifn.jade.bus.address", data.getString("factoryAddr")));
-                if (data.contains("factoryCoreAddr")) tooltip.add(Component.literal("核心 IP " + data.getString("factoryCoreAddr")));
+                if (data.contains("factoryCoreAddr")) tooltip.add(Component.literal(Component.translatable("jade.ifn.core_ip").getString() + data.getString("factoryCoreAddr")));
                 tooltip.add(Component.translatable("ifn.jade.bus.role", roleText(data.getString("factoryRole"))));
                 if ("controller".equals(data.getString("factoryRole")))
                     tooltip.add(Component.translatable("ifn.jade.bus.controller", data.getInt("fbusChannels")));
@@ -122,20 +122,20 @@ public class IfnJadePlugin implements IWailaPlugin {
                     tooltip.add(Component.translatable("ifn.jade.bus.channels", data.getInt("fbusChannelsUsed"), data.getInt("fbusChannels")));
                     tooltip.add(Component.translatable("ifn.jade.bus.slots", data.getInt("fbusSlotsUsed"), data.getInt("fbusRouterSlots")));
                     if (data.getBoolean("fbusOverflow")) tooltip.add(Component.translatable("ifn.jade.bus.overflow"));
-                    tooltip.add(Component.literal("地板 " + data.getInt("fside") + "×" + data.getInt("fside")));
+                    tooltip.add(Component.literal(Component.translatable("jade.ifn.floor").getString() + data.getInt("fside") + "×" + data.getInt("fside")));
                 }
             }
             if (data.getBoolean("poolController")) {
-                tooltip.add(Component.literal("卡槽 " + data.getInt("poolSlotsFilled") + "/9 · 在线连接器 "
+                tooltip.add(Component.literal(Component.translatable("jade.ifn.slots").getString() + data.getInt("poolSlotsFilled") + Component.translatable("jade.ifn.9_online_connectors").getString()
                         + data.getInt("poolConnected") + "/" + data.getInt("poolConnectors")));
             }
             if (data.getBoolean("poolConnector") || data.getBoolean("pooledDevice")) {
-                if (data.contains("poolControllerPos")) tooltip.add(Component.literal("池头 " + data.getString("poolControllerPos")));
+                if (data.contains("poolControllerPos")) tooltip.add(Component.literal(Component.translatable("jade.ifn.pool_head").getString() + data.getString("poolControllerPos")));
                 if (data.getBoolean("poolConnector")) tooltip.add(Component.translatable("gui.ifn.pool.state." + data.getString("poolReason")));
-                else tooltip.add(Component.literal(data.getBoolean("pooledDeviceInPool") ? "已计入池" : "未计入池"));
-                if (!data.getString("poolSharedIp").isEmpty()) tooltip.add(Component.literal("共享池 IP " + data.getString("poolSharedIp")));
+                else tooltip.add(Component.literal(data.getBoolean("pooledDeviceInPool") ? Component.translatable("jade.ifn.in_pool").getString() : Component.translatable("jade.ifn.outside_pool").getString()));
+                if (!data.getString("poolSharedIp").isEmpty()) tooltip.add(Component.literal(Component.translatable("jade.ifn.shared_pool_ip").getString() + data.getString("poolSharedIp")));
             }
-            if (data.contains("controllerIp")) tooltip.add(Component.literal("根服务器 IP " + data.getString("controllerIp")));
+            if (data.contains("controllerIp")) tooltip.add(Component.literal(Component.translatable("jade.ifn.root_server_ip").getString() + data.getString("controllerIp")));
             else if (data.getBoolean("addressingEnabled") && data.contains("ip")
                     && (!data.getBoolean("pooledDevice") || data.getBoolean("factoryRouter")))
                 tooltip.add(Component.translatable("ifn.jade.ip", data.getString("ip")));
@@ -145,24 +145,24 @@ public class IfnJadePlugin implements IWailaPlugin {
                     data.getInt("leases"), data.getInt("capacity") <= 0 ? "∞" : data.getInt("capacity")));
             if (data.getBoolean("dhcpStats")) {
                 tooltip.add(Component.translatable(data.getBoolean("dhcpFactory") ? "ifn.jade.dhcp.factory" : "ifn.jade.dhcp"));
-                tooltip.add(Component.literal("地址池 " + data.getString("dhcpPools")));
-                tooltip.add(Component.literal((data.getBoolean("dhcpFactory") ? "动态租约 " : "根服务器租约 ") + data.getInt("dhcpLeases")));
+                tooltip.add(Component.literal(Component.translatable("jade.ifn.address_pools").getString() + data.getString("dhcpPools")));
+                tooltip.add(Component.literal((data.getBoolean("dhcpFactory") ? Component.translatable("jade.ifn.dynamic_leases").getString() : Component.translatable("jade.ifn.root_leases").getString()) + data.getInt("dhcpLeases")));
             }
             if (!IfnConfig.debugTooltips() || !data.getBoolean("node") || data.getBoolean("factoryDevice")) return;
             tooltip.add(Component.translatable("ifn.jade.channel",
-                    data.getBoolean("needsChannel") ? "需要" : "不需要", data.getBoolean("channel") ? "已满足" : "未满足"));
+                    data.getBoolean("needsChannel") ? Component.translatable("jade.ifn.required").getString() : Component.translatable("jade.ifn.optional").getString(), data.getBoolean("channel") ? Component.translatable("jade.ifn.granted").getString() : Component.translatable("jade.ifn.missing").getString()));
             if (data.contains("deny")) tooltip.add(Component.translatable("ifn.jade.deny." + data.getString("deny")));
         }
 
         private static String roleText(String role) {
             return switch (role) {
-                case "controller" -> "控制器";
-                case "drive" -> "驱动器";
-                case "memory" -> "内存插槽";
-                case "dhcp" -> "自动分配地址服务器";
-                case "energy_in" -> "能源输入仓";
-                case "energy_out" -> "能源输出仓";
-                default -> "工厂设备";
+                case "controller" -> Component.translatable("jade.ifn.controller").getString();
+                case "drive" -> Component.translatable("jade.ifn.drive").getString();
+                case "memory" -> Component.translatable("jade.ifn.memory_slot").getString();
+                case "dhcp" -> Component.translatable("jade.ifn.dhcp_server").getString();
+                case "energy_in" -> Component.translatable("jade.ifn.energy_input_hatch").getString();
+                case "energy_out" -> Component.translatable("jade.ifn.energy_output_hatch").getString();
+                default -> Component.translatable("jade.ifn.factory_device").getString();
             };
         }
 

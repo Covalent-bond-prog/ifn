@@ -80,6 +80,6 @@ public final class FactoryBusStorage implements MEStorage {
 
     @Override
     public Component getDescription() {
-        return Component.literal("集成工厂总线");
+        return Component.translatable("storage.ifn.factory_bus");
     }
 }

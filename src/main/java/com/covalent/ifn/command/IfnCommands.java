@@ -57,24 +57,24 @@ public final class IfnCommands {
                             try {
                                 DeviceAddress.parse(value);
                             } catch (IllegalArgumentException e) {
-                                source.sendFailure(Component.literal("[IFN] " + e.getMessage()));
+                                source.sendFailure(Component.literal("[IFN] " + com.covalent.ifn.IfnText.text(source.getPlayer(), e.getMessage())));
                                 return 0;
                             }
                             ServerPlayer player = source.getPlayerOrException();
                             ItemStack stack = player.getMainHandItem();
                             if (!(stack.getItem() instanceof NetworkToolItem)) {
-                                source.sendFailure(Component.literal("[IFN] 主手要拿着网络调配工具"));
+                                source.sendFailure(Component.literal(com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.hold_configurator")));
                                 return 0;
                             }
                             NetworkToolItem.writePending(stack, value);
-                            source.sendSuccess(() -> Component.literal("[IFN] 待分配地址 " + value), false);
+                            source.sendSuccess(() -> Component.literal(com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.ifn_pending_ip") + value), false);
                             return 1;
                         })))
                 .then(Commands.literal("info").executes(ctx -> {
                     CommandSourceStack source = ctx.getSource();
                     BlockPos pos = targeted(source);
                     if (pos == null) {
-                        source.sendFailure(Component.literal("[IFN] 先看向一个方块"));
+                        source.sendFailure(Component.literal(com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.ifn_look_at_a_block")));
                         return 0;
                     }
                     BlockEntity be = source.getLevel().getBlockEntity(pos);
@@ -91,12 +91,12 @@ public final class IfnCommands {
                     CommandSourceStack source = ctx.getSource();
                     BlockPos pos = targeted(source);
                     if (pos == null) {
-                        source.sendFailure(Component.literal("[IFN] 先看向一个方块"));
+                        source.sendFailure(Component.literal(com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.ifn_look_at_a_block")));
                         return 0;
                     }
                     var root = RootServerDetector.findRootAround(source.getLevel(), pos);
                     if (root == null) {
-                        source.sendFailure(Component.literal("[IFN] 这里没有根服务器网络"));
+                        source.sendFailure(Component.literal(com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.ifn_no_root_server_on_this_network")));
                         return 0;
                     }
                     source.sendSuccess(() -> Component.literal("[IFN] leases " + root.leaseCount()), false);
@@ -115,44 +115,44 @@ public final class IfnCommands {
                     CommandSourceStack source = ctx.getSource();
                     BlockPos pos = targeted(source);
                     if (pos == null) {
-                        source.sendFailure(Component.literal("[IFN] 先看向一个方块"));
+                        source.sendFailure(Component.literal(com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.ifn_look_at_a_block")));
                         return 0;
                     }
                     ServerLevel level = source.getLevel();
                     BlockEntity be = level.getBlockEntity(pos);
                     if (be == null) {
-                        source.sendFailure(Component.literal("[IFN] 这个方块没有方块实体"));
+                        source.sendFailure(Component.literal(com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.ifn_no_block_entity_here")));
                         return 0;
                     }
                     DeviceAddress address = be.getData(IfnAttachments.DEVICE_ADDRESS);
                     source.sendSuccess(() -> Component.literal("[IFN] " + pos.toShortString()
-                            + " 地址=" + (address.present() ? address.ipText() + " 唯一地址=" + address.macText() : "无")), false);
+                            + com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.ip") + (address.present() ? address.ipText() + com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.mac") + address.macText() : com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.none"))), false);
 
                     IGridNode node = nodeOf(level, pos);
                     if (node == null) {
-                        source.sendSuccess(() -> Component.literal("[IFN] 这个方块没有网络节点"), false);
+                        source.sendSuccess(() -> Component.literal(com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.ifn_no_grid_node_here")), false);
                         return 1;
                     }
                     IGrid grid = node.getGrid();
                     if (grid == null) {
-                        source.sendSuccess(() -> Component.literal("[IFN] 这个节点还没接入任何网络"), false);
+                        source.sendSuccess(() -> Component.literal(com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.ifn_node_disconnected")), false);
                         return 1;
                     }
                     var authorities = ChannelGate.authorities(grid);
-                    source.sendSuccess(() -> Component.literal("[IFN] 网络节点 " + grid.size()
-                            + " 个，能发地址的设备 " + authorities.size() + " 个"), false);
+                    source.sendSuccess(() -> Component.literal(com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.ifn_nodes") + grid.size()
+                            + com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.address_authorities") + authorities.size() + com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.total")), false);
                     for (var authority : authorities) {
-                        source.sendSuccess(() -> Component.literal("[IFN]   " + authority.displayName()
+                        source.sendSuccess(() -> Component.literal("[IFN]   " + authority.displayName(source.getPlayer())
                                 + " " + DeviceAddress.text(authority.subnet()) + "/" + authority.prefixLength()
-                                + " 已分配 " + authority.leases().size()), false);
+                                + com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.leases") + authority.leases().size()), false);
                     }
                     ChannelGate.Deny deny = node instanceof GridNode gn ? ChannelGate.reason(gn) : ChannelGate.Deny.NONE;
-                    source.sendSuccess(() -> Component.literal("[IFN] 要频道=" + node.hasFlag(GridFlags.REQUIRE_CHANNEL)
-                            + " 满足频道=" + node.meetsChannelRequirements()
-                            + " 活跃=" + node.isActive()
-                            + " 在线=" + node.isOnline()
-                            + " 有电=" + node.isPowered()
-                            + " 准入=" + deny), false);
+                    source.sendSuccess(() -> Component.literal(com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.ifn_requires_channel") + node.hasFlag(GridFlags.REQUIRE_CHANNEL)
+                            + com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.granted") + node.meetsChannelRequirements()
+                            + com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.active") + node.isActive()
+                            + com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.online") + node.isOnline()
+                            + com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.powered") + node.isPowered()
+                            + com.covalent.ifn.IfnText.text(source.getPlayer(), "commands.ifn.admitted") + deny), false);
                     return 1;
                 })));
     }

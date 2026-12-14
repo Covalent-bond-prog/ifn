@@ -227,7 +227,15 @@ public final class NetInfoBuilder {
             data.putString("gateway", DeviceAddress.text(address.gateway()));
 
         }
-        if (be instanceof AddressAuthority authority) appendAuthority(data, authority);
+        if (be instanceof com.covalent.ifn.block.NetworkRouterBlockEntity router) {
+            if (router.routing()) appendAuthority(data, router);
+            data.putBoolean("routing", router.routing());
+            data.putInt("lanUsed", router.downstreamChannels());
+            data.putInt("lanCapacity", router.capacity() + (router.wireless() ? 2 : 0));
+            if (router.wireless()) data.putInt("radius", router.radius());
+        } else if (be instanceof AddressAuthority authority) appendAuthority(data, authority);
+        if (be.hasData(IfnAttachments.WIRELESS) && be.getData(IfnAttachments.WIRELESS))
+            data.putBoolean("wirelessConnected", WirelessLinks.connected(be));
         if (node == null || grid == null) {
             if (!data.contains("deviceState") && !cable && be instanceof IInWorldGridNodeHost)
                 data.putString("deviceState", DeviceStatus.OFFLINE.key());
@@ -269,7 +277,7 @@ public final class NetInfoBuilder {
             }
         }
         var effective = NetworkIdentity.owner(be, node) == be || entry == null ? node : entry;
-        boolean addressingEnabled = root != null || ChannelGate.isForced();
+        boolean addressingEnabled = ChannelGate.addressingEnabled(grid);
         boolean needsAddress = addressingEnabled && ChannelGate.addressEndpoint(effective);
         boolean addressed = address.present();
         boolean uplink = !data.contains("clusterFormed") || data.getBoolean("clusterFormed");
@@ -294,7 +302,7 @@ public final class NetInfoBuilder {
             }
             if (be instanceof FactoryRouterBlockEntity) addressed &= data.contains("ip");
         } else if (be instanceof PoolControllerBlockEntity) {
-            uplink &= root != null;
+            uplink &= NetworkTopology.connected(grid);
         }
         data.putBoolean("addressingEnabled", addressingEnabled);
         int owners = addressingEnabled && address.present() ? ChannelGate.addressOwners(addressGrid, address.address()) : 0;
@@ -315,7 +323,7 @@ public final class NetInfoBuilder {
         data.putBoolean("authority", true);
         data.putString("subnet", DeviceAddress.text(authority.subnet()) + "/" + authority.prefixLength());
         data.putInt("leases", authority.leases().size());
-        data.putInt("capacity", authority.capacity());
+
     }
 
     private static void appendFactory(CompoundTag data, FactoryBus bus, BlockPos pos, BlockEntity be, IGridNode node) {
