@@ -6,6 +6,7 @@ import appeng.client.gui.style.PaletteColor;
 import appeng.client.gui.style.ScreenStyle;
 import appeng.client.gui.widgets.AETextField;
 import appeng.client.gui.widgets.IconButton;
+import com.covalent.ifn.item.NetworkToolItem;
 import com.covalent.ifn.menu.DhcpMenu;
 import com.covalent.ifn.net.AskDhcpPayload;
 import com.covalent.ifn.net.DeviceAddress;
@@ -55,6 +56,7 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
     private final Map<Page, Integer> scrolls = new EnumMap<>(Page.class);
     private final List<ModeButton> modeButtons = new ArrayList<>();
     private final List<AbstractWidget> rowWidgets = new ArrayList<>();
+    private final Inventory inventory;
 
     private Page page = Page.POOL;
     private String subnet = "";
@@ -84,6 +86,7 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
 
     public DhcpScreen(DhcpMenu menu, Inventory playerInventory, Component title, ScreenStyle style) {
         super(menu, playerInventory, title, style);
+        inventory = playerInventory;
         current = this;
 
         for (Page value : Page.values()) {
@@ -173,6 +176,10 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
             int base = DeviceAddress.parse(subnet.split("/")[0]);
             int start = getMenu().getHost().isFactoryModule() ? 7 : 100;
             list.add(new String[]{DeviceAddress.text(base | start), DeviceAddress.text(base | 254)});
+        } else if (page == Page.RESERVE) {
+            var addresses = NetworkToolItem.savedMacs(inventory);
+            list.add(new String[]{"", addresses.isEmpty() ? "" : addresses.getFirst()});
+            if (addresses.size() > 1) showNotice(Component.translatable("gui.ifn.dhcp.cycle_mac").getString(), false);
         } else {
             list.add(page == Page.EXCLUDE ? new String[]{""} : new String[]{"", ""});
         }
@@ -431,6 +438,17 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY != 0 && page == Page.RESERVE) {
+            for (var widget : rowWidgets) {
+                if (!(widget instanceof AETextField field) || !field.isMouseOver(mouseX, mouseY)) continue;
+                var addresses = NetworkToolItem.savedMacs(inventory);
+                if (addresses.size() < 2) break;
+                int index = addresses.indexOf(field.getValue().trim().toUpperCase(java.util.Locale.ROOT));
+                int next = index < 0 ? 0 : Math.floorMod(index - (int) Math.signum(scrollY), addresses.size());
+                field.setValue(addresses.get(next));
+                return true;
+            }
+        }
         if (scrollY != 0 && inList(mouseX, mouseY)) {
             List<String[]> list = rows.get(page);
             int maxScroll = Math.max(0, list.size() - VISIBLE_ROWS);

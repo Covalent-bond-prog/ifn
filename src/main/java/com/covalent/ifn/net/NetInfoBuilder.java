@@ -45,6 +45,32 @@ public final class NetInfoBuilder {
         return build(level, pos, BLOCK);
     }
 
+    public static long targetMac(Level level, BlockPos pos, Vec3 hit) {
+        BlockEntity be = level.getBlockEntity(pos);
+        if (be == null) return 0;
+        int part = selectedPart(be, hit);
+        if (part == FACADE) return 0;
+        var node = nodeOf(be, part);
+        if (isCable(be, node)) return 0;
+        var state = be.getBlockState();
+        var formed = com.covalent.ifn.factory.FactoryPartBlock.FORMED;
+        var bus = state.hasProperty(formed) && state.getValue(formed)
+                ? FactoryBus.of(level, pos) : FactoryBus.atDevice(level, pos);
+        boolean factory = bus != null && bus.memberAt(pos) != null;
+        long mac = deviceMac(be, node, factory);
+        return mac == 0 ? NetworkIdentity.existing(be) : mac;
+    }
+
+    private static boolean isCable(BlockEntity be, IGridNode node) {
+        return be instanceof IPartHost && (node == null || node.getOwner() instanceof appeng.api.implementations.parts.ICablePart);
+    }
+
+    private static long deviceMac(BlockEntity be, IGridNode node, boolean factory) {
+        if (!factory && node == null && !(be instanceof IInWorldGridNodeHost)) return 0;
+        var identity = NetworkIdentity.owner(be, node);
+        return factory ? NetworkIdentity.factoryMac(identity) : NetworkIdentity.mac(identity);
+    }
+
     public static CompoundTag build(Level level, BlockPos pos, int part) {
         CompoundTag data = new CompoundTag();
         data.putInt("targetPart", part);
@@ -101,7 +127,7 @@ public final class NetInfoBuilder {
             return data;
         IGridNode node = nodeOf(be, part);
         var grid = node == null ? null : node.getGrid();
-        boolean cable = be instanceof IPartHost && (node == null || node.getOwner() instanceof appeng.api.implementations.parts.ICablePart);
+        boolean cable = isCable(be, node);
         if (cable) {
             data.putBoolean("plainCable", true);
             data.putBoolean("aeChannelTooltip", be instanceof IPartHost host
@@ -189,11 +215,8 @@ public final class NetInfoBuilder {
         if (!cable) {
             var bus = data.getBoolean("factoryFormed") ? FactoryBus.of(level, pos) : FactoryBus.atDevice(level, pos);
             appendFactory(data, bus, pos, be, node);
-        }
-        if (!cable && (data.getBoolean("factoryDevice") || node != null || be instanceof IInWorldGridNodeHost)) {
-            var identity = NetworkIdentity.owner(be, node);
-            long mac = data.getBoolean("factoryDevice") ? NetworkIdentity.factoryMac(identity) : NetworkIdentity.mac(identity);
-            data.putString("mac", DeviceAddress.macText(mac));
+            long mac = deviceMac(be, node, data.getBoolean("factoryDevice"));
+            if (mac != 0) data.putString("mac", DeviceAddress.macText(mac));
         }
         if (data.getBoolean("factoryDevice")) return data;
 

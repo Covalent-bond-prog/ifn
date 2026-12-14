@@ -96,7 +96,7 @@ public final class IfnItems {
     public static final Supplier<Item> IP_CONFIGURATOR = simple("ip_configurator");
     public static final Supplier<Item> WIRELESS_TERMINAL = track(ITEMS.register("wireless_terminal",com.covalent.ifn.item.FactoryWirelessTerminal::new));
     public static final Supplier<Item> NETWORK_TOOL = track(ITEMS.register("network_tool",
-            () -> new NetworkToolItem(new Item.Properties())));
+            () -> new NetworkToolItem(new Item.Properties().stacksTo(1))));
     public static final Supplier<Item> NETWORK_GOGGLES = track(ITEMS.register("network_goggles",
             () -> new NetworkGogglesItem(new Item.Properties().stacksTo(1))));
 

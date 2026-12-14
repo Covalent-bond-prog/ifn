@@ -1,3 +1,17 @@
+# IFN 0.4.2 · 网络调配工具 / Network Configurator
+
+## 中文
+
+1. 主手持网络调配工具，蹲下滚动滚轮切换 IP 配置、扳手和 MAC 存储。悬停可查看模式、待分配地址和已记录的 MAC。
+2. MAC 存储模式下蹲下右键读取设备地址。两种 DHCP 界面新增保留时按背包顺序自动填入 MAC，在输入框上滚动滚轮可切换。
+3. 扳手拆下的设备显示保留的 MAC。记录池连接器的 ME 内存卡显示连接器类型、池位、坐标、维度和已保存的 MAC。
+
+## English
+
+1. Sneak and scroll with the Network Configurator in your main hand to switch between IP configuration, wrench and MAC storage. Hover to see its mode, pending address and saved MAC.
+2. Sneak-right-click in MAC storage mode to record a device address. Both DHCP screens prefill new reservations in inventory order. Scroll over the MAC field to cycle through saved addresses.
+3. Dismantled devices display their retained MAC. ME Memory Cards show the linked connector type, capacity, position, dimension and saved MAC when available.
+
 # IFN 0.4.1 · DHCP 租约与设备身份 / DHCP leases and device identity
 
 ## 中文

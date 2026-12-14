@@ -8,6 +8,7 @@ import com.covalent.ifn.block.DhcpBlockEntity;
 import com.covalent.ifn.factory.FactoryBus;
 import com.covalent.ifn.factory.FactoryNumbers;
 import com.covalent.ifn.net.NetworkIdentity;
+import com.covalent.ifn.net.NetInfoBuilder;
 import com.covalent.ifn.factory.ChannelGate;
 import com.covalent.ifn.factory.RootServerDetector;
 import com.covalent.ifn.net.AddressAuthority;
@@ -22,13 +23,34 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.common.extensions.IItemExtension;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+
 public class NetworkToolItem extends Item implements IItemExtension {
+    public enum Mode {
+        IP("ip"), WRENCH("wrench"), MAC("mac");
+
+        private final String id;
+
+        Mode(String id) {
+            this.id = id;
+        }
+
+        public Component label() {
+            return Component.translatable("tooltip.ifn.tool.mode",
+                    Component.translatable("tooltip.ifn.tool." + id)).withStyle(ChatFormatting.AQUA);
+        }
+    }
+
+    private static final String MODE = "ifn_tool_mode";
     private static final String PENDING = "ifn_pending_ip";
     private static final String AUTHORITY = "ifn_authority";
 
@@ -36,13 +58,69 @@ public class NetworkToolItem extends Item implements IItemExtension {
         super(properties);
     }
 
+    public static Mode mode(ItemStack stack) {
+        var data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null) return Mode.IP;
+        String id = data.copyTag().getString(MODE);
+        for (Mode mode : Mode.values()) {
+            if (mode.id.equals(id)) return mode;
+        }
+        return Mode.IP;
+    }
+
+    public static Mode cycle(ItemStack stack, boolean forward) {
+        Mode[] modes = Mode.values();
+        Mode next = modes[Math.floorMod(mode(stack).ordinal() + (forward ? 1 : -1), modes.length)];
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putString(MODE, next.id));
+        return next;
+    }
+
+    public static List<String> savedMacs(Inventory inventory) {
+        var addresses = new LinkedHashSet<String>();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            var stack = inventory.getItem(slot);
+            if (!(stack.getItem() instanceof NetworkToolItem)) continue;
+            long mac = stack.getOrDefault(IfnAttachments.CARD_MAC.get(), 0L);
+            if (mac != 0) addresses.add(DeviceAddress.macText(mac));
+        }
+        return List.copyOf(addresses);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        Mode mode = mode(stack);
+        lines.add(mode.label());
+        String pending = readPending(stack);
+        if (pending != null && !pending.isBlank()) {
+            lines.add(Component.translatable("tooltip.ifn.tool.address", "dhcp".equals(pending) ? "DHCP" : pending)
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        lines.add(Component.translatable("tooltip.ifn.tool." + mode.id + ".hint").withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("tooltip.ifn.tool.switch").withStyle(ChatFormatting.DARK_GRAY));
+    }
+
     @Override
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
-        if (context.getPlayer() == null || !context.getPlayer().isShiftKeyDown()) {
+        Mode mode = mode(stack);
+        if (mode == Mode.WRENCH || context.getPlayer() == null || !context.getPlayer().isShiftKeyDown()) {
             return InteractionResult.PASS;
         }
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
+
+        if (mode == Mode.MAC) {
+            if (!level.isClientSide) {
+                long mac = NetInfoBuilder.targetMac(level, pos, context.getClickLocation());
+                if (mac == 0) {
+                    context.getPlayer().displayClientMessage(Component.translatable("message.ifn.tool.no_mac"), true);
+                } else {
+                    stack.set(IfnAttachments.CARD_MAC.get(), mac);
+                    context.getPlayer().displayClientMessage(Component.translatable("message.ifn.tool.saved_mac",
+                            DeviceAddress.macText(mac)).withStyle(ChatFormatting.GREEN), true);
+                }
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
 
         if (level.isClientSide) {
             if (level.getBlockEntity(pos) instanceof RootControllerUnitBlockEntity

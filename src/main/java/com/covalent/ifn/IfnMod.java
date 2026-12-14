@@ -19,6 +19,7 @@ import com.covalent.ifn.net.RouterConfigPayload;
 import com.covalent.ifn.net.RouterLease;
 import com.covalent.ifn.net.SetDhcpPayload;
 import com.covalent.ifn.net.SetIpPayload;
+import com.covalent.ifn.net.CycleToolMode;
 import com.covalent.ifn.registry.IfnAttachments;
 import com.covalent.ifn.registry.IfnBlockEntities;
 import com.covalent.ifn.registry.IfnBlocks;
@@ -165,6 +166,7 @@ public final class IfnMod {
                     if (ctx.player() instanceof ServerPlayer player) com.covalent.ifn.net.ReservedDeviceBreak.gesture(player, packet);
                 }));
         registrar.playToServer(SetIpPayload.TYPE, SetIpPayload.STREAM_CODEC, IfnMod::handleSetIp);
+        registrar.playToServer(CycleToolMode.TYPE, CycleToolMode.CODEC, CycleToolMode::receive);
         registrar.versioned("2").playToServer(AskNetInfoPayload.TYPE, AskNetInfoPayload.STREAM_CODEC, IfnMod::handleAsk);
         registrar.playToClient(NetInfoPayload.TYPE, NetInfoPayload.STREAM_CODEC, IfnMod::handleNetInfo);
         registrar.versioned("2").playToServer(AskDhcpPayload.TYPE, AskDhcpPayload.STREAM_CODEC, IfnMod::handleAskDhcp);
@@ -359,7 +361,7 @@ public final class IfnMod {
             }
             for (InteractionHand hand : InteractionHand.values()) {
                 ItemStack stack = player.getItemInHand(hand);
-                if (stack.getItem() instanceof NetworkToolItem) {
+                if (stack.getItem() instanceof NetworkToolItem && NetworkToolItem.mode(stack) == NetworkToolItem.Mode.IP) {
                     NetworkToolItem.writePending(stack, text);
                     NetworkToolItem.writeAuthority(stack, payload.pos());
                     player.sendSystemMessage(Component.literal("[IFN] 待分配地址 " + text));
