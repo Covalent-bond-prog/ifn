@@ -15,6 +15,8 @@ import net.minecraft.server.network.Filterable;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -59,7 +61,8 @@ public final class ComputerNetworksItem extends SwordItem {
         if (complete) {
             for (var key : List.of(Enchantments.SMITE, Enchantments.BANE_OF_ARTHROPODS,
                     Enchantments.KNOCKBACK, Enchantments.FIRE_ASPECT, Enchantments.SWEEPING_EDGE,
-                    Enchantments.UNBREAKING, BROADCAST, WEIGHT)) {
+                    Enchantments.UNBREAKING, Enchantments.DENSITY, Enchantments.BREACH,
+                    Enchantments.WIND_BURST, BROADCAST, WEIGHT)) {
                 var enchantment = enchants.getOrThrow(key);
                 book.enchant(enchantment, enchantment.value().getMaxLevel());
             }
@@ -73,6 +76,21 @@ public final class ComputerNetworksItem extends SwordItem {
             serverPlayer.connection.send(new ClientboundOpenBookPacket(hand));
         }
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
+    }
+
+    @Override
+    public float getAttackDamageBonus(Entity target, float damage, DamageSource source) {
+        return Items.MACE.getAttackDamageBonus(target, damage, source);
+    }
+
+    @Override
+    public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        return Items.MACE.hurtEnemy(stack, target, attacker);
+    }
+
+    @Override
+    public void postHurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        Items.MACE.postHurtEnemy(stack, target, attacker);
     }
 
     @Override

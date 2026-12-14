@@ -19,6 +19,11 @@ public final class IfnAttachments {
             COMPONENTS.registerComponentType("mac", b -> b.persistent(com.mojang.serialization.Codec.LONG)
                     .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_LONG));
 
+    public static final Supplier<AttachmentType<Integer>> STORM_ENCHANTMENT =
+            ATTACHMENTS.register("storm_enchantment", () -> AttachmentType.builder(() -> 0)
+                    .serialize(com.mojang.serialization.Codec.INT)
+                    .sync(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
+
     public static final Supplier<AttachmentType<Boolean>> WIRELESS =
             ATTACHMENTS.register("wireless", () -> AttachmentType.builder(() -> false)
                     .serialize(com.mojang.serialization.Codec.BOOL).build());

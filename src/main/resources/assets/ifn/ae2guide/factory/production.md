@@ -125,9 +125,15 @@ Insert a book and quill through α on a Fluix Sequence Assembler. Feed one ink s
 
 Right-click to read. Holding the book slows you by 20%. The Weight of Knowledge treasure enchantment shifts that penalty to your target for three seconds.
 
-Link Storm lasts one tick per level. It slows the target, enlarges its head and forces archers into melee. Broadcast Domain, another treasure enchantment, deals 20% of the hit per level to each of the three nearest enemies within 32 blocks of the target, up to level III.
+Link Storm slows enemies and forces archers into melee. Each enchantment level adds one tick of duration and 20% of the target’s original head size. The book comes with Link Storm X, so your victim spends half a second with a head three times its usual size.
 
-An anvil lets Sharpness, Smite and Bane of Arthropods share this volume. Mending is out of the question. Knowledge is priceless.
+The first hit applies a level I storm. When it expires, it deals 2 points of magic damage. Land another hit before then, even with your bare hand, and the storm deals those 2 points immediately. It then rises to level II and the timer starts over. The next burst deals 4 points. Each level adds 2 points of damage, up to level 255.
+
+The Broadcast Domain treasure enchantment spreads the hit to the three nearest enemies within 32 blocks of the target. Each takes 20% of the attack damage per enchantment level, up to level III, and catches Link Storm too.
+
+Strike as you fall and the book hits as hard as a mace on the way down. An anvil lets you combine Density, Breach and Wind Burst with Sharpness, Smite and Bane of Arthropods. Mending is out of the question. Knowledge is priceless.
+
+Finished reading? Place the book directly above a breeze rod in a crafting grid. It weighs enough to take the place of a heavy core and make a mace.
 
 <ifn:WithMod id="ae2lt">
 

@@ -1,6 +1,6 @@
 package com.covalent.ifn.mixin;
 
-import com.covalent.ifn.item.NetworkBookEffects;
+import com.covalent.ifn.registry.IfnAttachments;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -31,7 +31,9 @@ abstract class LinkStormHeadMixin {
                     target = "Lnet/minecraft/client/model/EntityModel;setupAnim(Lnet/minecraft/world/entity/Entity;FFFFF)V"))
     private void ifn$inflate(LivingEntity entity, float yaw, float partial, PoseStack pose, MultiBufferSource buffers,
             int light, CallbackInfo ci, @Share("scales") LocalRef<Map<ModelPart, Vector3f>> scales) {
-        if (!entity.hasEffect(NetworkBookEffects.STORM)) return;
+        Integer enchantment = entity.getExistingDataOrNull(IfnAttachments.STORM_ENCHANTMENT);
+        if (enchantment == null || enchantment <= 0) return;
+        float scale = 1.0F + enchantment * 0.2F;
         var parts = new IdentityHashMap<ModelPart, Vector3f>();
         if (model instanceof HeadedModel headed) {
             parts.put(headed.getHead(), null);
@@ -43,9 +45,9 @@ abstract class LinkStormHeadMixin {
         }
         parts.replaceAll((part, unused) -> {
             var previous = new Vector3f(part.xScale, part.yScale, part.zScale);
-            part.xScale *= 1.65F;
-            part.yScale *= 1.65F;
-            part.zScale *= 1.65F;
+            part.xScale *= scale;
+            part.yScale *= scale;
+            part.zScale *= scale;
             return previous;
         });
         scales.set(parts);

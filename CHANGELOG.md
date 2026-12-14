@@ -1,3 +1,17 @@
+# IFN 0.4.5 · 链路风暴与重锤 / Link Storm and mace upgrades
+
+## 中文
+
+1. 链路风暴每级附魔使目标头部放大 20%，持续一个游戏刻。附魔 X 使头部变成原来的三倍，持续半秒。旁观玩家也能看到变化。
+2. 风暴从 I 级开始，到期时造成效果等级 × 2 点魔法伤害。持续期间再次命中会先按当前等级引爆，再升一级并重置计时，最高 255 级。广播域波及的敌人也会获得风暴。
+3. 《计算机网络》现在可以像重锤一样从高处发动重击，支持致密、破甲和风爆，创造模式满附魔版也包含这三种附魔。把书放在旋风棒上方即可合成重锤。
+
+## English
+
+1. Each Link Storm enchantment level increases head size by 20% and adds one tick of duration. At X the target’s head triples in size for half a second. Other players can see the change too.
+2. The storm starts at level I and deals twice its current level in magic damage on expiry. Another hit detonates the current storm before raising its level and resetting the timer. The cap is 255. Broadcast Domain spreads the storm to enemies caught in the hit.
+3. Computer Networks gains the mace’s falling smash and accepts Density, Breach and Wind Burst. The fully enchanted creative edition includes all three. Craft a mace by placing the book above a breeze rod.
+
 # IFN 0.4.4 · 《计算机网络》 / Computer Networks
 
 ## 中文

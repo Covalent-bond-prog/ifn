@@ -1,6 +1,7 @@
 package com.covalent.ifn.item;
 
 import com.covalent.ifn.IfnMod;
+import com.covalent.ifn.registry.IfnAttachments;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -28,7 +29,9 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 
 @EventBusSubscriber(modid = IfnMod.MODID)
 public final class NetworkBookEffects {
@@ -43,7 +46,7 @@ public final class NetworkBookEffects {
     private static final class Slowdown extends MobEffect {
         Slowdown(int color, ResourceLocation id, double amount) {
             super(MobEffectCategory.HARMFUL, color);
-            addAttributeModifier(Attributes.MOVEMENT_SPEED, id, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+            addAttributeModifier(Attributes.MOVEMENT_SPEED, id, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, ignored -> amount);
         }
     }
 
@@ -81,17 +84,42 @@ public final class NetworkBookEffects {
         }
     }
 
-    public static void onHit(LivingEntity attacker, LivingEntity target, ItemStack book, float damage) {
-        int ticks = level(book, ComputerNetworksItem.LINK_STORM);
-        if (ticks > 0 && target.isAlive() && target.addEffect(new MobEffectInstance(STORM, ticks), attacker)) {
+    public static int strike(LivingEntity attacker, LivingEntity target, int enchantment, int minimumAmplifier) {
+        MobEffectInstance current = target.getEffect(STORM);
+        int amplifier = minimumAmplifier;
+        if (current != null) {
+            if (enchantment == 0) {
+                Integer stored = target.getExistingDataOrNull(IfnAttachments.STORM_ENCHANTMENT);
+                enchantment = stored == null ? Math.max(1, current.getDuration()) : stored;
+            }
+            amplifier = Math.max(minimumAmplifier, Math.min(254, current.getAmplifier() + 1));
+            if (target.isAlive()) {
+                ((LinkStormTarget) target).ifn$detonate(attacker, current.getAmplifier() + 1);
+            }
+        }
+        if (enchantment <= 0 || !target.isAlive()) return amplifier;
+
+        var storm = new MobEffectInstance(STORM, enchantment, amplifier);
+        target.forceAddEffect(storm, attacker);
+        if (target.getEffect(STORM) == storm) {
+            Integer previous = target.getExistingDataOrNull(IfnAttachments.STORM_ENCHANTMENT);
+            if (previous == null || previous != enchantment) {
+                target.setData(IfnAttachments.STORM_ENCHANTMENT, enchantment);
+            }
             if (ranged(target.getUseItem())) target.stopUsingItem();
         }
+        return amplifier;
+    }
+
+    public static List<Mob> onHit(LivingEntity attacker, LivingEntity target, ItemStack book, float damage) {
+        int enchantment = level(book, ComputerNetworksItem.LINK_STORM);
+        int amplifier = strike(attacker, target, enchantment, 0);
         if (target.isAlive() && level(book, ComputerNetworksItem.WEIGHT) > 0) {
             target.addEffect(new MobEffectInstance(WEIGHT, 60), attacker);
         }
 
         int broadcast = level(book, ComputerNetworksItem.BROADCAST);
-        if (broadcast == 0 || damage <= 0 || !(target.level() instanceof ServerLevel level)) return;
+        if (broadcast == 0 || damage <= 0 || !(target.level() instanceof ServerLevel level)) return List.of();
         var source = attacker instanceof Player player ? level.damageSources().playerAttack(player)
                 : level.damageSources().mobAttack(attacker);
         var nearby = level.getEntitiesOfClass(Mob.class, target.getBoundingBox().inflate(32),
@@ -99,9 +127,15 @@ public final class NetworkBookEffects {
                         && (mob instanceof Enemy || mob.getTarget() == attacker)
                         && !attacker.isAlliedTo(mob) && attacker.canAttack(mob));
         nearby.sort(Comparator.comparingDouble(mob -> target.distanceToSqr(mob)));
+        var recipients = new ArrayList<Mob>(3);
         for (int i = 0; i < Math.min(3, nearby.size()); i++) {
-            nearby.get(i).hurt(source, damage * broadcast * 0.2F);
+            Mob other = nearby.get(i);
+            if (((LinkStormTarget) other).ifn$bookHit(source, () -> other.hurt(source, damage * broadcast * 0.2F))) {
+                strike(attacker, other, enchantment, amplifier);
+                recipients.add(other);
+            }
         }
+        return recipients;
     }
 
     private NetworkBookEffects() {}

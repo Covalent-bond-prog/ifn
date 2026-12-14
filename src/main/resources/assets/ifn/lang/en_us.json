@@ -904,5 +904,5 @@
   "book.ifn.computer_networks.page.5": "3. Network\n\nA subnet mask marks the network bits of an address. A router can carry a packet to another subnet.\n\nNote: I sent the order to 127.0.0.1. It came right back.",
   "book.ifn.computer_networks.page.6": "4. Transport\n\nTCP orders bytes and retransmits lost data. With UDP, the application decides what to do if a datagram goes missing.\n\nNote: I told the warehouse a UDP joke.",
   "book.ifn.computer_networks.page.7": "5. Application\n\nI still do not know if it got it.\n\nDNS can turn a name into an address. Now tell the factory what to send, how much and which side to use.\n\nNote: Order received.",
-  "book.ifn.computer_networks.page.8": "Library Notice\n\nThis volume weighs about one network switch.\n\nPlease stop hitting readers with the spine. The last reader did broaden his mind.\n\nBy exactly 65 percent."
+  "book.ifn.computer_networks.page.8": "Library Notice\n\nThis volume weighs about one network switch.\n\nPlease stop hitting readers with the spine. The last reader did broaden his mind.\n\nBy exactly 200 percent."
 }

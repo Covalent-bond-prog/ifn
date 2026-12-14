@@ -9,6 +9,7 @@
     "NetworkBookTableMixin",
     "NetworkBookAttackMixin",
     "LinkStormMobMixin",
+    "LinkStormTargetMixin",
     "PathingCalculationMixin",
     "PathingServiceMixin",
     "GridConnectionSnapshotMixin",

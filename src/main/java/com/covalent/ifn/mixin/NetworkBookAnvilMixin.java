@@ -23,7 +23,8 @@ abstract class NetworkBookAnvilMixin {
 
     @Unique
     private static boolean ifn$damage(Holder<Enchantment> key) {
-        return key.is(Enchantments.SHARPNESS) || key.is(Enchantments.SMITE) || key.is(Enchantments.BANE_OF_ARTHROPODS);
+        return key.is(Enchantments.SHARPNESS) || key.is(Enchantments.SMITE) || key.is(Enchantments.BANE_OF_ARTHROPODS)
+                || key.is(Enchantments.DENSITY) || key.is(Enchantments.BREACH);
     }
 
     @WrapOperation(method = "createResult", at = @At(value = "INVOKE",
