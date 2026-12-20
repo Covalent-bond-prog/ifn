@@ -1,5 +1,6 @@
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Locale;
@@ -10,6 +11,8 @@ final class L100Assembler {
     private static final Pattern LABEL = Pattern.compile("[A-Za-z_][A-Za-z_0-9]*");
     private static final Pattern REGISTER = Pattern.compile("[rR]([0-9]|1[0-5])");
     private static final Pattern NUMBER = Pattern.compile("[+-]?[0-9]+");
+    private static final Pattern ASCII = Pattern.compile("'([ -~]{1,2})'");
+    private static final Pattern TEXT = Pattern.compile("TEXT\\s+([0-9]{1,3}),\\s*\"([ -!#-~]+)\"");
 
     private L100Assembler() {}
 
@@ -51,8 +54,21 @@ final class L100Assembler {
                     throw error(line, "duplicate label " + name);
                 pending = line;
             } else {
-                if (instructions.size() >= L100Image.MAX_CODE / 4) throw error(line, "code too long");
-                instructions.add(new Instruction(line, text));
+                var literal = TEXT.matcher(text);
+                if (literal.matches()) {
+                    int address = Integer.parseInt(literal.group(1));
+                    byte[] bytes = literal.group(2).getBytes(StandardCharsets.US_ASCII);
+                    if (address < 384 || (address & 1) != 0 || bytes.length > 640 - address)
+                        throw error(line, "TEXT outside aligned K buffer");
+                    for (int i = 0; i < bytes.length; i += 2) {
+                        boolean pair = i + 1 < bytes.length;
+                        int value = bytes[i] + (pair ? bytes[i + 1] << 8 : 0);
+                        instructions.add(new Instruction(line, "ADDI r6,r0," + value));
+                        instructions.add(new Instruction(line, (pair ? "SH" : "SB") + " r6,r0," + (address + i)));
+                    }
+                    instructions.add(new Instruction(line, "ADDI r4,r0," + bytes.length));
+                } else instructions.add(new Instruction(line, text));
+                if (instructions.size() > L100Image.MAX_CODE / 4) throw error(line, "code too long");
                 pending = 0;
             }
         }
@@ -86,7 +102,11 @@ final class L100Assembler {
                 word |= Integer.parseInt(arg.substring(1)) << shift;
             } else {
                 int value;
-                if (field == 'P' && LABEL.matcher(arg).matches()) {
+                var literal = ASCII.matcher(arg);
+                if (op == Op.ADDI && literal.matches()) {
+                    String bytes = literal.group(1);
+                    value = bytes.charAt(0) | (bytes.length() == 2 ? bytes.charAt(1) << 8 : 0);
+                } else if (field == 'P' && LABEL.matcher(arg).matches()) {
                     Integer target = labels.get(arg);
                     if (target == null) throw error(line, "undefined label " + arg);
                     value = target - next;

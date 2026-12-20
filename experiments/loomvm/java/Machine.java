@@ -13,6 +13,10 @@ final class Machine {
     private static final int TIMER = 1, COMPLETION = 2, HARDWARE = 4, TASK = 8;
     private static final int OK = 0, BAD_CALL = 1, INVALID = 2, STALE = 3, AGAIN = 4, TOO_SMALL = 5, NO_DEVICE = 7;
     private static final int SYSTEM = 640, CONTEXT = 128;
+    private static final int INPUT = 16;
+    static final int LINE_BYTES = 120;
+    private final GuestDisk disk;
+    private byte[] line;
 
     private static final class Task {
         final long handle;
@@ -49,6 +53,11 @@ final class Machine {
     }
 
     Machine(byte[] kernelCode, int ram, int io, int reserved, int entry) {
+        this(kernelCode, ram, io, reserved, entry, null);
+    }
+
+    Machine(byte[] kernelCode, int ram, int io, int reserved, int entry, GuestDisk disk) {
+        this.disk = disk;
         if (ram < 2048 || ram > 1049600) throw new IllegalArgumentException("IFN-1101: invalid physical RAM");
         if (reserved < 0 || reserved > ram - SYSTEM) throw new IllegalArgumentException("IFN-1102: invalid reservation");
         if (io < 0 || io > 1024) throw new IllegalArgumentException("Invalid card bandwidth");
@@ -76,6 +85,17 @@ final class Machine {
     }
 
     int taskCount() { return tasks.size(); }
+
+    void input(String text) {
+        if (disk == null || stopped || line != null) throw new IllegalStateException("Terminal unavailable");
+        if (text.length() > LINE_BYTES || text.chars().anyMatch(Character::isISOControl)
+                || !StandardCharsets.UTF_8.newEncoder().canEncode(text)) throw new IllegalArgumentException("E_INPUT");
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > LINE_BYTES) throw new IllegalArgumentException("E_INPUT");
+        line = bytes;
+        irq |= INPUT;
+    }
+
     int pending() { return queue.size(); }
     int freeBytes() { return free; }
     long activeHandle() { return active == null ? 0 : active.handle; }
@@ -129,6 +149,7 @@ final class Machine {
         }
         tasks.clear();
         queue.clear();
+        line = null;
         active = null;
         quantum = irq = 0;
         alarm = -1;
@@ -268,24 +289,37 @@ final class Machine {
             }
             case 3 -> {
                 r[2] = irq;
-                irq &= COMPLETION;
+                irq &= COMPLETION | INPUT;
             }
             case 4 -> {
                 if (!dropUser(r[1])) return STALE;
             }
             case 5 -> { return submit(r); }
             case 6 -> { return collect(r); }
+            case 7 -> {
+                if (disk == null) return BAD_CALL;
+                if (line == null) return AGAIN;
+                int start = 392 - kernel.base;
+                Arrays.fill(kernel.ram, start, start + LINE_BYTES, (byte) 0);
+                System.arraycopy(line, 0, kernel.ram, start, line.length);
+                r[2] = line.length;
+                line = null;
+                irq &= ~INPUT;
+            }
             default -> { return BAD_CALL; }
         }
         return OK;
     }
 
     private static final class Request {
-        final byte[] text;
+        final int device, operation;
+        byte[] payload;
         int due = 4;
 
-        Request(byte[] text) {
-            this.text = text;
+        Request(int device, int operation, byte[] payload) {
+            this.device = device;
+            this.operation = operation;
+            this.payload = payload;
         }
     }
 
@@ -295,12 +329,12 @@ final class Machine {
     }
 
     private int submit(long[] r) {
-        if ((r[1] != 1 && r[1] != 2) || r[2] != 1) return NO_DEVICE;
-        if (!buffer(r[3], r[4]) || (r[1] == 1) != (r[4] != 0)) return INVALID;
-        byte[] text = null;
+        boolean file = disk != null && r[1] == 3 && (r[2] == 1 || r[2] == 2);
+        if (!file && ((r[1] != 1 && r[1] != 2) || r[2] != 1)) return NO_DEVICE;
+        if (!buffer(r[3], r[4]) || (r[1] == 2) != (r[4] == 0) || (file && r[4] < 3)) return INVALID;
+        int from = (int) r[3] - kernel.base;
+        byte[] text = r[4] == 0 ? board : Arrays.copyOfRange(kernel.ram, from, from + (int) r[4]);
         if (r[1] == 1) {
-            int from = (int) r[3] - kernel.base;
-            text = Arrays.copyOfRange(kernel.ram, from, from + (int) r[4]);
             try {
                 StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(text));
             } catch (CharacterCodingException e) {
@@ -308,7 +342,7 @@ final class Machine {
             }
         }
         if (queue.size() == 8 || nextTicket == 0) return AGAIN;
-        queue.put(nextTicket, new Request(text));
+        queue.put(nextTicket, new Request((int) r[1], (int) r[2], text));
         r[2] = nextTicket++;
         return OK;
     }
@@ -322,9 +356,12 @@ final class Machine {
             lastPaid = ticket.getKey();
             Request request = ticket.getValue();
             if (--request.due == 0) {
-                if (request.text != null) {
+                if (request.device == 1) {
                     if (log.size() == 32) log.removeFirst();
-                    log.addLast(request.text);
+                    log.addLast(request.payload);
+                    request.payload = new byte[0];
+                } else if (request.device == 3) {
+                    request.payload = disk.page(request.operation, request.payload);
                 }
                 irq |= COMPLETION;
             }
@@ -347,12 +384,12 @@ final class Machine {
         if (request == null) return STALE;
         if (request.due != 0) return AGAIN;
         if (!buffer(r[2], r[3])) return INVALID;
-        int size = request.text == null ? board.length : 0;
+        int size = request.payload.length;
         if (size > r[3]) {
             r[2] = size;
             return TOO_SMALL;
         }
-        if (size != 0) System.arraycopy(board, 0, kernel.ram, (int) r[2] - kernel.base, size);
+        if (size != 0) System.arraycopy(request.payload, 0, kernel.ram, (int) r[2] - kernel.base, size);
         queue.remove(r[1]);
         r[2] = size;
         r[3] = OK;

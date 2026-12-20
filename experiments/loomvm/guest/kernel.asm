@@ -26,33 +26,19 @@ boot:
     ADDI r10, r0, 16
     JAL r14, transact
     LD r1, r0, 128
-    LD r2, r0, 384
+    LD r2, r0, 512
     BNE r1, r2, failed
-    LWU r1, r0, 392
+    LWU r1, r0, 520
     ADDI r2, r0, 2
     BNE r1, r2, failed
-    LD r1, r0, 392
+    LD r1, r0, 520
     SD r1, r0, 136
 
     ADDI r13, r0, -3
-    ADDI r1, r0, 28492
-    SH r1, r0, 384
-    ADDI r1, r0, 28015
-    SH r1, r0, 386
-    ADDI r1, r0, 21327
-    SH r1, r0, 388
-    ADDI r1, r0, 19488
-    SH r1, r0, 390
-    ADDI r1, r0, 12337
-    SH r1, r0, 392
-    ADDI r1, r0, 8240
-    SH r1, r0, 394
-    ADDI r1, r0, 19279
-    SH r1, r0, 396
+    TEXT 384, "LoomOS L100 OK"
     ADDI r1, r0, 1
     ADDI r2, r0, 1
     ADDI r3, r0, 384
-    ADDI r4, r0, 14
     ADDI r10, r0, 0
     JAL r14, transact
     ADDI r13, r0, 1
@@ -60,12 +46,18 @@ boot:
 
 schedule:
     HOST 3
-    ADDI r6, r0, 4
+    ADDI r6, r0, 20
     AND r6, r2, r6
-    BEQ r6, r0, next
+    BEQ r6, r0, resume
     HOST 0
     SW r2, r0, 128
     SW r3, r0, 132
+    ADDI r6, r0, 16
+    AND r6, r5, r6
+    BNE r12, r0, resume_page
+    BNE r6, r0, terminal
+resume:
+    BNE r12, r0, resume_page
 next:
     ADDI r1, r11, 0
     HOST 1
@@ -74,6 +66,7 @@ next:
     ADDI r11, r0, 0
     JAL r0, next
 idle:
+    BNE r12, r0, resume_page
     WAIT
     JAL r0, schedule
 
@@ -114,14 +107,17 @@ receipt:
     HOST 3
     WAIT
     ADDI r1, r9, 0
-    ADDI r2, r0, 384
-    ADDI r3, r0, 16
+    ADDI r2, r0, 512
+    ADDI r3, r0, 128
     HOST 6
     ADDI r6, r0, 4
     BEQ r1, r6, receipt
     BNE r1, r0, failed
     BNE r3, r0, failed
-    BNE r2, r10, failed
+    BEQ r2, r10, received
+    SLT r6, r10, r0
+    BEQ r6, r0, failed
+received:
     JALR r0, r14, 0
 
 failed:

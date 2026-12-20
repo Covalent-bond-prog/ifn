@@ -51,6 +51,9 @@ final class L100ToolChecks {
     private static void instructions() {
         encoding("  // comment\r\n\r\nnop\nYIELD\nHOST 65535\nSVC 4660", "00000000310000003400ffff30003412");
         encoding("addi R15,r0,-32768\nADDI r1,r2,32767", "010f00800121ff7f");
+        encoding("ADDI r8,r0,'ls'\nADDI r6,r0,'t '\nADDI r7,r0,'/'", "01086c730106742001072f00");
+        encoding("JAL r0,end\nTEXT 512, \"abc\"\nend:\nWAIT",
+                "22000500010661621506000201066300140602020104030033000000");
         int op = 2;
         for (String name : "ADD SUB MUL DIV REM SLT SLTU AND OR XOR SHL SHR SAR".split(" "))
             encoding(name + " r1, r14, r15", "%02xe10f00".formatted(op++));
@@ -70,7 +73,8 @@ final class L100ToolChecks {
                 "ADD r1,,r3", "ADD r1,r2,16", "LD r16,r0,0", "SB r0,r-1,0", "JAL r0,unknown",
                 "here: NOP", "here:\nNOP\nhere:\nWAIT", "NOP\ntail:", "1bad:\nNOP",
                 "ADDI r1,r0,32768", "LD r1,r0,-32769", "JAL r1,32768", "SVC -1", "HOST 65536",
-                "HOST 4294967296", "JALR r0,r1,label\nlabel:\nNOP"})
+                "HOST 4294967296", "JALR r0,r1,label\nlabel:\nNOP", "ADDI r8,r0,'cat'", "ADDI r8,r0,'中'",
+                "TEXT 639, \"a\"", "TEXT 638, \"bad\"", "TEXT 128, \"bad\"", "TEXT 512, \"中\""})
             reject(bad, () -> L100Assembler.assemble(bad));
     }
 

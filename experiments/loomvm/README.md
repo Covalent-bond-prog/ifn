@@ -1,6 +1,6 @@
 # LoomVM L100 双后端实验
 
-当前客户机开发使用 Java。[K0 内核](../../docs/loomvm/guest.md) 可通过 `gradlew runLoomKernel` 独立运行。下文记录更早的单任务后端实验，保留当时的数据和复现入口。
+当前客户机开发使用 Java。用 `gradlew runLoomTerminal --console=plain -q` 打开 [K0 交互终端](../../docs/loomvm/guest.md)，或用 `gradlew runLoomKernel` 运行冷启动与用户任务演示。下文记录更早的单任务后端实验，保留当时的数据和复现入口。
 
 **建议先保留 Java 游戏端，把批量执行作为可选 Rust 后端的接入方式。** 同一台机器上的两次实验都显示，64 个上下文各跑 2 CU 时，逐个调用 Rust 比纯 Java 耗时更多，合并调用则更快。折合每轮 64 个上下文，两次实验分别省约 1.08 和 0.23 微秒。还要测真实的调度、设备和世界操作开销，才能判断对服务器的影响。
 

@@ -62,7 +62,7 @@ public final class LoomGuestChecks {
                 "Missing or duplicate console write");
         check(device == 8 && read(m, 128) == (1L << 32) + 2048 && read(m, 136) == 2, "Board snapshot");
         if (grant == 2) {
-            check(logged == 41 && ticks == 52 && total == 103, "Onboard boot changed");
+            check(logged == 41 && ticks == 53 && total == 105, "Onboard boot changed");
             System.out.printf("Onboard boot passed in %d ticks, %d CU including %d device CU%n", ticks, total, device);
         }
         int pc = m.kernel.pc;
@@ -175,6 +175,7 @@ public final class LoomGuestChecks {
         test.scheduler();
         test.factories();
         test.kernelFault();
+        GuestTerminalChecks.check(Path.of(args[0]));
         System.out.println("LoomOS guest passed 256 grants, device, isolation, fault and 64-machine / 128-task checks");
     }
 }
