@@ -15,6 +15,9 @@ LoomOS L100 OK
 loom:/$ help
 help | pwd | ls [/path] | cat /path | echo text | run /path | ps | kill PID | send PID [text] | meminfo | cpuinfo | exit
 write /path text | append /path text | lsc /path.ls -o /bin/file.exl | check /path | js /path.js | sfm /path.sfm | stock | step
+env | name or run name searches PATH for name.exl | run /path/name[.exl] | .ls 2 CU/instr | .exl 1 CU/instr
+loom:/$ env
+PATH=/os/bin:/bin
 loom:/$ ls /bin
 answer.lvm
 echo.lvm
@@ -55,16 +58,25 @@ exit 5 = 7
 loom:/$ run /bin/task.exl
 PID 6
 exit 6 = 42
+loom:/$ run /bin/task
+PID 7
+exit 7 = 42
+loom:/$ run task
+PID 8
+exit 8 = 42
+loom:/$ task
+PID 9
+exit 9 = 42
 loom:/$ exit
 ~~~
 
-最后三个任务展示了源码和可执行文件的区别。`run /home/task.ls` 每次都在内存中编译当前源码，不写入 `/bin`。`lsc` 把编译时的程序保存到 `/bin/task.exl`，所以改写源码后，PID 5 返回 7，PID 6 仍返回 42。重新编译成功才会替换旧镜像。
+PID 4 和 5 运行当时的源码。改写源码后，PID 5 返回 7。PID 6 至 9 用四种写法启动之前保存的 `/bin/task.exl`，结果都是 42。只有再次成功编译才会替换旧镜像。直接运行 LS 时每条用户指令需 2 CU，运行镜像只需 1 CU。
 
 `pwd` 始终显示根目录 `/`。`ls` 默认列出根目录，也可以指定绝对路径。`cat` 读取 UTF-8 文本，包括镜像的 Base64 原文。路径区分大小写，拒绝相对路径、空段、`.`、`..`、反斜杠和控制字符。空行重绘提示符，`exit` 或输入流结束会关闭本次会话。
 
 [终端前端](../../experiments/loomvm/java/GuestTerminal.java) 一次只交一行，含命令名在内最多 120 个 UTF-8 字节。超长、含控制字符或编码错误的整行返回 `E_INPUT`，下一行仍可使用。单次启动或命令最多推进 50,000 个模拟刻，输出上限为 32,768 个 UTF-16 代码单元。显示前会替换换行和制表以外的控制字符。
 
-[启动盘](../../experiments/loomvm/java/GuestDisk.java) 在启动时只装入下表八个文件。缺省不挂 B 卷，访问 `/data` 会得到 `E_NOENT`。每卷最多 1,024 个文件，路径和正文合计最多 1 MiB。单个文件或目录清单最多 16,384 B。客体路径不会传给宿主文件系统。每台机器可以在内存中临时保存源码和编译产物，详见[编译和运行脚本](languages.md)。
+[启动盘](../../experiments/loomvm/java/GuestDisk.java) 默认含下表八个文件。交互终端还会加载装入命令目录的 EXL。缺省不挂 B 卷，访问 `/data` 会得到 `E_NOENT`。每卷最多 1,024 个文件，路径和正文合计最多 1 MiB。单个文件或目录清单最多 16,384 B。客体路径不会传给宿主文件系统。每台机器可以在内存中临时保存源码和编译产物，详见[编译和运行脚本](languages.md)。
 
 交互模式在 2 KiB RAM 中给系统和终端各留 640 B，余下 768 B 可用于用户任务。内核首次空闲后，前端送入一个空行请求提示符。下表测到提示符的回执已经领完且内核回到 WAIT。第二行从收到命令开始计数，当时没有其他任务。模拟器会连续推进供给刻。游戏服务器的排队时间和 TPS 还需单独测量。
 
@@ -72,6 +84,14 @@ loom:/$ exit
 | --- | ---: | ---: | ---: | ---: |
 | 通电到首次可交互 | 164 CU | 12 CU | 89 刻 | 5 刻 |
 | `run /bin/answer.lvm` 到返回 42 并回收分区 | 354 CU | 16 CU | 185 刻 | 5 刻 |
+
+### 命令查找
+
+在终端中执行 `lsc /home/hello.ls -o /bin/greet.exl`，随后输入 `greet` 就能运行。`env` 显示固定的 `PATH=/os/bin:/bin`。直接输入命令时先匹配内置命令，再依次查找 `/os/bin/greet.exl` 和 `/bin/greet.exl`。`run greet` 跳过内置命令查找。命中损坏镜像会报错，避免悄悄改用另一份同名程序。
+
+- 命令名可含字母、汉字、数字、短横线和下划线，可带小写 `.exl`。当前不接受位置参数，需要交互时用 `send` 发送标准输入。
+- `run /bin/greet` 优先使用指定的现有路径。末段没有扩展名且路径不存在时才补 `.exl`。旧 `.lvm` 和源码需写明后缀。`/data`、`/home` 和当前目录不会被自动搜索。
+- `lsc` 写入的 `/bin` 文件仅在本次会话有效。要在实验终端重启后保留命令，可把独立 EXL 文件放入项目的 `build/loomvm-disk/os/bin/` 或 `build/loomvm-disk/bin/` 再启动终端。目录不存在时可先创建。只读取直属文件的只读快照，普通自举和回归测试不加载额外的命令。`gradlew clean` 会清理构建目录，请另存原件。
 
 ### 挂载一个源码或镜像文件
 
@@ -135,7 +155,7 @@ loom:/$ exit
 
 | 构建产物 | 角色 | 指令 | 代码 | 卷内文本 |
 | --- | --- | ---: | ---: | ---: |
-| `build/loomvm-disk/os/kernel.lvm` | K0 内核与命令行 | 1,270 | 5,080 B | 6,796 B |
+| `build/loomvm-disk/os/kernel.lvm` | K0 内核与命令行 | 1,382 | 5,528 B | 7,392 B |
 | `build/loomvm-disk/bin/answer.lvm` | [演示程序](../../experiments/loomvm/guest/answer.asm) | 7 | 28 B | 60 B |
 | `build/loomvm-disk/bin/echo.lvm` | [读取一行并回显](../../experiments/loomvm/guest/echo.asm) | 17 | 68 B | 112 B |
 | `build/loomvm-disk/bin/loop.lvm` | [持续计算，直到被终止](../../experiments/loomvm/guest/loop.asm) | 2 | 8 B | 32 B |
@@ -158,7 +178,7 @@ loom:/$ exit
 ## 任务、计费与故障
 
 - 一次 `tickBudget` 接收 0 至 256 CU，CPU 和先前已提交的设备请求共用该额度。双方活跃时平分，奇数余量交替分配。设备间每 1 CU 轮换一张未付清的票。无事件的 WAIT 让设备独占额度。设备付清后同一刻剩余的 CU 可以交给 CPU。
-- Java 为每台机器维护至多 8 个任务，按[准入规则](README.md)分配私有分区。K0 用 NEXT 按升序取下一个句柄，交互模式用 HOST 8 跳过等待输入的任务，到尾部后回到开头。RUN 每次给 32 条用户指令。宿主额度用完只暂停，不重置用户时间片。YIELD、时间片用完或中断返回后继续轮转。没有就绪任务时执行 WAIT。
+- Java 为每台机器维护至多 8 个任务，按[准入规则](README.md)分配私有分区。K0 用 NEXT 按升序取下一个句柄，交互模式用 HOST 8 跳过等待输入的任务，到尾部后回到开头。RUN 每次给 32 CU，完整时间片可执行 32 条镜像指令或 16 条直跑 LS 指令。宿主额度用完只暂停，不重置用户时间片。YIELD、时间片用完或中断返回后继续轮转。没有就绪任务时执行 WAIT。
 - U 故障记录故障号、PC 和句柄后回收该任务。外部撤销会清空私有状态，正在执行的任务先向内核返回 UNAVAILABLE。K 故障或自检失败会停止本次启动、取消未完成票据、释放所有任务并禁止继续准入。
 - 中断由宿主在刻边界锁存。ACK 清除边沿事件，未领取的回执维持 COMPLETION。K0 每次只等待一张设备票，提前被其他事件唤醒时检查 AGAIN 并继续等待。HARDWARE 应只在硬件实际变化时注入。连续每刻注入中断可能使低额度机器一直在内核处理事件，有限中断结束后可继续运行。
 

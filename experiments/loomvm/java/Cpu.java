@@ -42,12 +42,21 @@ final class Cpu {
         r[15] = (base + dataBytes) & ~7;
     }
 
-    private static int[] decode(byte[] raw, boolean kernel, int dataBytes, boolean development) {
+    static Cpu forSource(int[] words, int dataBytes, boolean development) {
+        validate(words.length * 4, false, dataBytes, development);
+        return new Cpu(words, false, dataBytes, 0);
+    }
+
+    private static void validate(int length, boolean kernel, int dataBytes, boolean development) {
         int limit = development ? L100Image.DEVELOPMENT_MAX_CODE : L100Image.MAX_CODE;
-        if (raw.length == 0 || (raw.length & 3) != 0 || raw.length > limit)
+        if (length <= 0 || (length & 3) != 0 || length > limit)
             throw new IllegalArgumentException("Invalid code length");
         if (kernel ? dataBytes != 512 : dataBytes < 256 || dataBytes > (development ? DEVELOPMENT_DATA : 65536 - 128))
             throw new IllegalArgumentException("Invalid data window");
+    }
+
+    private static int[] decode(byte[] raw, boolean kernel, int dataBytes, boolean development) {
+        validate(raw.length, kernel, dataBytes, development);
         int[] code = new int[raw.length / 4];
         ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(code);
         return code;

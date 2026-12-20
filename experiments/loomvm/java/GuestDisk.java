@@ -15,6 +15,11 @@ import java.util.TreeSet;
 
 final class GuestDisk {
     static final List<String> DEMOS = List.of("hello.ls", "demo.js", "move.sfm");
+    private static final List<String> COMMAND_PATH = List.of("/os/bin", "/bin");
+    private static final Set<String> NEED_ARGUMENTS = Set.of("cat", "run", "kill", "send", "js", "sfm",
+            "write", "append", "check", "lsc");
+    private static final String UNKNOWN = "Unknown command. Try help.";
+    private static final int MAX_FILES = 1024, MAX_BYTES = 1 << 20;
     private static final int LIMIT = L100Image.MAX_TEXT, PAGE = 127;
     private static final int DEVELOPMENT_LIMIT = 262_144;
     private final boolean development;
@@ -53,14 +58,42 @@ final class GuestDisk {
     }
 
     static GuestDisk mount(Path root, Path external) throws IOException {
+        return mount(root, external, false);
+    }
+
+    static GuestDisk mountTerminal(Path root, Path external) throws IOException {
+        return mount(root, external, true);
+    }
+
+    private static GuestDisk mount(Path root, Path external, boolean commands) throws IOException {
         var source = new HashMap<String, String>();
         if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) throw new IOException("E_VOLUME");
         var paths = new TreeSet<>(List.of("os/kernel.lvm", "bin/answer.lvm", "bin/echo.lvm", "bin/loop.lvm", "etc/motd"));
         for (String demo : DEMOS) paths.add("home/" + demo);
+        if (commands) {
+            for (String directory : COMMAND_PATH) {
+                Path parent = root.resolve(directory.substring(1));
+                if (!Files.isDirectory(parent.getParent(), LinkOption.NOFOLLOW_LINKS)) throw new IOException("E_VOLUME");
+                if (Files.notExists(parent, LinkOption.NOFOLLOW_LINKS)) continue;
+                if (!Files.isDirectory(parent, LinkOption.NOFOLLOW_LINKS)) throw new IOException("E_VOLUME");
+                try (var entries = Files.newDirectoryStream(parent, "*.exl")) {
+                    for (Path entry : entries) {
+                        String name = entry.getFileName().toString();
+                        if (!name.endsWith(".exl")) continue;
+                        paths.add(directory.substring(1) + "/" + name);
+                        if (paths.size() > MAX_FILES) throw new IOException("E_VOLUME_SIZE");
+                    }
+                }
+            }
+        }
+        int bytes = 0;
         for (String path : paths) {
             Path file = root.resolve(path);
             if (!Files.isDirectory(file.getParent(), LinkOption.NOFOLLOW_LINKS)) throw new IOException("E_VOLUME");
-            source.put("/" + path, snapshot(file));
+            String text = snapshot(file);
+            bytes += validate("/" + path) + text.getBytes(StandardCharsets.UTF_8).length;
+            if (bytes > MAX_BYTES) throw new IOException("E_VOLUME_SIZE");
+            source.put("/" + path, text);
         }
         if (external == null) return new GuestDisk(source, null);
         if (external.getFileName() == null) throw new IOException("E_PATH");
@@ -108,7 +141,7 @@ final class GuestDisk {
 
     private void add(Map<String, String> source, String prefix, Map<String, TreeSet<String>> directories) {
         int bytes = 0;
-        if (source.size() > 1024) throw new IllegalArgumentException("E_VOLUME_SIZE");
+        if (source.size() > MAX_FILES) throw new IllegalArgumentException("E_VOLUME_SIZE");
         for (var entry : source.entrySet()) {
             String path = prefix + entry.getKey();
             int pathBytes = validate(path);
@@ -121,7 +154,7 @@ final class GuestDisk {
             byte[] content = value.getBytes(StandardCharsets.UTF_8);
             if (content.length > fileLimit) throw new IllegalArgumentException("E_FILE_SIZE");
             bytes += pathBytes + content.length;
-            if (bytes > 1 << 20) throw new IllegalArgumentException("E_VOLUME_SIZE");
+            if (bytes > MAX_BYTES) throw new IllegalArgumentException("E_VOLUME_SIZE");
             files.put(path, content);
             String parent = "/";
             for (int start = 1; ; ) {
@@ -186,7 +219,7 @@ final class GuestDisk {
 
     int cost(int op, byte[] request) {
         try {
-            String path = first(request);
+            String path = op == 3 ? launchPath(request) : first(request);
             int size = op == 7 ? request.length : lookup(2, path).length;
             if (op == 8) size += request.length;
             int pages = Math.max(1, (size + PAGE - 1) / PAGE);
@@ -334,8 +367,35 @@ final class GuestDisk {
         store(path, content);
     }
 
-    L100Image program(byte[] request) {
-        byte[] image = lookup(2, utf8(request, 0));
+    String launchPath(byte[] request) {
+        String target = path(request);
+        boolean command = target.endsWith("\0");
+        if (!command && target.startsWith("/")) {
+            validate(target);
+            if (target.contains(" ")) throw new IllegalArgumentException("E_ARGUMENTS");
+            if (files.containsKey(target) || listings.containsKey(target) || target.lastIndexOf('.') > target.lastIndexOf('/'))
+                return target;
+            return target + ".exl";
+        }
+        String line = command ? target.substring(0, target.length() - 1) : target;
+        int space = line.indexOf(' ');
+        String name = space < 0 ? line : line.substring(0, space);
+        if (command && NEED_ARGUMENTS.contains(name)) throw new IllegalArgumentException(UNKNOWN);
+        String stem = name.endsWith(".exl") ? name.substring(0, name.length() - 4) : name;
+        if (stem.isEmpty() || !stem.codePoints().allMatch(c -> Character.isLetterOrDigit(c) || c == '_' || c == '-'))
+            throw new IllegalArgumentException(command ? UNKNOWN : "E_PATH");
+        for (String directory : COMMAND_PATH) {
+            String path = directory + "/" + stem + ".exl";
+            if (files.containsKey(path)) {
+                if (space >= 0) throw new IllegalArgumentException("E_ARGUMENTS");
+                return path;
+            }
+        }
+        throw new IllegalArgumentException(command ? UNKNOWN : "E_NOENT");
+    }
+
+    L100Image program(String path) {
+        byte[] image = lookup(2, path);
         try {
             return L100Image.decode(utf8(image, 0), false, development);
         } catch (IllegalArgumentException invalid) {

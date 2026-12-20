@@ -77,14 +77,18 @@ final class LoomCompiler implements LoomTree {
     }
 
     static byte[] compile(String source) {
-        return new LoomCompiler(null).generate("/main.ls", source);
+        return new LoomCompiler(null).generate("/main.ls", source).assemble();
     }
 
     static byte[] compile(GuestDisk disk, String path) {
+        return prepare(disk, path).assemble();
+    }
+
+    static L100Assembler.Plan prepare(GuestDisk disk, String path) {
         return new LoomCompiler(disk).generate(path, disk.source(path));
     }
 
-    private byte[] generate(String path, String source) {
+    private L100Assembler.Plan generate(String path, String source) {
         Frame main = new Frame(null);
         module(main, path, source);
         main.s.constant(1, 0);
@@ -243,6 +247,7 @@ final class LoomCompiler implements LoomTree {
 
         private void statement(Statement stmt) {
             if (stmt == null) return;
+            s.boundary();
             if (stmt instanceof Block block) {
                 int start = slots;
                 scopes.push(new HashMap<>());
@@ -269,6 +274,7 @@ final class LoomCompiler implements LoomTree {
             else if (stmt instanceof Attempt a) attempt(a);
             else if (stmt instanceof Action a) action(a);
             else throw new AssertionError(stmt);
+            s.boundary();
         }
 
         private void loop(Statement stmt) {

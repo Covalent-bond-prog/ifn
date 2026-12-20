@@ -73,7 +73,11 @@ loom:/$ exit
 
 ### LS 原生编译范围
 
-`run /home/hello.ls` 在内存中编译当前源码，立即启动程序。`lsc` 使用同一个 [Java 种子编译器](../../experiments/loomvm/java/LoomCompiler.java)，将产物保存为可单独启动的 L100 用户镜像。两条路径最终都由虚拟 CPU 执行机器码。镜像不包含 LS 源码或语法树。游戏端仍由原版 [LoomScript](../../src/main/java/com/covalent/ifn/loom/LoomScript.java) 解释脚本。有关 LS 版编译器的目标和验收条件，见[编译器自举](bootstrap.md)。
+`run /home/hello.ls` 适合边改边试。启动时先解析源码和导入模块，检查类型并确定地址。[源码任务](../../experiments/loomvm/java/LoomSource.java) 在第一次执行到一条语句时才把对应的汇编指令编码成机器码。标签处和长语句会再分段，每次最多生成 32 条指令。同一进程循环执行时复用机器码，进程结束即丢弃缓存。每条用户指令收 2 CU。
+
+反复运行的程序建议先用 `lsc /home/hello.ls -o /bin/greet.exl` 编译一次。此后输入 `greet`、`run greet`、`run /bin/greet` 或 `run /bin/greet.exl` 即可启动，每条用户指令只收 1 CU。详见[命令查找顺序](guest.md#命令查找)。
+
+两条路径使用同一个 [Java 种子编译器](../../experiments/loomvm/java/LoomCompiler.java)，都由虚拟 CPU 执行 L100 机器码。镜像不包含 LS 源码或语法树。正式游戏终端仍由原版 [LoomScript](../../src/main/java/com/covalent/ifn/loom/LoomScript.java) 解释脚本。有关 LS 版编译器的验证结果，见[编译器自举](bootstrap.md)。
 
 #### 运行游戏 ROM 的示例
 
@@ -96,6 +100,7 @@ loom:/$ step
 exit 1 = 0
 loom:/$ run /data/hello.ls
 PID 2
+loom:/$ step
 loom:/$ step
 12
 exit 2 = 0
@@ -136,7 +141,7 @@ index.free();
 | `vm` | 命名块按名称内容查找，重名报 `E_ALLOC`。U32 读写使用小端、4 字节对齐，写入低 32 位。字节写入限 0…255。越过已分配范围报 `E_OOB` |
 | `fs` | `read(path,offset,p,n)`、`write(path,offset,p,n)` 每次最多传 120 B。`commit(path)` 原子发布，`abort(path)` 取消写入。程序必须检查返回值，错误码见[文件调用](guest.md#用户态系统调用) |
 
-K0 尚未覆盖闭包、动态增删对象字段和真实工厂设备脚本。游戏里的模式供应器、订单和 AE2 网络仍由原有 Java 服务管理。
+K0 尚未覆盖闭包、动态增删对象字段和真实工厂设备脚本。正式游戏的 [脚本服务](../../src/main/java/com/covalent/ifn/loom/ScriptJobs.java) 已提供 `std/env`、`std/net`、`std/sequence`、`std/transfer` 和 [MPM v1](../mpm-api.md) 附属库。K0 暂时只支持上面的基础库和 LS 模块，尚未接入这些工业接口和 MPM。正式游戏 `/os/bin` 下的 MPM 工具描述文件也不能作为 L100 镜像启动。
 
 #### L100 运行时
 
@@ -175,7 +180,15 @@ END
 
 ## 成本与验证
 
-[扫描器](../../experiments/loomvm/java/GuestSyntax.java) 限制每份源码最多 2,048 个词法单元，解析嵌套最多 32 层。源码处理按每 127 B 收 12 CU。运行时三种语言共享 K0 的进程名额、内存准入、32 步时间片和控制台设备。每条原生指令或解释步骤收 1 CU，SFM 每对来源与目标累计 4 CU 后才尝试搬运，同时扣除实际使用的本机 I/O。详见[设备接口](devices.md)。
+[扫描器](../../experiments/loomvm/java/GuestSyntax.java) 在普通板上限制每份源码最多 2,048 个词法单元，解析嵌套最多 32 层。运行时三种语言共享 K0 的进程名额、内存准入、32 CU 时间片和控制台设备。
+
+| 模式 | 启动时每 127 B | 用户执行 |
+| --- | ---: | --- |
+| `run /home/hello.ls` | 12 CU | 每条 L100 指令收 2 CU，包含 1 CU 的内存编译费用 |
+| `.exl` 和旧 `.lvm` 镜像 | 4 CU | 每条 L100 指令收 1 CU |
+| JS、SFM | 12 CU | 每个解释步骤收 1 CU。SFM 每对来源与目标累计 4 CU 后才尝试搬运，同时扣除本机 I/O |
+
+`lsc` 和 `check` 仍按源码每 127 B 收 12 CU。内核、文件与控制台按原[设备规则](devices.md)结算。[对照测试](../../experiments/loomvm/java/GuestSourceChecks.java) 中，带循环和模块导入的程序直接运行需 462 个用户 CU，编译后需 231 个用户 CU。整机费用还取决于文件大小和系统调用次数，运行刻数也会受到调度影响。
 
 开头实验盘示例的 `lsc` 和随后 `run` 合计用 700 CPU CU 和 48 设备 CU，含命令处理和提示符。2 CU/t 下分别需要 159 和 216 个模拟刻，256 CU/t 下为 5 和 6 刻。`.\gradlew.bat checkLoomKernel` 运行[回归测试](../../experiments/loomvm/java/GuestLanguageChecks.java)。其中 64 台机器各运行一个 JS 长循环和一个 SFM 定时任务，分别核对 1 至 64 件目标库存。测试按顺序驱动各机器，未测游戏服 TPS。
 

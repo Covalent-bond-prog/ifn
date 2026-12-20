@@ -2,6 +2,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -44,15 +45,25 @@ final class L100Assembler {
     }
 
     static byte[] assemble(String source, boolean development) {
+        return layout(source, development).assemble();
+    }
+
+    static Plan layout(String source, boolean development) {
         if (source == null) throw error(1, "missing source");
         var labels = new HashMap<String, Integer>();
         var instructions = new ArrayList<Instruction>();
+        var boundaries = new BitSet();
         int line = 0, pending = 0;
         for (var lines = source.lines().iterator(); lines.hasNext();) {
             String text = lines.next().strip();
             line++;
-            if (text.isEmpty() || text.startsWith("//")) continue;
+            if (text.isEmpty()) {
+                boundaries.set(instructions.size());
+                continue;
+            }
+            if (text.startsWith("//")) continue;
             if (text.endsWith(":")) {
+                boundaries.set(instructions.size());
                 String name = text.substring(0, text.length() - 1);
                 if (!LABEL.matcher(name).matches()) throw error(line, "invalid label " + name);
                 if (labels.putIfAbsent(name, instructions.size()) != null)
@@ -88,10 +99,37 @@ final class L100Assembler {
         }
         if (pending != 0) throw error(pending, "label has no instruction");
         if (instructions.isEmpty()) throw error(1, "no instructions");
-        var code = ByteBuffer.allocate(instructions.size() * 4).order(ByteOrder.LITTLE_ENDIAN);
-        for (int i = 0; i < instructions.size(); i++)
-            code.putInt(encode(instructions.get(i), i + 1, labels));
-        return code.array();
+        return new Plan(instructions, labels, boundaries);
+    }
+
+    static final class Plan {
+        private final ArrayList<Instruction> instructions;
+        private final Map<String, Integer> labels;
+        private final BitSet boundaries;
+
+        private Plan(ArrayList<Instruction> instructions, Map<String, Integer> labels, BitSet boundaries) {
+            this.instructions = instructions;
+            this.labels = labels;
+            this.boundaries = boundaries;
+        }
+
+        int size() { return instructions.size(); }
+
+        byte[] assemble() {
+            var code = ByteBuffer.allocate(size() * 4).order(ByteOrder.LITTLE_ENDIAN);
+            for (int i = 0; i < size(); i++) code.putInt(encode(instructions.get(i), i + 1, labels));
+            return code.array();
+        }
+
+        void emit(int start, int[] words) {
+            int end = Math.min(size(), start + 32);
+            for (int i = start; i < end && (i == start || !boundaries.get(i)); i++) {
+                Instruction op = instructions.get(i);
+                if (op == null) break;
+                words[i] = encode(op, i + 1, labels);
+                instructions.set(i, null);
+            }
+        }
     }
 
     private static int encode(Instruction instruction, int next, Map<String, Integer> labels) {

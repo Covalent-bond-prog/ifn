@@ -29,6 +29,7 @@
 | `run /home/hello.ls` | 直接运行当前源码，在内存中编译，无须事先生成文件或更换命令 |
 | `lsc /home/hello.ls -o /bin/hello.exl` | 生成独立的 [LVM1 用户镜像](README.md)，编译失败保留上一次成功的文件 |
 | `run /bin/hello.exl` | 只装载指定镜像。原源码被改写或从挂载卷移除后，已编译程序的行为保持不变 |
+| `run /bin/hello`、`run hello` 和 `hello` | 省略后缀或通过[命令查找](guest.md#命令查找)启动 EXL。每条用户指令 1 CU，直跑 LS 源码每条 2 CU |
 | `lsc /home/hello.ls -o /bin/hello.lvm` 和 `run /bin/hello.lvm` | 保留旧用法。两种后缀均校验 U 角色、封装和入口，改名不能让内核镜像以用户程序身份运行 |
 
 普通 K0 的 `run` 和 `lsc` 共用 [Java 种子编译器](../../experiments/loomvm/java/LoomCompiler.java)。这样低配机器也能直接编译短脚本。下述自举从第二轮起关闭宿主语言服务，两条验收路径分别测试。
@@ -82,7 +83,9 @@
 .\gradlew.bat runLoomServer -PloomGameTest
 ~~~
 
-第一条命令在独立 NeoForge 测试世界运行[两组原生程序 GameTest](../../src/loomGuestGameTest/java/com/covalent/ifn/loom/guesttest/LoomGuestGameTests.java)。编译器和运行库来自测试资源，开发机在后台线程加速编译，服务器线程独占世界访问。第二条命令复测原有 64 厂脚本、待机、拔卡、断电和恢复。
+第一条命令在独立 NeoForge 测试世界运行[三组原生程序 GameTest](../../src/loomGuestGameTest/java/com/covalent/ifn/loom/guesttest/LoomGuestGameTests.java)。编译器和运行库来自测试资源，开发机在后台线程加速编译，服务器线程独占世界访问。第二条命令复测原有 64 厂脚本、待机、拔卡、断电和恢复。
+
+- 计费测试从工厂盘读取同一份循环源码，依次直跑、用 `lsc` 编译并关闭源码服务，再用 `run /bin/calibrate` 和 `calibrate` 启动。三次均返回 42，日志 `IFN_GUEST_BILLING_OK` 显示用户执行费用依次为 94、47、47 CU。
 
 - 单厂从 B 盘取源码，K0 内核和生成的 `.exl` 放在 A 盘。验证满盘替换失败后拔下 B 盘、重挂 A 盘，改用 2 KiB RAM 并按真实板载 2 CU/t 启动。`run /answer.exl` 打印 42、退出 42，释放任务 RAM。
 - 64 座实体工厂各自拥有独立磁盘和处理器，每座同时运行两个由第三代编译的算术任务。两个 PID 均须返回 42。日志 `IFN_GUEST_FLEET_OK` 给出 64 台合计耗用与预付 CU、启动和运行刻数、活跃期每刻耗时 P95。只计硬件检查、算力扣费和 K0 推进，未计入编译、建厂、物流或整服其他系统。

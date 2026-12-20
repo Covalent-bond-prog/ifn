@@ -27,13 +27,20 @@ final class Machine {
         final long handle;
         final Cpu cpu;
         final GuestInterpreter interpreter;
+        final LoomSource source;
         int state = READY;
         long reply = -1;
 
-        Task(long handle, Cpu cpu, GuestInterpreter interpreter) {
+        Task(long handle, Cpu cpu, GuestInterpreter interpreter, LoomSource source) {
             this.handle = handle;
             this.cpu = cpu;
             this.interpreter = interpreter;
+            this.source = source;
+        }
+
+        int run(int fuel, long now) {
+            if (source != null) return source.run(fuel);
+            return interpreter == null ? cpu.run(fuel) : interpreter.run(cpu, fuel, now);
         }
 
         void clear() {
@@ -44,6 +51,7 @@ final class Machine {
     }
 
     final Cpu kernel;
+    private long userCu;
     int quantum, spent, irq, fault;
     boolean sleep, frameEnded;
     private final int ram, io, reserved;
@@ -96,6 +104,7 @@ final class Machine {
     }
 
     int taskCount() { return tasks.size(); }
+    long userCu() { return userCu; }
 
     void disableLanguageServices() { languageServices = false; }
 
@@ -148,8 +157,12 @@ final class Machine {
     }
 
     private long install(Cpu cpu, GuestInterpreter interpreter) {
+        return install(cpu, interpreter, null);
+    }
+
+    private long install(Cpu cpu, GuestInterpreter interpreter, LoomSource source) {
         long handle = nextHandle++;
-        tasks.put(handle, new Task(handle, cpu, interpreter));
+        tasks.put(handle, new Task(handle, cpu, interpreter, source));
         free -= CONTEXT + cpu.ram.length;
         irq |= TASK;
         return handle;
@@ -261,9 +274,10 @@ final class Machine {
             if (active != null) {
                 Cpu user = active.cpu;
                 int fuel = Math.min(available, quantum);
-                int event = active.interpreter == null ? user.run(fuel) : active.interpreter.run(user, fuel, now);
+                int event = active.run(fuel, now);
                 quantum -= user.spent;
                 spent += user.spent;
+                userCu += user.spent;
                 switch (event) {
                     case Cpu.SVC -> {
                         active.state = SYSCALL;
@@ -592,7 +606,7 @@ final class Machine {
                 disk.edit(op, request.payload);
                 return new byte[]{0};
             }
-            String path = GuestDisk.path(request.payload);
+            String path = op == 3 ? disk.launchPath(request.payload) : GuestDisk.path(request.payload);
             if (op == 5 && !path.endsWith(".js") || op == 6 && !path.endsWith(".sfm")
                     || op == 9 && !GuestDisk.script(path))
                 throw new IllegalArgumentException("E_SUFFIX");
@@ -600,9 +614,12 @@ final class Machine {
             if (GuestDisk.script(path)) {
                 int data = op == 9 ? 256 : partition() - CONTEXT;
                 if (path.endsWith(".ls")) {
-                    byte[] code = LoomCompiler.compile(disk, path);
-                    if (op == 9) return new byte[]{0};
-                    id = install(new Cpu(code, false, data, 0, development), null);
+                    if (op == 9) {
+                        LoomCompiler.compile(disk, path);
+                        return new byte[]{0};
+                    }
+                    var source = new LoomSource(LoomCompiler.prepare(disk, path), data, development);
+                    id = install(source.cpu, null, source);
                 } else {
                     String source = disk.source(path);
                     GuestInterpreter language = path.endsWith(".js") ? new GuestJs(source, data) : new GuestSfm(source, stock, now);
@@ -610,7 +627,7 @@ final class Machine {
                     id = install(new Cpu(data), language);
                 }
             } else {
-                L100Image image = disk.program(request.payload);
+                L100Image image = disk.program(path);
                 id = admit(image.code(), image.entry());
             }
             return ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN).putLong(0).putLong(id).array();

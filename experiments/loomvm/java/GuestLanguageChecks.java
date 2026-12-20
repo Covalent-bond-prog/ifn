@@ -54,6 +54,7 @@ final class GuestLanguageChecks {
         scripts(disk);
         nativeCode();
         nativeLimits(disk);
+        GuestSourceChecks.check(disk);
         timers(disk);
         accounting(disk);
         factories(disk);
@@ -216,6 +217,12 @@ final class GuestLanguageChecks {
         reject(() -> new GuestJs("const p=1; p=3;", 256), "E_JS");
     }
 
+    private static void runSource(GuestTerminal t, String expected) {
+        String out = t.send("run /home/deep.ls");
+        for (int i = 0; i < 4 && !out.contains("exit "); i++) out += t.send("step");
+        require(out.replace("loom:/$ ", "").equals(expected + "\n"), "Unexpected source result " + out);
+    }
+
     private static void nativeLimits(GuestDisk disk) {
         for (String source : new String[]{
                 "fn f(x){return x;} f();",
@@ -231,15 +238,15 @@ final class GuestLanguageChecks {
 
         var t = terminal(disk, 2);
         command(t, "write /home/deep.ls return 1+(2+(3+(4+(5+(6+(7+(8+(9+(10+(11+12))))))))));", "OK");
-        command(t, "run /home/deep.ls", "PID 1\nexit 1 = 78");
+        runSource(t, "PID 1\nexit 1 = 78");
         command(t, "write /home/deep.ls fn f(n){return f(n+1);} try{f(0);}catch(e){if(e==\"E_NO_MEMORY\")return 42;}", "OK");
-        command(t, "run /home/deep.ls", "PID 2\nexit 2 = 42");
+        runSource(t, "PID 2\nexit 2 = 42");
         command(t, "write /home/deep.ls const a=[2]; try{a[-1]++;}finally{print a[0];}", "OK");
-        command(t, "run /home/deep.ls", "PID 3\n2\nE_OOB\nexit 3 = -1");
+        runSource(t, "PID 3\n2\nE_OOB\nexit 3 = -1");
         command(t, "write /home/deep.ls try{vm.alloc(256);}catch(e){print e;}print 42;", "OK");
-        command(t, "run /home/deep.ls", "PID 4\nE_NO_MEMORY\n42\nexit 4 = 0");
+        runSource(t, "PID 4\nE_NO_MEMORY\n42\nexit 4 = 0");
         command(t, "write /home/deep.ls const p=vm.alloc(\"m\",4);vm.writeU32(p,4294967295);return vm.readU32(vm.address(\"m\"));", "OK");
-        command(t, "run /home/deep.ls", "PID 5\nexit 5 = 4294967295");
+        runSource(t, "PID 5\nexit 5 = 4294967295");
         command(t, "meminfo", FULL);
     }
 

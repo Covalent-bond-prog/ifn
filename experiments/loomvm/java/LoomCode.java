@@ -29,6 +29,7 @@ final class LoomCode {
 
     final class Section {
         private final StringBuilder out = new StringBuilder();
+        void boundary() { out.append('\n'); }
         void line(String s) {
             size += s.length() + 1;
             if (size > (development ? 1_000_000 : 100_000)) throw new IllegalArgumentException("E_LS image limit");
@@ -86,7 +87,7 @@ final class LoomCode {
         @Override public String toString() { return out.toString(); }
     }
 
-    byte[] link(Section main, List<Section> routines, int words) {
+    L100Assembler.Plan link(Section main, List<Section> routines, int words) {
         Section library = new Section();
         if (errors) {
             library.mark("uncaught");
@@ -135,7 +136,7 @@ final class LoomCode {
         String source = GLOBAL.matcher(all).replaceAll(match -> Integer.toString(globals + Integer.parseInt(match.group(1))));
         source = LITERAL.matcher(source).replaceAll(match -> Integer.toString(offsets[Integer.parseInt(match.group(1))]));
         try {
-            return L100Assembler.assemble(source, development);
+            return L100Assembler.layout(source, development);
         } catch (IllegalArgumentException bad) {
             if (!bad.getMessage().endsWith("code too long")) throw bad;
             throw new IllegalArgumentException("E_LS image limit", bad);

@@ -189,6 +189,56 @@ public final class LoomGuestGameTests {
         }
     }
 
+    @GameTest(template = "loom_lab", batch = "guest_billing", timeoutTicks = 2400)
+    public static void sourceAndExecutable(GameTestHelper test) throws IOException {
+        var factory = LoomGameFactory.build(test, test.absolutePos(new BlockPos(1, 2, 1)));
+        write(factory, KERNEL, resource(KERNEL));
+        write(factory, "/calibrate.ls", "let n=0; for(let i=0;i<3;i++){n+=14;} return n;");
+        var disk = new GuestDisk(Map.of(KERNEL, read(factory, KERNEL),
+                "/bin/calibrate.ls", read(factory, "/calibrate.ls")), null);
+        var k = disk.kernel();
+        var machine = new Machine(k.code(), factory.memory(), factory.memorySlot().ioPerTick(),
+                factory.usedMemory(), k.entry(), disk);
+        int free = machine.freeBytes();
+        test.onEachTick(new Runnable() {
+            private final String[] commands = {"run /bin/calibrate.ls", "lsc /bin/calibrate.ls -o /bin/calibrate.exl",
+                    "run /bin/calibrate", "calibrate"};
+            private final StringBuilder output = new StringBuilder();
+            private int phase;
+            private long start, direct;
+
+            @Override public void run() {
+                advance(test, factory, machine);
+                while (!machine.log.isEmpty()) output.append(new String(machine.log.removeFirst(), StandardCharsets.UTF_8));
+                if (!idle(machine)) return;
+                test.assertTrue(machine.freeBytes() == free && machine.taskCount() == 0, "Calibration process leaked");
+                long used = machine.userCu() - start;
+                if (phase == 0) {
+                    test.assertTrue(output.toString().equals("LoomOS L100 OK"), "Calibration boot");
+                } else if (phase == 2) {
+                    test.assertTrue(used == 0 && output.toString().equals("OK\nloom:/$ "), "Unexpected lsc bill or output");
+                    machine.disableLanguageServices();
+                } else {
+                    int pid = phase == 1 ? 1 : phase - 1;
+                    test.assertTrue(output.toString().equals("PID " + pid + "\nexit " + pid + " = 42\nloom:/$ "),
+                            "Unexpected calibration output " + output);
+                    if (phase == 1) direct = used;
+                    else test.assertTrue(used > 0 && direct == 2 * used, "Source/EXL charging mismatch");
+                }
+                if (phase == commands.length) {
+                    machine.stop();
+                    System.out.printf("IFN_GUEST_BILLING_OK source_user_cu=%d exl_user_cu=%d path_user_cu=%d exit=42%n",
+                            direct, direct / 2, used);
+                    test.succeed();
+                    return;
+                }
+                output.setLength(0);
+                start = machine.userCu();
+                machine.input(commands[phase++]);
+            }
+        });
+    }
+
     @GameTest(template = "loom_lab", batch = "guest_fleet", timeoutTicks = 1800)
     public static void factories(GameTestHelper test) throws IOException {
         String kernel = resource(KERNEL);

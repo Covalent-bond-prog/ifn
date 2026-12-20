@@ -42,8 +42,18 @@ terminal:
     BEQ r6, r8, stock_or_step
     ADDI r8, r0, 'ch'
     BEQ r6, r8, check_source
+    ADDI r8, r0, 'en'
+    BEQ r6, r8, environment
 unknown:
-    TEXT 512, "Unknown command. Try help."
+    SB r0, r2, 392
+    ADDI r2, r2, 1
+    ADDI r5, r0, 3
+    ADDI r3, r0, 392
+    JAL r0, launch_at
+environment:
+    ADDI r6, r0, 'v'
+    BNE r7, r6, unknown
+    TEXT 512, "PATH=/os/bin:/bin"
     JAL r0, print
 exit:
     ADDI r6, r0, 'it'
@@ -63,6 +73,9 @@ help:
     JAL r14, text_out
     JAL r14, linefeed
     TEXT 512, "write /path text | append /path text | lsc /path.ls -o /bin/file.exl | check /path | js /path.js | sfm /path.sfm | stock | step"
+    JAL r14, text_out
+    JAL r14, linefeed
+    TEXT 512, "env | name or run name searches PATH for name.exl | run /path/name[.exl] | .ls 2 CU/instr | .exl 1 CU/instr"
     JAL r0, print
 pwd:
     ADDI r6, r0, 'd'
