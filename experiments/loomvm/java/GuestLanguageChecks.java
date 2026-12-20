@@ -38,9 +38,9 @@ final class GuestLanguageChecks {
         for (int grant = 1; grant <= 256; grant++) {
             var t = terminal(disk, grant);
             int ticks = t.ticks, cpu = t.cpu, devices = t.devices;
-            command(t, "lsc /home/hello.ls -o /bin/hello.lvm", "OK");
+            command(t, "lsc /home/hello.ls -o /bin/hello.exl", "OK");
             int compiled = t.ticks - ticks;
-            command(t, "run /bin/hello.lvm", "PID 1\nHello, LoomOS!\nexit 1 = 42");
+            command(t, "run /bin/hello.exl", "PID 1\nHello, LoomOS!\nexit 1 = 42");
             if (grant == 2 || grant == 256)
                 System.out.printf("LS at %d CU/t compiled in %d ticks, ran in %d ticks (%d CPU + %d device CU total)%n",
                         grant, compiled, t.ticks - ticks - compiled, t.cpu - cpu, t.devices - devices);
@@ -49,13 +49,52 @@ final class GuestLanguageChecks {
             command(t, "kill 3", "killed");
             command(t, "meminfo", FULL);
         }
+        executables(disk, root);
         overlay(disk);
         scripts(disk);
         nativeCode();
+        nativeLimits(disk);
         timers(disk);
         accounting(disk);
         factories(disk);
         System.out.println("LS compilation, JS slices, SFM timers, inventory and isolated sessions passed");
+    }
+
+    private static void executables(GuestDisk disk, Path root) throws IOException {
+        var t = terminal(disk, 2);
+        command(t, "write /home/task.ls return 21 * 2;", "OK");
+        command(t, "run /home/task.ls", "PID 1\nexit 1 = 42");
+        command(t, "ls /bin", "answer.lvm\necho.lvm\nloop.lvm");
+        command(t, "lsc /home/task.ls -o /bin/task.exl", "OK");
+        command(t, "lsc /home/task.ls -o /bin/task.lvm", "OK");
+        String image = L100Image.encode(LoomCompiler.compile("return 21 * 2;"), false, 0);
+        command(t, "cat /bin/task.exl", image);
+        command(t, "cat /bin/task.lvm", image);
+        command(t, "write /home/task.ls return 7;", "OK");
+        command(t, "run /home/task.ls", "PID 2\nexit 2 = 7");
+        command(t, "run /bin/task.exl", "PID 3\nexit 3 = 42");
+        command(t, "run /bin/task.lvm", "PID 4\nexit 4 = 42");
+        command(t, "lsc /home/task.ls -o /bin/task.exl", "OK");
+        command(t, "write /home/task.ls missing++;", "OK");
+        command(t, "lsc /home/task.ls -o /bin/task.exl", "E_LS line 1 unknown name");
+        command(t, "run /bin/task.exl", "PID 5\nexit 5 = 7");
+        command(t, "write /home/task.exl text", "E_SUFFIX");
+        command(t, "lsc /home/demo.js -o /bin/task.exl", "E_SUFFIX");
+        command(t, "lsc /home/hello.ls -o /bin/task.exe", "E_SUFFIX");
+        command(t, "lsc /home/hello.ls -o /bin/task.exl.txt", "E_SUFFIX");
+        command(t, "lsc /home/hello.ls -o /bin/sub/task.exl", "E_READONLY");
+        command(t, "lsc /home/hello.ls -o /home/task.exl", "E_READONLY");
+        command(t, "lsc /home/hello.ls -o /bin/../task.exl", "E_PATH");
+
+        String kernel = disk.source("/os/kernel.lvm");
+        var detached = terminal(new GuestDisk(Map.of("/os/kernel.lvm", kernel, "/bin/task.exl", image),
+                Map.of("/bad.exl", "broken", "/kernel.exl", kernel)), 2);
+        command(detached, "run /data/bad.exl", "IFN-1603");
+        command(detached, "run /data/kernel.exl", "IFN-1603");
+        command(detached, "run /bin/task.exl", "PID 1\nexit 1 = 42");
+        command(detached, "lsc /home/task.ls -o /bin/task.exl", "E_READONLY");
+        var legacy = terminal(GuestDisk.mount(root, root.resolve("bin/answer.lvm")), 2);
+        command(legacy, "run /data/answer.lvm", "PID 1\nexit 1 = 42");
     }
 
     private static void overlay(GuestDisk disk) {
@@ -175,6 +214,31 @@ final class GuestLanguageChecks {
         reject(() -> new GuestJs(";".repeat(2500), 256), "E_JS");
         reject(() -> new GuestJs("console.log('unterminated);", 256), "E_JS");
         reject(() -> new GuestJs("const p=1; p=3;", 256), "E_JS");
+    }
+
+    private static void nativeLimits(GuestDisk disk) {
+        for (String source : new String[]{
+                "fn f(x){return x;} f();",
+                "fn f(x){return x;} f(1); f(true);",
+                "fn f(x){if(x){return [1];}} print f(0)[0];",
+                "class C{constructor(n){this.x=1;if(n>0){this.x=new C(n-1);}}} new C(1);",
+                "fn f(){throw \"\";} f();",
+                "const a=[1,true];", "const a=[2]; a.length=7;",
+                "class C{} const c=new C(); c.unknown=1;",
+                "try{}", "break;", "return true;", "print " + "1+".repeat(800) + "2;",
+                "print " + "!".repeat(500) + "true;", "vm.alloc(\"named\",4);"})
+            reject(() -> LoomCompiler.compile(source), "E_LS");
+
+        var t = terminal(disk, 2);
+        command(t, "write /home/deep.ls return 1+(2+(3+(4+(5+(6+(7+(8+(9+(10+(11+12))))))))));", "OK");
+        command(t, "run /home/deep.ls", "PID 1\nexit 1 = 78");
+        command(t, "write /home/deep.ls fn f(n){return f(n+1);} try{f(0);}catch(e){if(e==\"E_NO_MEMORY\")return 42;}", "OK");
+        command(t, "run /home/deep.ls", "PID 2\nexit 2 = 42");
+        command(t, "write /home/deep.ls const a=[2]; try{a[-1]++;}finally{print a[0];}", "OK");
+        command(t, "run /home/deep.ls", "PID 3\n2\nE_OOB\nexit 3 = -1");
+        command(t, "write /home/deep.ls try{vm.alloc(256);}catch(e){print e;}print 42;", "OK");
+        command(t, "run /home/deep.ls", "PID 4\nE_NO_MEMORY\n42\nexit 4 = 0");
+        command(t, "meminfo", FULL);
     }
 
     private static void timers(GuestDisk disk) {

@@ -61,6 +61,8 @@ final class GuestSyntax {
                         while (i < source.length() && digit(source.charAt(i))) i++;
                     }
                 }
+            } else if (language == Language.LS && (c == '-' || c == '=') && i < source.length() && source.charAt(i) == '>') {
+                i++;
             } else if (i < source.length() && TWO.contains(source.substring(start, i + 1))) {
                 i++;
                 if ((c == '=' || c == '!') && i < source.length() && source.charAt(i) == '=') i++;
@@ -78,14 +80,10 @@ final class GuestSyntax {
 
     int line() { return tokens.get(position).line(); }
     String text() { return tokens.get(position).text(); }
+    String ahead(int n) { return tokens.get(Math.min(position + n, tokens.size() - 1)).text(); }
     String key() { return language == Language.SFM ? text().toLowerCase(Locale.ROOT) : text(); }
     boolean ended() { return text().isEmpty(); }
     boolean quoted() { return text().startsWith("\"") || text().startsWith("'"); }
-    boolean quotedInParens() {
-        if (!text().equals("(")) return false;
-        String next = tokens.get(position + 1).text();
-        return next.startsWith("\"") || next.startsWith("'");
-    }
     boolean number() { return !ended() && digit(text().charAt(0)); }
     boolean newline() { return position > 0 && tokens.get(position - 1).line() < line(); }
     String pop() {

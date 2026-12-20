@@ -152,6 +152,18 @@ def checkLoomKernel = tasks.register('checkLoomKernel', JavaExec) {
 }
 tasks.named('check') { dependsOn checkLoomKernel }
 
+sourceSets.create('loomParity') {
+    compileClasspath += sourceSets.main.output + sourceSets.loomGuest.output
+    runtimeClasspath += sourceSets.main.output + sourceSets.loomGuest.output
+}
+def checkLoomParity = tasks.register('checkLoomParity', JavaExec) {
+    dependsOn 'loomParityClasses', assembleLoomKernel
+    classpath = sourceSets.loomParity.runtimeClasspath
+    mainClass = 'LoomParityChecks'
+    args guestDisk.get().asFile
+}
+tasks.named('check') { dependsOn checkLoomParity }
+
 var checkNanoCompletion = tasks.register('checkNanoCompletion', JavaExec) {
     dependsOn loomChecksClasses
     classpath = sourceSets.loomChecks.runtimeClasspath + sourceSets.main.compileClasspath

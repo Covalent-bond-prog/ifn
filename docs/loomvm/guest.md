@@ -14,7 +14,7 @@ K0 是在 [L100](isa.md) 上执行的第一版客户机内核。[内核](../../e
 LoomOS L100 OK
 loom:/$ help
 help | pwd | ls [/path] | cat /path | echo text | run /path | ps | kill PID | send PID [text] | meminfo | cpuinfo | exit
-write /path text | append /path text | lsc /path.ls -o /bin/file.lvm | check /path | js /path.js | sfm /path.sfm | stock | step
+write /path text | append /path text | lsc /path.ls -o /bin/file.exl | check /path | js /path.js | sfm /path.sfm | stock | step
 loom:/$ ls /bin
 answer.lvm
 echo.lvm
@@ -40,14 +40,31 @@ loom:/$ meminfo
 RAM 2048 B | free 768 B | terminal 640 B
 loom:/$ cpuinfo
 L100 | onboard 2 CU/t | external 0 CU/t
+loom:/$ write /home/task.ls return 21 * 2;
+OK
+loom:/$ run /home/task.ls
+PID 4
+exit 4 = 42
+loom:/$ lsc /home/task.ls -o /bin/task.exl
+OK
+loom:/$ write /home/task.ls return 7;
+OK
+loom:/$ run /home/task.ls
+PID 5
+exit 5 = 7
+loom:/$ run /bin/task.exl
+PID 6
+exit 6 = 42
 loom:/$ exit
 ~~~
+
+最后三个任务展示了源码和可执行文件的区别。`run /home/task.ls` 每次都在内存中编译当前源码，不写入 `/bin`。`lsc` 把编译时的程序保存到 `/bin/task.exl`，所以改写源码后，PID 5 返回 7，PID 6 仍返回 42。重新编译成功才会替换旧镜像。
 
 `pwd` 始终显示根目录 `/`。`ls` 默认列出根目录，也可以指定绝对路径。`cat` 读取 UTF-8 文本，包括镜像的 Base64 原文。路径区分大小写，拒绝相对路径、空段、`.`、`..`、反斜杠和控制字符。空行重绘提示符，`exit` 或输入流结束会关闭本次会话。
 
 [终端前端](../../experiments/loomvm/java/GuestTerminal.java) 一次只交一行，含命令名在内最多 120 个 UTF-8 字节。超长、含控制字符或编码错误的整行返回 `E_INPUT`，下一行仍可使用。单次启动或命令最多推进 50,000 个模拟刻，输出上限为 32,768 个 UTF-16 代码单元。显示前会替换换行和制表以外的控制字符。
 
-[启动盘](../../experiments/loomvm/java/GuestDisk.java) 在启动时只装入下表八个文件。`-PloomSource` 可额外挂载一份源码快照到 `/data`。缺省不挂 B 卷，访问 `/data` 会得到 `E_NOENT`。每卷最多 1,024 个文件，路径和正文合计最多 1 MiB。单个文件或目录清单最多 16,384 B。客体路径不会传给宿主文件系统。每台机器可以在内存中临时保存源码和编译产物，详见[编译和运行脚本](languages.md)。
+[启动盘](../../experiments/loomvm/java/GuestDisk.java) 在启动时只装入下表八个文件。缺省不挂 B 卷，访问 `/data` 会得到 `E_NOENT`。每卷最多 1,024 个文件，路径和正文合计最多 1 MiB。单个文件或目录清单最多 16,384 B。客体路径不会传给宿主文件系统。每台机器可以在内存中临时保存源码和编译产物，详见[编译和运行脚本](languages.md)。
 
 交互模式在 2 KiB RAM 中给系统和终端各留 640 B，余下 768 B 可用于用户任务。内核首次空闲后，前端送入一个空行请求提示符。下表测到提示符的回执已经领完且内核回到 WAIT。第二行从收到命令开始计数，当时没有其他任务。模拟器会连续推进供给刻。游戏服务器的排队时间和 TPS 还需单独测量。
 
@@ -56,13 +73,25 @@ loom:/$ exit
 | 通电到首次可交互 | 164 CU | 12 CU | 89 刻 | 5 刻 |
 | `run /bin/answer.lvm` 到返回 42 并回收分区 | 354 CU | 16 CU | 185 刻 | 5 刻 |
 
+### 挂载一个源码或镜像文件
+
+`-PloomSource` 在启动时把一个普通文件的只读快照挂到 `/data/原文件名`。支持 `.ls`、`.js`、`.sfm` 源码和 `.exl`、`.lvm` 镜像。后缀须小写，文件名不能含空格，含 `/data/` 的完整客体路径最多 108 个 UTF-8 字节。宿主目录中的其他文件不可见，修改宿主原件后需重启终端。
+
+可以用构建生成的示例镜像验证挂载。在提示符输入 `ls /data`，目录里只有 `answer.lvm`。执行 `run /data/answer.lvm` 会返回 42。
+
+~~~powershell
+.\gradlew.bat runLoomTerminal --console=plain -q "-PloomSource=build/loomvm-disk/bin/answer.lvm"
+~~~
+
 ## 从终端管理进程
 
 [进程服务](../../experiments/loomvm/guest/process.asm) 在客户机内解析命令、轮转用户任务、处理系统调用并输出结果。[语言命令](../../experiments/loomvm/guest/languages.asm) 在 K0 分隔参数。Java 从当前机器的虚拟盘读取镜像或源码，复核角色、入口和资源限制。命令中用的 PID 就是本次启动的任务句柄，从 1 开始递增，退出后不复用。
 
 | 命令 | 行为 |
 | --- | --- |
-| `run /path` | 按后缀运行 `.ls`、`.js`、`.sfm` 源码或装载 U 镜像，显示 PID。K 镜像、损坏镜像和普通文本报 `IFN-1603`。RAM 不足报 `IFN-1102`，八个槽都满时报 `IFN-1602` |
+| `run /path` | 按后缀运行 `.ls`、`.js`、`.sfm` 源码，其他文件按 LVM1 用户镜像装载，兼容 `.exl` 和 `.lvm`。成功显示 PID。K 镜像、损坏镜像和普通文本报 `IFN-1603`。RAM 不足报 `IFN-1102`，八个槽都满时报 `IFN-1602` |
+| `lsc /path.ls -o /bin/file.exl` | 将 LS 编译为 L100 用户镜像。仍可指定 `/bin/file.lvm`，两种后缀生成相同内容。只能写入 `/bin` 直属的临时文件，不能覆盖挂载文件。关闭会话后临时文件清空 |
+| `check /path` | 检查源码，LS 还会试编译。成功返回 `OK`，不创建文件或进程。对 `.exl` 或 `.lvm` 返回 `E_SUFFIX` |
 | `ps` | 列出存活 PID、状态和分区字节数。分区含 128 B 上下文。`READY` 表示就绪，`STDIN` 表示等待一行输入，`TIMER` 表示等待触发时刻，`SVC` 表示等待系统调用返回，`FAULT` 表示待回收的故障任务 |
 | `send PID [文本]` | 把一行送给指定的等待者。省略文本发送空行。没有等待者报 `E_NO_READER`，超出程序缓冲报 `E_TOO_LONG` 并保留等待状态。程序收到的文本不会再次作为命令执行 |
 | `kill PID` | 立即回收指定任务及其私有 RAM。无效数字报 `E_PID`，已经退出的 PID 报 `E_STALE` |

@@ -13,7 +13,7 @@ final class GuestJs extends GuestInterpreter {
     private boolean reading;
 
     GuestJs(String source, int dataBytes) {
-        var script = new ScriptProgram(source, true);
+        var script = new ScriptProgram(source);
         capacity = Math.min(dataBytes, 4096);
         stack = new Object[capacity / 8];
         code = script.instructions();
@@ -111,7 +111,7 @@ final class GuestJs extends GuestInterpreter {
         var ins = code.get(cpu.pc / 4);
         int arg = ins.arg(), next = cpu.pc + 4, event = Cpu.BUDGET;
         switch (ins.op()) {
-            case PUSH -> push(ins.value() instanceof Long n ? n.doubleValue() : ins.value());
+            case PUSH -> push(ins.value());
             case LOAD -> push(stack[index(arg)]);
             case STORE -> set(index(arg), pop());
             case POP -> pop();

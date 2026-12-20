@@ -14,9 +14,9 @@ hello.ls
 move.sfm
 loom:/$ check /home/move.sfm
 OK
-loom:/$ lsc /home/hello.ls -o /bin/hello.lvm
+loom:/$ lsc /home/hello.ls -o /bin/hello.exl
 OK
-loom:/$ run /bin/hello.lvm
+loom:/$ run /bin/hello.exl
 PID 1
 Hello, LoomOS!
 exit 1 = 42
@@ -53,33 +53,77 @@ loom:/$ exit
 
 ## 试自己的文件
 
-把 UTF-8 源码保存为 `factory.sfm`。在项目目录启动时显式传入这个文件，随后在提示符输入 `check /data/factory.sfm` 和 `sfm /data/factory.sfm`。也可指定 `.js` 或 `.ls`，用 `run /data/文件名` 自动选择执行方式。文件名区分大小写，请用小写后缀和无空格的文件名。
+把 UTF-8 源码保存为 `factory.sfm`。在项目目录启动时显式传入这个文件，随后在提示符输入 `check /data/factory.sfm` 和 `sfm /data/factory.sfm`。也可指定 `.js` 或 `.ls`，用 `run /data/文件名` 自动选择执行方式。已有独立的 `.exl` 或 `.lvm` 文件时也可挂载，直接用 `run` 启动。文件名区分大小写，请用小写后缀和无空格的文件名。
 
 ~~~powershell
 .\gradlew.bat runLoomTerminal --console=plain -q -PloomSource=factory.sfm
 ~~~
 
-只复制指定普通文件的启动快照，最多 16,384 B。修改原文件后需重启终端。`/data` 中无法浏览宿主的其他文件。`write` 在 `/home` 中新建或覆盖一份临时源码，`append` 向已创建的源码追加换行和一行内容。每条命令含前缀共 120 个 UTF-8 字节。`lsc` 只向 `/bin` 写入 `.lvm`。这些临时文件共用 16 个名额和 64 KiB 容量，重启清空。无法覆盖挂载的文件。编译失败会保留旧镜像，已启动的任务继续用原程序。
+只复制指定普通文件的启动快照，最多 16,384 B。修改原文件后需重启终端。`/data` 中无法浏览宿主的其他文件。`write` 在 `/home` 中新建或覆盖一份临时源码，`append` 向已创建的源码追加换行和一行内容。每条命令含前缀共 120 个 UTF-8 字节。`lsc` 只向 `/bin` 写入 `.exl` 或旧后缀 `.lvm`。这些临时文件共用 16 个名额和 64 KiB 容量，重启清空。无法覆盖挂载的文件。编译失败会保留旧镜像，已启动的任务继续用原程序。
 
-`check` 解析完整文件，LS 还会试编译。成功后不会写文件、分配 PID 或执行搬运。语法诊断带语言和行号。运行时配额、除零和动态类型问题仍可能让进程出错。`ps` 查看任务，`kill PID` 回收分区，`step` 让内核再调度最多八个时间片。独立终端在等待键盘输入时暂停时钟。长周期程序可多次 `step`。提高 `-PloomCu` 后，同一条命令可能在更少的模拟刻内完成，观察库存时要等触发时刻到达。
+`check` 解析完整文件，LS 还会试编译。编译器只为用到的函数生成代码，未调用的函数体经过语法分析，未必能发现其中所有名称和类型问题。成功后不会写文件、分配 PID 或执行搬运。语法诊断带语言和行号。运行时配额、除零和动态类型问题仍可能让进程出错。`ps` 查看任务，`kill PID` 回收分区，`step` 让内核再调度最多八个时间片。独立终端在等待键盘输入时暂停时钟。长周期程序可多次 `step`。提高 `-PloomCu` 后，同一条命令可能在更少的模拟刻内完成，观察库存时要等触发时刻到达。
 
 ## 三种执行方式
 
 | 文件 | 入口 | 实现 |
 | --- | --- | --- |
-| [hello.ls](../../experiments/loomvm/guest/hello.ls) | `lsc /home/hello.ls -o /bin/hello.lvm` 或 `run /home/hello.ls` | [编译器](../../experiments/loomvm/java/LoomCompiler.java) 生成 L100 用户指令，前者保存标准 LVM1 镜像，后者直接运行 |
+| [hello.ls](../../experiments/loomvm/guest/hello.ls) | `lsc /home/hello.ls -o /bin/hello.exl` 或 `run /home/hello.ls` | [编译器](../../experiments/loomvm/java/LoomCompiler.java) 生成 L100 用户指令，前者保存标准 LVM1 镜像，后者直接运行 |
 | [demo.js](../../experiments/loomvm/guest/demo.js) | `js /home/demo.js` 或 `run /home/demo.js` | [JS 解释器](../../experiments/loomvm/java/GuestJs.java) 按内部指令逐步执行，可在函数内暂停和恢复 |
 | [move.sfm](../../experiments/loomvm/guest/move.sfm) | `sfm /home/move.sfm` 或 `run /home/move.sfm` | [SFM 解释器](../../experiments/loomvm/java/GuestSfm.java) 常驻，等待在线刻并操作本机实验库存 |
 
 ### LS 原生编译范围
 
-支持 `let`、`const`、块作用域、`if/else`、`while`、三段式 `for`、`break`、`continue`、赋值和作为语句的 `+=`、`-=`、`++`、`--`。整数有符号 64 位，`7 / 2` 得到 `3`。可用算术、比较、布尔值、取反和短路逻辑。变量必须初始化且类型固定。`print` 可打印整型、布尔表达式或字符串字面量。`print readLine();` 等待一行并回显。`yield();` 让出时间片，`return n;` 或 `exit(n);` 退出，默认返回 0。
+`run /home/hello.ls` 在内存中编译当前源码，立即启动程序。`lsc` 使用同一个 [Java 种子编译器](../../experiments/loomvm/java/LoomCompiler.java)，将产物保存为可单独启动的 L100 用户镜像。两条路径最终都由虚拟 CPU 执行机器码。镜像不包含 LS 源码或语法树。游戏端仍由原版 [LoomScript](../../src/main/java/com/covalent/ifn/loom/LoomScript.java) 解释脚本。有关 LS 版编译器的目标和验收条件，见[编译器自举](bootstrap.md)。
 
-运行库随程序生成，只在用到时加入十进制格式化例程。r1…r12 暂存表达式，r13 为临时寄存器，r14 保存返回地址。私有区 `[640,760)` 用作收发缓冲，长字符串按 UTF-8 边界拆成多次 SVC 1。读取最多 119 B，预留一个换行。`[760,896)` 保存最多 17 个变量。镜像代码上限为 12,272 B。目前不编译动态对象、函数、类、导入、异常或游戏设备调用。原版 [LoomScript](../../src/main/java/com/covalent/ifn/loom/LoomScript.java) 仍负责游戏脚本。
+#### 运行游戏 ROM 的示例
+
+[游戏自带的 hello.ls](../../src/main/resources/data/ifn/loomos/rom/os/lib/hello.ls) 用一个计数器累加数组中的正数，将结果写入分配的内存，读出后在 `finally` 中释放内存。它和上面实验盘里的同名文件内容不同。用下面的命令直接挂载原文件。
+
+~~~powershell
+.\gradlew.bat runLoomTerminal --console=plain -q -PloomSource=src/main/resources/data/ifn/loomos/rom/os/lib/hello.ls
+~~~
+
+~~~text
+LoomOS L100 OK
+loom:/$ check /data/hello.ls
+OK
+loom:/$ lsc /data/hello.ls -o /bin/rom.exl
+OK
+loom:/$ run /bin/rom.exl
+PID 1
+loom:/$ step
+12
+exit 1 = 0
+loom:/$ run /data/hello.ls
+PID 2
+loom:/$ step
+12
+exit 2 = 0
+loom:/$ exit
+~~~
+
+#### 当前可用语法
+
+| 范围 | 支持的用法与限制 |
+| --- | --- |
+| 基础表达式 | 有符号 64 位整数、布尔值、字符串、算术、比较、取反、短路逻辑。`7 / 2` 返回 `3`。变量须初始化，类型固定。支持赋值、复合赋值、后置 `++` 和 `--`。`a[i++] += 5` 只求一次索引 |
+| 控制流 | `let`、`const`、块作用域、`if/else`、`while`、三段式 `for`、`for (const x of values)`、`break` 和 `continue` |
+| 函数 | 顶层 `function`、`fn add(x: int, y: int) -> int`、`const f = (x,y) => x+y` 和块体箭头函数。先声明再调用，参数类型由第一次编译到的调用确定，注解不做转换。支持递归，尚未推断出类型的递归结果按整数处理 |
+| 集合与对象 | 同类型定长数组支持读写、`.length` 和遍历。对象字面量有固定字段。`class` 支持 `new`、`constructor`、`this` 和实例方法，字段由构造器正文中的直接赋值确定，限整数、布尔值或字符串 |
+| 文本和终端 | 字符串可用作变量、参数和返回值，`.length` 按 UTF-16 代码单元计数。`print` 可输出标量和拼接表达式。`print readLine();` 等待一行并回显。`yield();` 让出时间片。顶层 `return n;` 或 `exit(n);` 指定退出值，默认 0 |
+| 内存与错误 | `vm.alloc(n)`、`vm.readU8(p)`、`vm.writeU8(p,v)`、`vm.free(p)`。`try/catch/finally` 可处理 `E_OOB`、`E_RANGE`、`E_ADDRESS`、`E_NO_MEMORY` 和 `E_DIV_ZERO`。未捕获时输出错误名，分别以 −1 至 −5 退出。跨函数出错或用 `return`、`break`、`continue` 离开保护区时仍执行清理 |
+
+目前还不能在 K0 编译闭包、动态增删字段、通用运行时字符串拼接、命名内存块、导入和真实工厂设备操作。现网脚本迁移前还需要覆盖这些行为和资源配额。
+
+#### L100 运行时
+
+[解析器](../../experiments/loomvm/java/LoomParser.java) 构建语法树，编译器把表达式、函数和异常路径转换成 L100 指令。[链接阶段](../../experiments/loomvm/java/LoomCode.java) 计算地址并按需加入输出、字符串和[字节内存例程](../../experiments/loomvm/java/LoomMemory.java)。r1…r9 暂存表达式和实参，方法接收者占一个位置。r10 指向字节块链表，r11 传递错误码，r12 指向堆的下一空位，r13 用作临时寄存器，r14 保存返回地址，r15 为栈顶。
+
+用户数据区从地址 640 起。编译器按程序需要预留至多 120 B 的收发缓冲，随后是全局变量和临时值，每项 8 B。长文本按 UTF-8 边界拆分输出，读取最多 119 B，预留一个换行。堆向高地址增长，调用栈向低地址增长。分配和调用前均检查可用空间。数组和对象占用的空间在进程结束时统一回收，长循环中应尽量复用。字节块另有 8 B 块头，单次申请 1…32,767 B，受实际空闲 RAM 限制。`vm.free` 释放的块可以复用，复用时清零。程序代码上限为 12,272 B。
 
 ### JS 子集
 
-与 LS 共用[语句和表达式解析](../../experiments/loomvm/java/ScriptProgram.java)，数字使用双精度，`7 / 2` 得到 `3.5`。支持字符串拼接和 `.length`、布尔值、`null`、`undefined`、`NaN`、`Infinity`、严格比较、分支、循环、顶层具名函数及递归。函数要先声明再调用，实参与形参数量须相同。提供 `Number`、`String`、`Math.floor/ceil/abs/sqrt/min/max/pow`、`console.log`、`readLine`、`yield` 和 `exit`。每次输出含换行最多 120 B。
+JS 与 LS 共用词法扫描器。[JS 解析器](../../experiments/loomvm/java/ScriptProgram.java) 单独生成解释器指令，数字使用双精度，`7 / 2` 得到 `3.5`。支持字符串拼接和 `.length`、布尔值、`null`、`undefined`、`NaN`、`Infinity`、严格比较、分支、循环、顶层具名函数及递归。函数要先声明再调用，实参与形参数量须相同。提供 `Number`、`String`、`Math.floor/ceil/abs/sqrt/min/max/pow`、`console.log`、`readLine`、`yield` 和 `exit`。每次输出含换行最多 120 B。
 
 当前未实现完整 ECMAScript。没有数组、对象、闭包、模块、异步 API、`eval`、Java 互操作、文件或网络访问。字符串转义、作用域和数值转换只覆盖常用形式。解释栈采用分区内的数据配额，最高 4 KiB。每个值计 8 B，字符串另计每个 UTF-16 代码单元 2 B，调用帧另计 16 B。这是客体计费，实际 Java 堆占用需要另测。
 
@@ -108,4 +152,6 @@ END
 
 [扫描器](../../experiments/loomvm/java/GuestSyntax.java) 限制每份源码最多 2,048 个词法单元，解析嵌套最多 32 层。源码处理按每 127 B 收 12 CU。运行时三种语言共享 K0 的进程名额、内存准入、32 步时间片和控制台设备。每条原生指令或解释步骤收 1 CU，SFM 每对来源与目标累计 4 CU 后才尝试搬运，同时扣除实际使用的本机 I/O。详见[设备接口](devices.md)。
 
-上面示例的 `lsc` 和随后 `run` 合计用 699 CPU CU 和 48 设备 CU，含命令处理和提示符。2 CU/t 下分别需要 159 和 215 个模拟刻，256 CU/t 下为 5 和 6 刻。`.\gradlew.bat checkLoomKernel` 运行[回归测试](../../experiments/loomvm/java/GuestLanguageChecks.java)。其中 64 台机器各运行一个 JS 长循环和一个 SFM 定时任务，分别核对 1 至 64 件目标库存。测试按顺序驱动各机器，未测游戏服 TPS。
+开头实验盘示例的 `lsc` 和随后 `run` 合计用 700 CPU CU 和 48 设备 CU，含命令处理和提示符。2 CU/t 下分别需要 159 和 216 个模拟刻，256 CU/t 下为 5 和 6 刻。`.\gradlew.bat checkLoomKernel` 运行[回归测试](../../experiments/loomvm/java/GuestLanguageChecks.java)。其中 64 台机器各运行一个 JS 长循环和一个 SFM 定时任务，分别核对 1 至 64 件目标库存。测试按顺序驱动各机器，未测游戏服 TPS。
+
+`.\gradlew.bat checkLoomParity` 用游戏解释器和 L100 镜像分别执行[同一批 LS 程序](../../src/loomParity/java/LoomParityChecks.java)，将两者的输出与预期值逐一对照。L100 测试给每个程序 256 B 数据区和每片 7 CU。另在 1、2 和 256 CU/t 下通过 K0 终端编译和运行游戏 ROM 示例，核对独立镜像在移除源码后仍能输出 `12`、返回 0 并回收 RAM。本版该程序的 L100 代码为 1,332 B，封装后为 1,800 B。

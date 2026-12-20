@@ -46,7 +46,7 @@ final class GuestDisk {
         if (external == null) return new GuestDisk(source, null);
         if (external.getFileName() == null) throw new IOException("E_PATH");
         String name = external.getFileName().toString();
-        if (!script(name)) throw new IOException("E_SUFFIX");
+        if (!script(name) && !executable(name)) throw new IOException("E_SUFFIX");
         if (validate("/data/" + name) > 108 || name.contains(" ")) throw new IOException("E_PATH");
         return new GuestDisk(source, Map.of("/" + name, snapshot(external)));
     }
@@ -170,6 +170,10 @@ final class GuestDisk {
         return path.endsWith(".ls") || path.endsWith(".js") || path.endsWith(".sfm");
     }
 
+    private static boolean executable(String path) {
+        return path.endsWith(".exl") || path.endsWith(".lvm");
+    }
+
     String source(String path) { return utf8(lookup(2, path), 0); }
     static String path(byte[] request) { return utf8(request, 0); }
 
@@ -179,7 +183,7 @@ final class GuestDisk {
         if (split <= 0 || text.indexOf(0, split + 1) >= 0) throw new IllegalArgumentException("E_ARGUMENTS");
         String path = text.substring(0, split), rest = text.substring(split + 1);
         if (op == 4) {
-            if (!path.endsWith(".ls") || !rest.endsWith(".lvm")) throw new IllegalArgumentException("E_SUFFIX");
+            if (!path.endsWith(".ls") || !executable(rest)) throw new IllegalArgumentException("E_SUFFIX");
             checkTarget(rest, "/bin");
             store(rest, L100Image.encode(LoomCompiler.compile(source(path)), false, 0));
         } else {

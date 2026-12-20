@@ -51,7 +51,7 @@ final class GuestTerminalChecks {
             command(t, "pwd", "/");
             command(t, "echo 工厂 🧶", "工厂 🧶");
             command(t, "help", "help | pwd | ls [/path] | cat /path | echo text | run /path | ps | kill PID | send PID [text] | meminfo | cpuinfo | exit\n"
-                    + "write /path text | append /path text | lsc /path.ls -o /bin/file.lvm | check /path | js /path.js | sfm /path.sfm | stock | step");
+                    + "write /path text | append /path text | lsc /path.ls -o /bin/file.exl | check /path | js /path.js | sfm /path.sfm | stock | step");
             command(t, "cat /etc", "E_ISDIR");
             command(t, "ls /etc/motd", "E_NOTDIR");
             command(t, "ls /data", "E_NOENT");

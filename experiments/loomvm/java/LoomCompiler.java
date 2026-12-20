@@ -1,145 +1,718 @@
-import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
-final class LoomCompiler {
-    private final StringBuilder assembly = new StringBuilder();
-    private boolean usesDecimal;
-    private int depth;
+final class LoomCompiler implements LoomTree {
+    private interface Type {}
+    private enum Scalar implements Type { INT, BOOL, TEXT, VOID }
+    private static final Type INT = Scalar.INT, BOOL = Scalar.BOOL, TEXT = Scalar.TEXT, VOID = Scalar.VOID;
+    private record Array(Type element) implements Type {}
+    private record Pieces(List<Type> parts) implements Type {}
+    private record Member(int offset, Type type) {}
+    private static final class Shape implements Type {
+        final Map<String, Member> fields = new LinkedHashMap<>();
+        final Map<String, Routine> methods = new HashMap<>();
+
+        void field(String name, Type type) {
+            fields.putIfAbsent(name, new Member(fields.size() * 8, type));
+        }
+    }
+    private final class Routine {
+        final Function fn;
+        final Shape owner;
+        final String entry = code.label();
+        List<Type> inputs;
+        Type result;
+        Routine(Function fn, Shape owner) { this.fn = fn; this.owner = owner; }
+        boolean constructor() { return owner != null && fn.name().equals("constructor"); }
+
+        Type specialize(List<Type> args, int line) {
+            int arity = fn.params().size() + (owner == null ? 0 : 1);
+            if (arity != args.size()) throw LoomTree.error(line, "argument count");
+            if (inputs == null) {
+                if (++callDepth > 32) throw LoomTree.error(line, "call nesting limit");
+                if (constructor()) result = owner;
+                inputs = List.copyOf(args);
+                new Frame(this).generate();
+                callDepth--;
+            } else if (!inputs.equals(args)) throw LoomTree.error(line, "argument types changed");
+            if (result == null) result = INT;
+            return result;
+        }
+    }
+
+    private record Slot(String address, Type type, boolean fixed) {}
+    private record Target(String label, Cleanup scope) {}
+    private static final class Cleanup {
+        final Map<Target, String> routes = new LinkedHashMap<>();
+    }
+
+    private final LoomCode code = new LoomCode();
+    private final Map<String, Routine> functions = new HashMap<>();
+    private final Map<String, Shape> classes = new HashMap<>();
+    private final Map<String, Slot> globals = new HashMap<>();
+    private final List<LoomCode.Section> routines = new ArrayList<>();
+    private int callDepth, nesting;
 
     static byte[] compile(String source) {
-        return new LoomCompiler().generate(new ScriptProgram(source, false));
+        return new LoomCompiler().generate(new LoomParser(source).program());
     }
 
-    private byte[] generate(ScriptProgram script) {
-        if (script.globals() > 17) throw new IllegalArgumentException("E_LS locals limit");
-        int pc = 0;
-        for (var ins : script.instructions()) {
-            int index = pc++;
-            line("i" + index + ":");
-            int n = ins.arg();
-            switch (ins.op()) {
-                case PUSH -> constant(++depth, ins.value() instanceof Long l ? l : Boolean.TRUE.equals(ins.value()) ? 1 : 0);
-                case LOAD -> line("LD r" + (++depth) + ",r0," + (760 + n * 8));
-                case STORE -> line("SD r" + (depth--) + ",r0," + (760 + n * 8));
-                case DUP -> { line("ADDI r" + (depth + 1) + ",r" + depth + ",0"); depth++; }
-                case POP -> depth--;
-                case NEG -> line("SUB r" + depth + ",r0,r" + depth);
-                case NOT -> invert();
-                case ADD, SUB, MUL, DIV, REM -> binary(ins.op().name(), false);
-                case LT, GT -> binary("SLT", ins.op() == ScriptProgram.Op.GT);
-                case LE, GE -> { binary("SLT", ins.op() == ScriptProgram.Op.LE); invert(); }
-                case EQ, NE -> {
-                    binary("XOR", false);
-                    if (ins.op() == ScriptProgram.Op.EQ) invert();
-                    else line("SLTU r" + depth + ",r0,r" + depth);
-                }
-                case JUMP -> line("JAL r0,i" + n);
-                case JZ, JNZ -> line((ins.op() == ScriptProgram.Op.JZ ? "BEQ" : "BNE") + " r" + (depth--) + ",r0,i" + n);
-                case YIELD -> line("YIELD");
-                case PRINT_TEXT -> print((String) ins.value());
-                case PRINT -> {
-                    depth--;
-                    if (n == 0) {
-                        usesDecimal = true;
-                        line("JAL r14,decimal");
-                    } else {
-                        line("BEQ r1,r0,false" + index);
-                        print("true");
-                        line("JAL r0,i" + pc);
-                        line("false" + index + ":");
-                        print("false");
+    private byte[] generate(Block program) {
+        Frame main = new Frame(null);
+        for (Statement stmt : program.body()) {
+            if (stmt instanceof Function fn) {
+                unique(fn.name());
+                functions.put(fn.name(), new Routine(fn, null));
+            } else if (stmt instanceof Klass klass) {
+                unique(klass.name());
+                Shape shape = new Shape();
+                classes.put(klass.name(), shape);
+                for (Function method : klass.methods().values()) {
+                    shape.methods.put(method.name(), new Routine(method, shape));
+                    if (method.name().equals("constructor")) {
+                        for (Statement init : method.body().body()) {
+                            if (init instanceof Action a && a.value() instanceof Binary b && b.op().equals("=")
+                                    && b.left() instanceof Field f && f.base() instanceof Name n && n.id().equals("this"))
+                                shape.field(f.name(), null);
+                        }
                     }
                 }
-                case ECHO -> line("""
-                        ADDI r1,r0,640
-                        ADDI r2,r0,119
-                        SVC 2
-                        ADDI r3,r0,10
-                        SB r3,r1,640
-                        ADDI r2,r1,1
-                        ADDI r1,r0,640
-                        SVC 1""");
-                case EXIT -> {
-                    if (n == 0) line("ADDI r1,r0,0");
-                    else depth--;
-                    line("SVC 0");
+            } else main.statement(stmt);
+        }
+        main.s.constant(1, 0);
+        main.s.mark(main.done.label());
+        main.s.line("SVC 0");
+        return code.link(main.s, routines, main.peak);
+    }
+
+    private void unique(String name) {
+        if (functions.containsKey(name) || classes.containsKey(name) || globals.containsKey(name))
+            throw new IllegalArgumentException("E_LS duplicate name");
+    }
+
+    private final class Frame {
+        final Routine routine;
+        final LoomCode.Section s = code.new Section();
+        final ArrayDeque<Map<String, Slot>> scopes = new ArrayDeque<>();
+        final Target done = new Target(code.label(), null);
+        String failure;
+        Cleanup cleanup;
+        Target next, stop;
+        int slots, peak;
+
+        Frame(Routine routine) {
+            this.routine = routine;
+            scopes.push(globals);
+            if (routine != null) scopes.push(new HashMap<>());
+            failure = routine == null ? "uncaught" : code.label();
+        }
+
+        void generate() {
+            code.heap = code.errors = true;
+            var prefix = code.new Section();
+            routines.add(prefix);
+            routines.add(s);
+            int arg = 0;
+            if (routine.owner != null) store(declare("this", routine.owner, true), ++arg);
+            for (String name : routine.fn.params()) {
+                Slot param = declare(name, routine.inputs.get(arg), false);
+                store(param, ++arg);
+            }
+            statement(routine.fn.body());
+            if (routine.result == null) routine.result = VOID;
+            if (routine.result != VOID && !routine.constructor() && !terminates(routine.fn.body()))
+                throw new IllegalArgumentException("E_LS missing return");
+            int bytes = (peak + 1) * 8;
+            prefix.mark(routine.entry);
+            prefix.line("ADDI r13,r15,-" + bytes);
+            prefix.line("SLT r11,r13,r12");
+            String ready = code.label();
+            prefix.line("BEQ r11,r0," + ready);
+            prefix.constant(11, 4);
+            prefix.line("JALR r0,r14,0");
+            prefix.mark(ready);
+            prefix.move(15, 13);
+            prefix.line("SD r14,r15," + (bytes - 8));
+            s.constant(1, 0);
+            s.mark(done.label());
+            if (routine.constructor()) load(1, scopes.peek().get("this"));
+            s.constant(11, 0);
+            s.mark(failure);
+            s.line("LD r14,r15," + (bytes - 8));
+            s.line("ADDI r15,r15," + bytes);
+            s.line("JALR r0,r14,0");
+        }
+
+        private boolean terminates(Statement stmt) {
+            if (stmt instanceof Action a)
+                return a.op().equals("return") || a.op().equals("exit");
+            if (stmt instanceof Block b) return b.body().stream().anyMatch(this::terminates);
+            if (stmt instanceof Branch b) return terminates(b.yes()) && terminates(b.no());
+            if (stmt instanceof Attempt a) return terminates(a.cleanup())
+                    || terminates(a.body()) && (a.handler() == null || terminates(a.handler()));
+            return false;
+        }
+
+        private Slot slot(Type type, boolean fixed) {
+            int offset = slots++ * 8;
+            peak = Math.max(peak, slots);
+            return new Slot(routine == null ? "r0,@" + offset : "r15," + offset, type, fixed);
+        }
+
+        private Slot declare(String id, Type type, boolean fixed) {
+            if (scopes.peek().containsKey(id) || functions.containsKey(id) || classes.containsKey(id))
+                throw new IllegalArgumentException("E_LS duplicate name");
+            Slot var = slot(type, fixed);
+            scopes.peek().put(id, var);
+            return var;
+        }
+
+        private Slot resolve(Name name) {
+            for (var scope : scopes) {
+                Slot var = scope.get(name.id());
+                if (var != null) return var;
+            }
+            throw LoomTree.error(name.line(), "unknown name");
+        }
+
+        private void store(Slot var, int r) { s.line("SD r" + r + "," + var.address); }
+        private void load(int r, Slot var) { s.line("LD r" + r + "," + var.address); }
+
+        private void scoped(Statement stmt) {
+            int start = slots;
+            scopes.push(new HashMap<>());
+            statement(stmt);
+            scopes.pop();
+            slots = start;
+        }
+
+        private void statement(Statement stmt) {
+            if (stmt == null) return;
+            if (stmt instanceof Block block) {
+                int start = slots;
+                scopes.push(new HashMap<>());
+                for (Statement item : block.body()) statement(item);
+                scopes.pop();
+                slots = start;
+            } else if (stmt instanceof Declaration d) {
+                Type type = value(d.value(), 1);
+                store(declare(d.name(), type, d.fixed()), 1);
+            } else if (stmt instanceof Branch b) {
+                String no = code.label();
+                value(b.test(), 1);
+                s.line("BEQ r1,r0," + no);
+                scoped(b.yes());
+                if (b.no() == null) s.mark(no);
+                else {
+                    String end = code.label();
+                    s.jump(end);
+                    s.mark(no);
+                    scoped(b.no());
+                    s.mark(end);
                 }
-                default -> throw new AssertionError(ins.op());
-            }
-            if (depth < 0 || depth > 12) throw new IllegalArgumentException("E_LS expression limit");
+            } else if (stmt instanceof Each || stmt instanceof Loop) loop(stmt);
+            else if (stmt instanceof Attempt a) attempt(a);
+            else if (stmt instanceof Action a) action(a);
+            else throw new AssertionError(stmt);
         }
-        if (usesDecimal) line(DECIMAL);
-        try {
-            return L100Assembler.assemble(assembly.toString());
-        } catch (IllegalArgumentException tooLarge) {
-            throw new IllegalArgumentException("E_LS image limit", tooLarge);
-        }
-    }
 
-    private void line(String s) {
-        assembly.append(s).append('\n');
-        if (assembly.length() > 100_000) throw new IllegalArgumentException("E_LS image limit");
-    }
-    private void binary(String op, boolean swap) {
-        int right = depth--, left = depth;
-        line(op + " r" + left + ",r" + (swap ? right : left) + ",r" + (swap ? left : right));
-    }
-    private void invert() {
-        line("ADDI r13,r0,1");
-        line("SLTU r" + depth + ",r" + depth + ",r13");
-    }
-    private void constant(int reg, long value) {
-        short low = (short) value;
-        if (value == low) line("ADDI r" + reg + ",r0," + low);
-        else {
-            constant(reg, (value >> 16) + (low < 0 ? 1 : 0));
-            line("ADDI r13,r0,16");
-            line("SHL r" + reg + ",r" + reg + ",r13");
-            if (low != 0) line("ADDI r" + reg + ",r" + reg + "," + low);
-        }
-    }
-    private void print(String text) {
-        byte[] bytes = (text + "\n").getBytes(StandardCharsets.UTF_8);
-        for (int start = 0; start < bytes.length;) {
-            int end = Math.min(bytes.length, start + Machine.LINE_BYTES);
-            while (end < bytes.length && (bytes[end] & 192) == 128) end--;
-            for (int i = start; i < end; i += 2) {
-                boolean pair = i + 1 < end;
-                int word = (bytes[i] & 255) | (pair ? bytes[i + 1] << 8 : 0);
-                line("ADDI r3,r0," + word);
-                line((pair ? "SH" : "SB") + " r3,r0," + (640 + i - start));
+        private void loop(Statement stmt) {
+            int start = slots;
+            scopes.push(new HashMap<>());
+            Target outerNext = next, outerStop = stop;
+            next = new Target(code.label(), cleanup);
+            stop = new Target(code.label(), cleanup);
+            String test = code.label();
+            if (stmt instanceof Loop loop) {
+                statement(loop.init());
+                s.mark(test);
+                if (loop.test() != null) {
+                    value(loop.test(), 1);
+                    s.line("BEQ r1,r0," + stop.label);
+                }
+                scoped(loop.body());
+                s.mark(next.label);
+                if (loop.update() != null) expression(loop.update(), 1);
+            } else if (stmt instanceof Each each) {
+                if (!(value(each.array(), 1) instanceof Array array))
+                    throw LoomTree.error(each.array().line(), "array required");
+                Slot cursor = slot(INT, false), end = slot(INT, false);
+                Slot item = declare(each.name(), array.element(), each.fixed());
+                s.line("LD r2,r1,0");
+                s.line("ADDI r1,r1,8");
+                store(cursor, 1);
+                s.constant(3, 3);
+                s.line("SHL r2,r2,r3");
+                s.line("ADD r2,r1,r2");
+                store(end, 2);
+                s.mark(test);
+                load(1, cursor);
+                load(2, end);
+                s.line("BEQ r1,r2," + stop.label);
+                s.line("LD r2,r1,0");
+                store(item, 2);
+                s.line("ADDI r1,r1,8");
+                store(cursor, 1);
+                scoped(each.body());
+                s.mark(next.label);
             }
-            line("ADDI r1,r0,640");
-            line("ADDI r2,r0," + (end - start));
-            line("SVC 1");
-            start = end;
+            s.jump(test);
+            s.mark(stop.label);
+            next = outerNext;
+            stop = outerStop;
+            scopes.pop();
+            slots = start;
+        }
+
+        private void action(Action a) {
+            switch (a.op()) {
+                case "eval" -> expression(a.value(), 1);
+                case "print" -> print(a.value());
+                case "yield" -> s.line("YIELD");
+                case "return" -> {
+                    Type type = a.value() == null ? VOID : value(a.value(), 1);
+                    if (type == VOID) s.constant(1, 0);
+                    if (routine == null) {
+                        if (type != VOID) require(type, INT, a.line());
+                    } else if (!routine.constructor()) {
+                        if (routine.result != null) require(type, routine.result, a.line());
+                        routine.result = type;
+                    }
+                    leave(done);
+                }
+                case "exit" -> {
+                    require(value(a.value(), 1), INT, a.line());
+                    if (routine != null) throw LoomTree.error(a.line(), "exit at top level only");
+                    leave(done);
+                }
+                case "break", "continue" -> {
+                    if (next == null) throw LoomTree.error(a.line(), a.op() + " outside loop");
+                    leave(a.op().equals("break") ? stop : next);
+                }
+                default -> throw new AssertionError(a.op());
+            }
+        }
+
+        private void leave(Target target) {
+            if (target.scope == cleanup) s.jump(target.label);
+            else s.jump(cleanup.routes.computeIfAbsent(target, k -> code.label()));
+        }
+
+        private void attempt(Attempt a) {
+            String outer = failure, end = code.label(), caught = code.label();
+            Cleanup parent = cleanup;
+            boolean clean = a.cleanup() != null;
+            String failed = clean ? code.label() : outer;
+            String normal = clean ? code.label() : end;
+            if (clean) cleanup = new Cleanup();
+            failure = a.handler() == null ? failed : caught;
+            statement(a.body());
+            s.jump(normal);
+            if (a.handler() != null) {
+                s.mark(caught);
+                failure = failed;
+                scopes.push(new HashMap<>());
+                store(declare(a.name(), TEXT, true), 11);
+                s.constant(11, 0);
+                statement(a.handler());
+                scopes.pop();
+                slots--;
+                s.jump(normal);
+            }
+            failure = outer;
+            if (clean) {
+                var routes = cleanup.routes;
+                cleanup = parent;
+                Slot reason = slot(INT, false), saved = slot(INT, false);
+                String run = code.label();
+                int i = 2;
+                for (String landing : routes.values()) {
+                    s.mark(landing);
+                    store(saved, 1);
+                    s.constant(13, i++);
+                    s.jump(run);
+                }
+                s.mark(failed);
+                store(saved, 11);
+                s.constant(13, 1);
+                s.jump(run);
+                s.mark(normal);
+                s.constant(13, 0);
+                s.mark(run);
+                store(reason, 13);
+                statement(a.cleanup());
+                load(13, reason);
+                s.line("BEQ r13,r0," + end);
+                load(1, saved);
+                i = 2;
+                for (Target target : routes.keySet()) {
+                    String other = code.label();
+                    s.constant(14, i++);
+                    s.line("BNE r13,r14," + other);
+                    leave(target);
+                    s.mark(other);
+                }
+                code.errors = true;
+                s.move(11, 1);
+                s.jump(outer);
+                slots -= 2;
+            }
+            s.mark(end);
+        }
+
+        private void require(Type actual, Type expected, int line) {
+            if (!actual.equals(expected)) throw LoomTree.error(line, "incompatible types");
+        }
+
+        private Type value(Expr e, int r) {
+            Type type = expression(e, r);
+            if (type == VOID) throw LoomTree.error(e.line(), "value required");
+            if (type instanceof Pieces) throw LoomTree.error(e.line(), "concatenation only in print");
+            return type;
+        }
+
+        private Type expression(Expr e, int r) {
+            if (r > 9) throw LoomTree.error(e.line(), "expression limit");
+            if (++nesting > 64) throw LoomTree.error(e.line(), "expression nesting limit");
+            Type result = lower(e, r);
+            nesting--;
+            return result;
+        }
+
+        private Type lower(Expr e, int r) {
+            if (e instanceof Literal l) {
+                if (l.value() instanceof String text) {
+                    s.constant(r, code.string(text));
+                    return TEXT;
+                }
+                if (l.value() instanceof Boolean b) {
+                    s.constant(r, b ? 1 : 0);
+                    return BOOL;
+                }
+                s.constant(r, (long) l.value());
+                return INT;
+            }
+            if (e instanceof Unary u) {
+                if (u.op().equals("++") || u.op().equals("--")) {
+                    Slot target = reference(u.value(), r);
+                    require(target.type, INT, u.line());
+                    if (target.fixed) throw LoomTree.error(u.line(), "const assignment");
+                    int old = indirect(u.value()) ? 13 : r;
+                    load(old, target);
+                    s.line("ADDI r14,r" + old + "," + (u.op().equals("++") ? 1 : -1));
+                    store(target, 14);
+                    s.move(r, old);
+                    return INT;
+                }
+                Type type = value(u.value(), r);
+                if (u.op().equals("!")) {
+                    invert(r);
+                    return BOOL;
+                }
+                require(type, INT, u.line());
+                s.line("SUB r" + r + ",r0,r" + r);
+                return INT;
+            }
+            if (e instanceof Binary b) return binary(b, r);
+            if (e instanceof Call c) return call(c, r);
+            if (e instanceof ArrayLiteral array) {
+                allocate(r, 8 + 8 * array.items().size());
+                s.constant(13, array.items().size());
+                s.line("SD r13,r" + r + ",0");
+                Type element = null;
+                int offset = 8;
+                for (Expr item : array.items()) {
+                    Type type = value(item, r + 1);
+                    if (element != null) require(type, element, item.line());
+                    element = type;
+                    s.line("SD r" + (r + 1) + ",r" + r + "," + offset);
+                    offset += 8;
+                }
+                return new Array(element == null ? INT : element);
+            }
+            if (e instanceof ObjectLiteral object) {
+                var shape = new Shape();
+                allocate(r, 8 * object.fields().size());
+                for (var entry : object.fields().entrySet()) {
+                    Type type = value(entry.getValue(), r + 1);
+                    s.line("SD r" + (r + 1) + ",r" + r + "," + shape.fields.size() * 8);
+                    shape.field(entry.getKey(), type);
+                }
+                return shape;
+            }
+            if (e instanceof Field f && f.name().equals("length")) {
+                if (f.base() instanceof Literal l && l.value() instanceof String str) s.constant(r, str.length());
+                else {
+                    Type type = value(f.base(), r);
+                    if (type instanceof Array) s.line("LD r" + r + ",r" + r + ",0");
+                    else if (type == TEXT) {
+                        code.length = true;
+                        invoke("strlen", r, 1, false);
+                    } else {
+                        Slot member = member(type, f, r);
+                        load(r, member);
+                        return member.type;
+                    }
+                }
+                return INT;
+            }
+            Slot target = reference(e, r);
+            load(r, target);
+            return target.type;
+        }
+
+        private void allocate(int r, int bytes) {
+            code.heap = true;
+            s.line("ADDI r13,r12," + Math.max(8, bytes));
+            s.line("SLTU r14,r15,r13");
+            guard("BEQ", 14, 4);
+            s.move(r, 12);
+            s.move(12, 13);
+        }
+
+        private void guard(String ok, int r, int error) {
+            code.errors = true;
+            String pass = code.label();
+            s.line(ok + " r" + r + ",r0," + pass);
+            s.constant(11, error);
+            s.jump(failure);
+            s.mark(pass);
+        }
+
+        private boolean indirect(Expr e) { return !(e instanceof Name); }
+
+        private Slot member(Type type, Field f, int r) {
+            if (type instanceof Shape shape) {
+                Member field = shape.fields.get(f.name());
+                if (field != null && field.type != null) return new Slot("r" + r + "," + field.offset, field.type, false);
+            }
+            throw LoomTree.error(f.line(), "unknown field");
+        }
+
+        private Slot reference(Expr e, int r) {
+            if (e instanceof Name name) return resolve(name);
+            if (e instanceof Field field) return member(value(field.base(), r), field, r);
+            if (e instanceof Index index) {
+                if (!(value(index.base(), r) instanceof Array array)) throw LoomTree.error(e.line(), "array required");
+                require(value(index.index(), r + 1), INT, e.line());
+                s.line("LD r13,r" + r + ",0");
+                s.line("SLTU r13,r" + (r + 1) + ",r13");
+                guard("BNE", 13, 1);
+                s.constant(13, 3);
+                s.line("SHL r13,r" + (r + 1) + ",r13");
+                s.line("ADD r" + r + ",r" + r + ",r13");
+                return new Slot("r" + r + ",8", array.element(), false);
+            }
+            throw LoomTree.error(e.line(), "assignment target");
+        }
+
+        private Type binary(Binary b, int r) {
+            String op = b.op();
+            if (r == 9 && !op.equals("||") && !op.equals("&&")) {
+                var saved = save(r - 1);
+                Type type = binary(b, 1);
+                if (type instanceof Pieces) throw LoomTree.error(b.line(), "expression limit");
+                restore(saved, r);
+                return type;
+            }
+            if (op.equals("=") && routine != null && routine.constructor()
+                    && b.left() instanceof Field field && field.base() instanceof Name n && n.id().equals("this")) {
+                Member member = routine.owner.fields.get(field.name());
+                if (member != null && member.type == null) {
+                    Type type = value(b.right(), r);
+                    if (!(type instanceof Scalar)) throw LoomTree.error(b.line(), "scalar class field required");
+                    routine.owner.fields.put(field.name(), new Member(member.offset, type));
+                    load(13, resolve(n));
+                    s.line("SD r" + r + ",r13," + member.offset);
+                    return type;
+                }
+            }
+            if (List.of("=", "+=", "-=", "*=", "/=").contains(op)) {
+                Slot ref = reference(b.left(), r);
+                if (ref.fixed) throw LoomTree.error(b.line(), "const assignment");
+                int dst = indirect(b.left()) ? r + 1 : r;
+                if (dst > 9) throw LoomTree.error(b.line(), "expression limit");
+                if (op.equals("=")) require(value(b.right(), dst), ref.type, b.line());
+                else {
+                    require(ref.type, INT, b.line());
+                    load(dst, ref);
+                    require(value(b.right(), dst + 1), INT, b.line());
+                    arithmetic(op.substring(0, 1), dst);
+                }
+                store(ref, dst);
+                s.move(r, dst);
+                return ref.type;
+            }
+            if (op.equals("||") || op.equals("&&")) {
+                Type left = value(b.left(), r);
+                String end = code.label();
+                s.line((op.equals("||") ? "BNE" : "BEQ") + " r" + r + ",r0," + end);
+                require(value(b.right(), r), left, b.line());
+                s.mark(end);
+                return left;
+            }
+            Type left = expression(b.left(), r);
+            int width = left instanceof Pieces p ? p.parts.size() : 1;
+            Type right = expression(b.right(), r + width);
+            if (left == VOID || right == VOID) throw LoomTree.error(b.line(), "value required");
+            if (op.equals("+") && (left == TEXT || right == TEXT || left instanceof Pieces || right instanceof Pieces)) {
+                var parts = new ArrayList<Type>();
+                parts.addAll(left instanceof Pieces p ? p.parts : List.of(left));
+                parts.addAll(right instanceof Pieces p ? p.parts : List.of(right));
+                return new Pieces(parts);
+            }
+            if (left instanceof Pieces || right instanceof Pieces) throw LoomTree.error(b.line(), "invalid concatenation");
+            if (op.equals("==") || op.equals("===") || op.equals("!=") || op.equals("!==")) {
+                require(right, left, b.line());
+                instruction("XOR", r, false);
+                if (op.startsWith("=")) invert(r);
+                else s.line("SLTU r" + r + ",r0,r" + r);
+                return BOOL;
+            }
+            require(left, INT, b.line());
+            require(right, INT, b.line());
+            return arithmetic(op, r);
+        }
+
+        private Type arithmetic(String op, int r) {
+            if (op.equals("/") || op.equals("%")) guard("BNE", r + 1, 5);
+            switch (op) {
+                case "+" -> instruction("ADD", r, false);
+                case "-" -> instruction("SUB", r, false);
+                case "*" -> instruction("MUL", r, false);
+                case "/" -> instruction("DIV", r, false);
+                case "%" -> instruction("REM", r, false);
+                case "<", ">", "<=", ">=" -> {
+                    instruction("SLT", r, op.equals(">") || op.equals("<="));
+                    if (op.endsWith("=")) invert(r);
+                    return BOOL;
+                }
+                default -> throw new AssertionError(op);
+            }
+            return INT;
+        }
+
+        private void instruction(String op, int left, boolean swap) {
+            int right = left + 1;
+            s.line(op + " r" + left + ",r" + (swap ? right : left) + ",r" + (swap ? left : right));
+        }
+
+        private void invert(int r) {
+            s.constant(13, 1);
+            s.line("SLTU r" + r + ",r" + r + ",r13");
+        }
+
+        private Type call(Call c, int r) {
+            Routine target;
+            var args = new ArrayList<Type>();
+            if (c.construct()) {
+                if (!(c.target() instanceof Name n) || !classes.containsKey(n.id()))
+                    throw LoomTree.error(c.line(), "unknown class");
+                Shape shape = classes.get(n.id());
+                allocate(r, shape.fields.size() * 8);
+                for (Member field : shape.fields.values()) s.line("SD r0,r" + r + "," + field.offset);
+                target = shape.methods.get("constructor");
+                if (target == null) {
+                    if (!c.arguments().isEmpty()) throw LoomTree.error(c.line(), "argument count");
+                    return shape;
+                }
+                args.add(shape);
+            } else if (c.target() instanceof Field f) {
+                if (f.base() instanceof Name name && name.id().equals("vm")) return memory(c, f.name(), r);
+                Type receiver = value(f.base(), r);
+                if (!(receiver instanceof Shape shape) || f.name().equals("constructor"))
+                    throw LoomTree.error(c.line(), "invalid receiver");
+                target = shape.methods.get(f.name());
+                args.add(receiver);
+            } else if (c.target() instanceof Name name) target = functions.get(name.id());
+            else throw LoomTree.error(c.line(), "call target");
+            if (target == null) throw LoomTree.error(c.line(), "unknown name");
+            for (Expr arg : c.arguments()) args.add(value(arg, r + args.size()));
+            Type result = target.specialize(args, c.line());
+            invoke(target.entry, r, args.size(), true);
+            return result;
+        }
+
+        private Type memory(Call c, String method, int r) {
+            int count = switch (method) {
+                case "alloc", "free", "readU8" -> 1;
+                case "writeU8" -> 2;
+                default -> throw LoomTree.error(c.line(), "unknown vm method");
+            };
+            if (c.arguments().size() != count) throw LoomTree.error(c.line(), "argument count");
+            for (int i = 0; i < count; i++) require(value(c.arguments().get(i), r + i), INT, c.line());
+            code.memory = code.heap = code.errors = true;
+            invoke("vm_" + method, r, count, true);
+            return method.equals("free") ? VOID : INT;
+        }
+
+        private void invoke(String label, int r, int count, boolean checked) {
+            var saved = save(r - 1);
+            for (int i = 0; i < count; i++) s.move(i + 1, r + i);
+            s.line("JAL r14," + label);
+            if (checked) s.line("BNE r11,r0," + failure);
+            restore(saved, r);
+        }
+
+        private void restore(List<Slot> saved, int r) {
+            s.move(r, 1);
+            for (int i = 1; i < r; i++) load(i, saved.get(i - 1));
+            slots -= saved.size();
+        }
+
+        private List<Slot> save(int count) {
+            var saved = new ArrayList<Slot>();
+            for (int i = 1; i <= count; i++) {
+                Slot temp = slot(INT, false);
+                store(temp, i);
+                saved.add(temp);
+            }
+            return saved;
+        }
+
+        private void print(Expr expr) {
+            if (expr instanceof Literal l && l.value() instanceof String str) {
+                s.print(str + "\n");
+                return;
+            }
+            if (expr instanceof Call c && c.target() instanceof Name n && n.id().equals("readLine")
+                    && !c.construct() && c.arguments().isEmpty()) {
+                s.echo();
+                return;
+            }
+            Type type = expression(expr, 1);
+            if (type instanceof Pieces parts) {
+                var saved = save(parts.parts.size());
+                for (int i = 0; i < saved.size(); i++) {
+                    load(1, saved.get(i));
+                    display(parts.parts.get(i), i == saved.size() - 1, expr.line());
+                }
+                slots -= saved.size();
+            } else display(type, true, expr.line());
+        }
+
+        private void display(Type type, boolean newline, int line) {
+            String suffix = newline ? "\n" : "";
+            if (type == INT) {
+                code.decimal = true;
+                s.line("JAL r14," + (newline ? "decimal" : "digits"));
+            } else if (type == BOOL) {
+                String no = code.label(), end = code.label();
+                s.line("BEQ r1,r0," + no);
+                s.print("true" + suffix);
+                s.jump(end);
+                s.mark(no);
+                s.print("false" + suffix);
+                s.mark(end);
+            } else if (type == TEXT) {
+                code.display = true;
+                s.line("JAL r14,show");
+                if (newline) s.print("\n");
+            } else throw LoomTree.error(line, "print requires scalar");
         }
     }
-
-    private static final String DECIMAL = """
-            decimal:
-                ADDI r3,r0,759
-                ADDI r2,r0,10
-                SB r2,r3,0
-                SLT r4,r1,r0
-                BNE r4,r0,digit
-                SUB r1,r0,r1
-            digit:
-                REM r5,r1,r2
-                SUB r5,r0,r5
-                ADDI r5,r5,48
-                ADDI r3,r3,-1
-                SB r5,r3,0
-                DIV r1,r1,r2
-                BNE r1,r0,digit
-                BEQ r4,r0,write
-                ADDI r3,r3,-1
-                ADDI r5,r0,45
-                SB r5,r3,0
-            write:
-                ADDI r1,r3,0
-                ADDI r2,r0,760
-                SUB r2,r2,r3
-                SVC 1
-                JALR r0,r14,0
-            """;
 }

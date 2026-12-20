@@ -62,7 +62,7 @@ help:
     TEXT 512, "help | pwd | ls [/path] | cat /path | echo text | run /path | ps | kill PID | send PID [text] | meminfo | cpuinfo | exit"
     JAL r14, text_out
     JAL r14, linefeed
-    TEXT 512, "write /path text | append /path text | lsc /path.ls -o /bin/file.lvm | check /path | js /path.js | sfm /path.sfm | stock | step"
+    TEXT 512, "write /path text | append /path text | lsc /path.ls -o /bin/file.exl | check /path | js /path.js | sfm /path.sfm | stock | step"
     JAL r0, print
 pwd:
     ADDI r6, r0, 'd'
