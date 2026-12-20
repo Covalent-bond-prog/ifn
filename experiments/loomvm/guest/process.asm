@@ -1,11 +1,15 @@
 launch:
     ADDI r6, r0, 'n '
     BNE r7, r6, unknown
-    ADDI r4, r2, -4
+    ADDI r5, r0, 3
+launch_path:
+    ADDI r3, r0, 396
+launch_at:
+    ADDI r4, r2, 392
+    SUB r4, r4, r3
     BEQ r4, r0, unknown
     ADDI r1, r0, 3
-    ADDI r2, r0, 3
-    ADDI r3, r0, 396
+    ADDI r2, r5, 0
     ADDI r10, r0, -1
     JAL r14, transact
     LBU r6, r0, 512
@@ -118,7 +122,12 @@ ps_next:
     BEQ r4, r6, ps_svc
     ADDI r6, r0, 3
     BEQ r4, r6, ps_fault
+    ADDI r6, r0, 5
+    BEQ r4, r6, ps_timer
     PREPEND " READY "
+    JAL r0, ps_id
+ps_timer:
+    PREPEND " TIMER "
     JAL r0, ps_id
 ps_input:
     PREPEND " STDIN "

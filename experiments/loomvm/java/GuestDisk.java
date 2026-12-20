@@ -6,28 +6,58 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 
 final class GuestDisk {
+    static final List<String> DEMOS = List.of("hello.ls", "demo.js", "move.sfm");
     private static final int LIMIT = 16_384, PAGE = 127;
     private final Map<String, byte[]> files = new HashMap<>();
     private final Map<String, byte[]> listings = new HashMap<>();
+    private final Set<String> temporary = new HashSet<>();
+    private int temporaryBytes;
+    private long version;
+
+    private GuestDisk(GuestDisk disk) {
+        files.putAll(disk.files);
+        listings.putAll(disk.listings);
+    }
+
+    GuestDisk session() { return new GuestDisk(this); }
+    long version() { return version; }
 
     static GuestDisk mount(Path root) throws IOException {
+        return mount(root, null);
+    }
+
+    static GuestDisk mount(Path root, Path external) throws IOException {
         var source = new HashMap<String, String>();
         if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) throw new IOException("E_VOLUME");
-        for (String path : new String[]{"os/kernel.lvm", "bin/answer.lvm", "bin/echo.lvm", "bin/loop.lvm", "etc/motd"}) {
+        var paths = new TreeSet<>(List.of("os/kernel.lvm", "bin/answer.lvm", "bin/echo.lvm", "bin/loop.lvm", "etc/motd"));
+        for (String demo : DEMOS) paths.add("home/" + demo);
+        for (String path : paths) {
             Path file = root.resolve(path);
-            if (!Files.isDirectory(file.getParent(), LinkOption.NOFOLLOW_LINKS)
-                    || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) throw new IOException("E_VOLUME");
-            try (var stream = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
-                byte[] value = stream.readNBytes(LIMIT + 1);
-                if (value.length > LIMIT) throw new IOException("E_FILE_SIZE");
-                source.put("/" + path, utf8(value, 0));
-            }
+            if (!Files.isDirectory(file.getParent(), LinkOption.NOFOLLOW_LINKS)) throw new IOException("E_VOLUME");
+            source.put("/" + path, snapshot(file));
         }
-        return new GuestDisk(source, null);
+        if (external == null) return new GuestDisk(source, null);
+        if (external.getFileName() == null) throw new IOException("E_PATH");
+        String name = external.getFileName().toString();
+        if (!script(name)) throw new IOException("E_SUFFIX");
+        if (validate("/data/" + name) > 108 || name.contains(" ")) throw new IOException("E_PATH");
+        return new GuestDisk(source, Map.of("/" + name, snapshot(external)));
+    }
+
+    private static String snapshot(Path file) throws IOException {
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) throw new IOException("E_VOLUME");
+        try (var stream = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+            byte[] value = stream.readNBytes(LIMIT + 1);
+            if (value.length > LIMIT) throw new IOException("E_FILE_SIZE");
+            return utf8(value, 0);
+        }
     }
 
     GuestDisk(Map<String, String> boot, Map<String, String> data) {
@@ -114,13 +144,77 @@ final class GuestDisk {
         return L100Image.decode(utf8(lookup(2, "/os/kernel.lvm"), 0), true);
     }
 
+    private static String first(byte[] request) {
+        String text = utf8(request, 0);
+        int split = text.indexOf(0);
+        return split < 0 ? text : text.substring(0, split);
+    }
+
     int launchCost(byte[] request) {
+        return cost(3, request);
+    }
+
+    int cost(int op, byte[] request) {
         try {
-            int size = lookup(2, utf8(request, 0)).length;
-            return 4 * Math.max(1, (size + PAGE - 1) / PAGE);
+            String path = first(request);
+            int size = op == 7 ? request.length : lookup(2, path).length;
+            if (op == 8) size += request.length;
+            int pages = Math.max(1, (size + PAGE - 1) / PAGE);
+            return pages * (op == 4 || op == 5 || op == 6 || op == 9 || op == 3 && script(path) ? 12 : 4);
         } catch (IllegalArgumentException invalid) {
             return 4;
         }
+    }
+
+    static boolean script(String path) {
+        return path.endsWith(".ls") || path.endsWith(".js") || path.endsWith(".sfm");
+    }
+
+    String source(String path) { return utf8(lookup(2, path), 0); }
+    static String path(byte[] request) { return utf8(request, 0); }
+
+    void edit(int op, byte[] request) {
+        String text = utf8(request, 0);
+        int split = text.indexOf(0);
+        if (split <= 0 || text.indexOf(0, split + 1) >= 0) throw new IllegalArgumentException("E_ARGUMENTS");
+        String path = text.substring(0, split), rest = text.substring(split + 1);
+        if (op == 4) {
+            if (!path.endsWith(".ls") || !rest.endsWith(".lvm")) throw new IllegalArgumentException("E_SUFFIX");
+            checkTarget(rest, "/bin");
+            store(rest, L100Image.encode(LoomCompiler.compile(source(path)), false, 0));
+        } else {
+            if (!script(path)) throw new IllegalArgumentException("E_SUFFIX");
+            checkTarget(path, "/home");
+            store(path, op == 8 ? source(path) + "\n" + rest : rest);
+        }
+    }
+
+    private void checkTarget(String path, String parent) {
+        validate(path);
+        if (!path.startsWith(parent + "/") || path.lastIndexOf('/') != parent.length() || path.contains(" ")
+                || listings.containsKey(path) || files.containsKey(path) && !temporary.contains(path))
+            throw new IllegalArgumentException("E_READONLY");
+        if (!listings.containsKey(parent)) throw new IllegalArgumentException("E_NOENT");
+    }
+
+    private void store(String path, String value) {
+        byte[] content = value.getBytes(StandardCharsets.UTF_8);
+        if (content.length > LIMIT) throw new IllegalArgumentException("E_FILE_SIZE");
+        boolean create = !temporary.contains(path);
+        int size = temporaryBytes + content.length + (create ? validate(path) : -files.get(path).length);
+        if (size > 65536 || create && temporary.size() >= 16) throw new IllegalArgumentException("E_VOLUME_SIZE");
+        if (create) {
+            String dir = path.substring(0, path.lastIndexOf('/'));
+            var names = new TreeSet<>(utf8(listings.get(dir), 0).lines().toList());
+            names.add(path.substring(dir.length() + 1));
+            byte[] listing = String.join("\n", names).getBytes(StandardCharsets.UTF_8);
+            if (listing.length > LIMIT) throw new IllegalArgumentException("E_FILE_SIZE");
+            listings.put(dir, listing);
+            temporary.add(path);
+        }
+        temporaryBytes = size;
+        files.put(path, content);
+        version++;
     }
 
     L100Image program(byte[] request) {

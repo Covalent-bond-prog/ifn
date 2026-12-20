@@ -8,6 +8,7 @@
 | --- | --- |
 | 想看一次开机如何执行 | [6 刻算出 42 的内核与用户程序](isa.md) · [镜像与逐刻状态](boot.json) |
 | 运行客户机内核 | [K0 终端、程序与系统调用](guest.md) · [内核汇编](../../experiments/loomvm/guest/kernel.asm) · [命令行汇编](../../experiments/loomvm/guest/terminal.asm) · [进程服务](../../experiments/loomvm/guest/process.asm) |
+| 编写工厂程序 | [LS 原生编译、JS 和 SFM 解释器、模拟库存](languages.md) |
 | 实现 Java 或 Rust CPU | [指令编码、特权和异常](isa.md) · [硬件参数与操作码](l100.json) · [34 组测试向量](vectors.json) |
 | 接入 Minecraft 或 AE2 | [设备、队列、中断和恢复](devices.md) · [外部算力 API](../compute-api.md) |
 | 检验设计 | [离线检查工具](../../tools/check-loomvm.py) · [现行 Java 性能基线](../loom-performance.md) |

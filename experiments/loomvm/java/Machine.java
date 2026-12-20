@@ -8,7 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 final class Machine {
-    private static final int READY = 1, SYSCALL = 2, FAULTED = 3, WAIT_INPUT = 4;
+    private static final int READY = 1, SYSCALL = 2, FAULTED = 3, WAIT_INPUT = 4, WAIT_TIMER = 5;
     private static final int SVC = 1, YIELD = 2, QUANTUM = 3, IRQ = 4, FAULT = 5, UNAVAILABLE = 6;
     private static final int TIMER = 1, COMPLETION = 2, HARDWARE = 4, TASK = 8;
     private static final int OK = 0, BAD_CALL = 1, INVALID = 2, STALE = 3, AGAIN = 4, TOO_SMALL = 5, NO_DEVICE = 7;
@@ -16,17 +16,21 @@ final class Machine {
     private static final int INPUT = 16;
     static final int LINE_BYTES = 120;
     private final GuestDisk disk;
+    private final GuestSfm.Stock stock;
+    private long nextWake = Long.MAX_VALUE;
     private byte[] line;
 
     private static final class Task {
         final long handle;
         final Cpu cpu;
+        final GuestInterpreter interpreter;
         int state = READY;
         long reply = -1;
 
-        Task(long handle, Cpu cpu) {
+        Task(long handle, Cpu cpu, GuestInterpreter interpreter) {
             this.handle = handle;
             this.cpu = cpu;
+            this.interpreter = interpreter;
         }
 
         void clear() {
@@ -58,7 +62,8 @@ final class Machine {
     }
 
     Machine(byte[] kernelCode, int ram, int io, int reserved, int entry, GuestDisk disk) {
-        this.disk = disk;
+        this.disk = disk == null ? null : disk.session();
+        stock = disk == null ? null : new GuestSfm.Stock(io);
         if (ram < 2048 || ram > 1049600) throw new IllegalArgumentException("IFN-1101: invalid physical RAM");
         if (reserved < 0 || reserved > ram - SYSTEM) throw new IllegalArgumentException("IFN-1102: invalid reservation");
         if (io < 0 || io > 1024) throw new IllegalArgumentException("Invalid card bandwidth");
@@ -121,13 +126,19 @@ final class Machine {
     }
 
     long admit(byte[] code, int entry) {
+        return install(new Cpu(code, false, partition() - CONTEXT, entry), null);
+    }
+
+    private int partition() {
         String error = admissionError();
         if (error != null) throw new IllegalStateException(error);
-        int partition = Math.clamp(free / 2, 384, 65536);
-        var cpu = new Cpu(code, false, partition - CONTEXT, entry);
+        return Math.clamp(free / 2, 384, 65536);
+    }
+
+    private long install(Cpu cpu, GuestInterpreter interpreter) {
         long handle = nextHandle++;
-        tasks.put(handle, new Task(handle, cpu));
-        free -= partition;
+        tasks.put(handle, new Task(handle, cpu, interpreter));
+        free -= CONTEXT + cpu.ram.length;
         irq |= TASK;
         return handle;
     }
@@ -192,6 +203,16 @@ final class Machine {
             irq |= TIMER;
             alarm = -1;
         }
+        if (now >= nextWake) {
+            nextWake = Long.MAX_VALUE;
+            for (Task task : tasks.values()) {
+                if (task.state != WAIT_TIMER) continue;
+                if (task.interpreter.wakeAt <= now) {
+                    task.state = READY;
+                    irq |= TASK;
+                } else nextWake = Math.min(nextWake, task.interpreter.wakeAt);
+            }
+        }
         if (shared && !queue.isEmpty() && nextPayee() != null) {
             if (sleep && irq == 0) deviceGrant = grant;
             else {
@@ -217,7 +238,8 @@ final class Machine {
             int available = grant - spent;
             if (active != null) {
                 Cpu user = active.cpu;
-                int event = user.run(Math.min(available, quantum));
+                int fuel = Math.min(available, quantum);
+                int event = active.interpreter == null ? user.run(fuel) : active.interpreter.run(user, fuel, now);
                 quantum -= user.spent;
                 spent += user.spent;
                 switch (event) {
@@ -227,6 +249,11 @@ final class Machine {
                         leaveUser(SVC, user.detail);
                     }
                     case Cpu.YIELD -> leaveUser(YIELD, 0);
+                    case GuestInterpreter.TIMER -> {
+                        active.state = WAIT_TIMER;
+                        nextWake = Math.min(nextWake, active.interpreter.wakeAt);
+                        leaveUser(YIELD, 0);
+                    }
                     case Cpu.BUDGET -> {
                         if (quantum == 0) leaveUser(QUANTUM, 0);
                     }
@@ -259,7 +286,7 @@ final class Machine {
     private void enterUser() {
         long[] r = kernel.r;
         Task task = tasks.get(r[1]);
-        if (task == null || task.state == FAULTED || task.state == WAIT_INPUT) leaveUser(UNAVAILABLE, 1);
+        if (task == null || task.state != READY && task.state != SYSCALL) leaveUser(UNAVAILABLE, 1);
         else if (r[2] < 1 || r[2] > 256) leaveUser(UNAVAILABLE, 2);
         else {
             active = task;
@@ -329,7 +356,7 @@ final class Machine {
             case 10 -> { return deliverLine(r); }
             case 11 -> {
                 for (Task task : tasks.values()) {
-                    if (task.state == READY || task.state == SYSCALL) {
+                    if (task.state == READY || task.state == SYSCALL || task.state == WAIT_TIMER) {
                         frameEnded = true;
                         break;
                     }
@@ -407,6 +434,7 @@ final class Machine {
     private static final class Request {
         final int device, operation;
         byte[] payload;
+        long version;
         int due = 4;
 
         Request(int device, int operation, byte[] payload) {
@@ -422,16 +450,20 @@ final class Machine {
     }
 
     private int submit(long[] r) {
-        boolean file = disk != null && r[1] == 3 && (r[2] == 1 || r[2] == 2 || r[2] == 3);
-        if (!file && ((r[1] != 1 && r[1] != 2) || r[2] != 1)) return NO_DEVICE;
-        if (!buffer(r[3], r[4]) || (r[1] == 2) != (r[4] == 0) || (file && r[2] != 3 && r[4] < 3))
+        boolean file = disk != null && r[1] == 3 && r[2] >= 1 && r[2] <= 9;
+        boolean inventory = disk != null && r[1] == 4 && r[2] == 1;
+        if (!file && !inventory && ((r[1] != 1 && r[1] != 2) || r[2] != 1)) return NO_DEVICE;
+        if (!buffer(r[3], r[4]) || (r[1] == 2 || inventory) != (r[4] == 0) || (file && r[2] <= 2 && r[4] < 3))
             return INVALID;
         int from = (int) r[3] - kernel.base;
         byte[] text = r[4] == 0 ? board : Arrays.copyOfRange(kernel.ram, from, from + (int) r[4]);
         if (r[1] == 1 && !validText(text, 0, text.length, false)) return INVALID;
         if (queue.size() == 8 || nextTicket == 0) return AGAIN;
         var request = new Request((int) r[1], (int) r[2], text);
-        if (file && r[2] == 3) request.due = disk.launchCost(text);
+        if (file && r[2] >= 3) {
+            request.version = disk.version();
+            request.due = disk.cost(request.operation, text);
+        }
         queue.put(nextTicket, request);
         r[2] = nextTicket++;
         return OK;
@@ -451,8 +483,10 @@ final class Machine {
                     log.addLast(request.payload);
                     request.payload = new byte[0];
                 } else if (request.device == 3) {
-                    request.payload = request.operation == 3 ? launch(request.payload)
+                    request.payload = request.operation >= 3 ? fileTask(request)
                             : disk.page(request.operation, request.payload);
+                } else if (request.device == 4) {
+                    request.payload = stock.report().getBytes(StandardCharsets.UTF_8);
                 }
                 irq |= COMPLETION;
             }
@@ -460,10 +494,35 @@ final class Machine {
         return paid;
     }
 
-    private byte[] launch(byte[] path) {
+    private byte[] fileTask(Request request) {
         try {
-            L100Image image = disk.program(path);
-            long id = admit(image.code(), image.entry());
+            if (request.version != disk.version()) throw new IllegalArgumentException("E_CHANGED");
+            int op = request.operation;
+            if (op == 4 || op == 7 || op == 8) {
+                disk.edit(op, request.payload);
+                return new byte[]{0};
+            }
+            String path = GuestDisk.path(request.payload);
+            if (op == 5 && !path.endsWith(".js") || op == 6 && !path.endsWith(".sfm")
+                    || op == 9 && !GuestDisk.script(path))
+                throw new IllegalArgumentException("E_SUFFIX");
+            long id;
+            if (GuestDisk.script(path)) {
+                String source = disk.source(path);
+                int data = op == 9 ? 256 : partition() - CONTEXT;
+                if (path.endsWith(".ls")) {
+                    byte[] code = LoomCompiler.compile(source);
+                    if (op == 9) return new byte[]{0};
+                    id = install(new Cpu(code, false, data, 0), null);
+                } else {
+                    GuestInterpreter language = path.endsWith(".js") ? new GuestJs(source, data) : new GuestSfm(source, stock, now);
+                    if (op == 9) return new byte[]{0};
+                    id = install(new Cpu(data), language);
+                }
+            } else {
+                L100Image image = disk.program(request.payload);
+                id = admit(image.code(), image.entry());
+            }
             return ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN).putLong(0).putLong(id).array();
         } catch (IllegalArgumentException | IllegalStateException invalid) {
             return ("\u0002" + invalid.getMessage()).getBytes(StandardCharsets.UTF_8);

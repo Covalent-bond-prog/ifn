@@ -99,7 +99,8 @@ public final class GuestTerminal {
     }
 
     public static void main(String[] args) throws IOException {
-        var terminal = new GuestTerminal(GuestDisk.mount(Path.of(args[0])), Integer.parseInt(args[1]));
+        Path external = args.length > 2 ? Path.of(args[2]) : null;
+        var terminal = new GuestTerminal(GuestDisk.mount(Path.of(args[0]), external), Integer.parseInt(args[1]));
         terminal.run(System.in, new PrintWriter(System.out, true, StandardCharsets.UTF_8));
     }
 }

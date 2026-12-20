@@ -29,6 +29,14 @@ final class Cpu {
         this(image.code, image.kernel, image.ram.length, 0);
     }
 
+    Cpu(int dataBytes) {
+        kernel = false;
+        code = new int[0];
+        base = 640;
+        ram = new byte[dataBytes];
+        r[15] = (base + dataBytes) & ~7;
+    }
+
     private static int[] decode(byte[] raw) {
         if (raw.length == 0 || (raw.length & 3) != 0 || raw.length > 12272)
             throw new IllegalArgumentException("Invalid code length");

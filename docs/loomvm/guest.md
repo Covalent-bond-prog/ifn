@@ -14,6 +14,7 @@ K0 是在 [L100](isa.md) 上执行的第一版客户机内核。[内核](../../e
 LoomOS L100 OK
 loom:/$ help
 help | pwd | ls [/path] | cat /path | echo text | run /path | ps | kill PID | send PID [text] | meminfo | cpuinfo | exit
+write /path text | append /path text | lsc /path.ls -o /bin/file.lvm | check /path | js /path.js | sfm /path.sfm | stock | step
 loom:/$ ls /bin
 answer.lvm
 echo.lvm
@@ -46,29 +47,29 @@ loom:/$ exit
 
 [终端前端](../../experiments/loomvm/java/GuestTerminal.java) 一次只交一行，含命令名在内最多 120 个 UTF-8 字节。超长、含控制字符或编码错误的整行返回 `E_INPUT`，下一行仍可使用。单次启动或命令最多推进 50,000 个模拟刻，输出上限为 32,768 个 UTF-16 代码单元。显示前会替换换行和制表以外的控制字符。
 
-[只读盘](../../experiments/loomvm/java/GuestDisk.java) 在启动时只装入下表五个文件。之后所有读操作都在内存快照中完成，客体路径不会传给宿主文件系统。测试也能提供独立的 B 卷，挂在 `/data`。标准演示只挂 A 卷，访问 `/data` 会得到 `E_NOENT`。每卷最多 1,024 个文件，路径和正文合计最多 1 MiB。单个文件或目录清单最多 16,384 B。
+[启动盘](../../experiments/loomvm/java/GuestDisk.java) 在启动时只装入下表八个文件。`-PloomSource` 可额外挂载一份源码快照到 `/data`。缺省不挂 B 卷，访问 `/data` 会得到 `E_NOENT`。每卷最多 1,024 个文件，路径和正文合计最多 1 MiB。单个文件或目录清单最多 16,384 B。客体路径不会传给宿主文件系统。每台机器可以在内存中临时保存源码和编译产物，详见[编译和运行脚本](languages.md)。
 
 交互模式在 2 KiB RAM 中给系统和终端各留 640 B，余下 768 B 可用于用户任务。内核首次空闲后，前端送入一个空行请求提示符。下表测到提示符的回执已经领完且内核回到 WAIT。第二行从收到命令开始计数，当时没有其他任务。模拟器会连续推进供给刻。游戏服务器的排队时间和 TPS 还需单独测量。
 
 | 场景 | CPU | 设备 | 2 CU/t | 256 CU/t |
 | --- | ---: | ---: | ---: | ---: |
 | 通电到首次可交互 | 164 CU | 12 CU | 89 刻 | 5 刻 |
-| `run /bin/answer.lvm` 到返回 42 并回收分区 | 352 CU | 16 CU | 184 刻 | 5 刻 |
+| `run /bin/answer.lvm` 到返回 42 并回收分区 | 354 CU | 16 CU | 185 刻 | 5 刻 |
 
 ## 从终端管理进程
 
-[进程服务](../../experiments/loomvm/guest/process.asm) 在客户机内解析命令、轮转用户任务、处理系统调用并输出结果。Java 只从挂载快照装载指定镜像，复核 U 角色、入口和资源限制。命令中用的 PID 就是本次启动的任务句柄，从 1 开始递增，退出后不复用。
+[进程服务](../../experiments/loomvm/guest/process.asm) 在客户机内解析命令、轮转用户任务、处理系统调用并输出结果。[语言命令](../../experiments/loomvm/guest/languages.asm) 在 K0 分隔参数。Java 从当前机器的虚拟盘读取镜像或源码，复核角色、入口和资源限制。命令中用的 PID 就是本次启动的任务句柄，从 1 开始递增，退出后不复用。
 
 | 命令 | 行为 |
 | --- | --- |
-| `run /path` | 装载 U 镜像，显示 PID。K 镜像、损坏镜像和普通文本报 `IFN-1603`。RAM 不足报 `IFN-1102`，八个槽都满时报 `IFN-1602` |
-| `ps` | 列出存活 PID、状态和分区字节数。分区含 128 B 上下文。`READY` 表示就绪，`STDIN` 表示等待一行输入，`SVC` 表示等待系统调用返回，`FAULT` 表示待回收的故障任务 |
+| `run /path` | 按后缀运行 `.ls`、`.js`、`.sfm` 源码或装载 U 镜像，显示 PID。K 镜像、损坏镜像和普通文本报 `IFN-1603`。RAM 不足报 `IFN-1102`，八个槽都满时报 `IFN-1602` |
+| `ps` | 列出存活 PID、状态和分区字节数。分区含 128 B 上下文。`READY` 表示就绪，`STDIN` 表示等待一行输入，`TIMER` 表示等待触发时刻，`SVC` 表示等待系统调用返回，`FAULT` 表示待回收的故障任务 |
 | `send PID [文本]` | 把一行送给指定的等待者。省略文本发送空行。没有等待者报 `E_NO_READER`，超出程序缓冲报 `E_TOO_LONG` 并保留等待状态。程序收到的文本不会再次作为命令执行 |
 | `kill PID` | 立即回收指定任务及其私有 RAM。无效数字报 `E_PID`，已经退出的 PID 报 `E_STALE` |
 | `meminfo` | 查询总 RAM、当前空闲字节和终端预留 |
 | `cpuinfo` | 经主板设备重新读取板载与外部算力。`-PloomCu` 只改变模拟供给，主板报价保持原值 |
 
-`run` 和 `send` 成功后，内核最多轮转八次 RUN，再把提示符交还给用户。就绪队列为空时提前返回。等标准输入的进程保留分区并跳过调度，所有任务都在等待时整机可休眠。独立命令行按输入驱动，等待键盘时暂停模拟。若有任务仍可运行，下一条有效输入送入前最多再推进 128 CU。外部逐刻驱动的虚拟机可持续运行后台任务。`exit` 或 EOF 结束本次实验会话并释放机器。
+`run`、`js`、`sfm`、`send` 和 `step` 成功后，内核最多轮转八次 RUN，再把提示符交还给用户。就绪队列为空时提前返回。等标准输入或定时器的进程保留分区并跳过调度，所有任务都在等待时整机可休眠。独立命令行按输入驱动，等待键盘时暂停模拟。若有任务仍可运行，下一条有效输入送入前最多再推进 128 CU。外部逐刻驱动的虚拟机可持续运行后台任务。`exit` 或 EOF 结束本次实验会话并释放机器。
 
 ### 用户态系统调用
 
@@ -92,15 +93,18 @@ loom:/$ exit
 
 `assembleLoomKernel` 也可以独立运行。[汇编器](../../experiments/loomvm/java/L100Assembler.java) 先定位标签，再生成小端指令。[镜像工具](../../experiments/loomvm/java/L100Image.java) 按 LVM1 格式写入单行 Base64，装载时检查长度、规范编码、角色、版本、保留位和入口 PC。每个标签独占一行，寄存器写成 `r0` 到 `r15`，操作数用逗号分隔，立即数用十进制。分支和 JAL 的标签相对于下一条指令。
 
-`kernel.asm`、`terminal.asm` 和 `process.asm` 按顺序合编为一个 K 镜像。`ADDI` 的立即数也可用单引号表示一至两个可打印的 ASCII 字节，如 `'ls'` 按小端装入。`TEXT 512, "OK"` 从偶地址开始向 K 通信缓冲写入 ASCII 文本，使用 r6 暂存，r4 返回长度。`PREPEND "PID "` 将 r3 后退四字节并写入前缀，允许和十进制数拼成完整的一行再提交。调用者须留出空间。两种伪指令都在汇编期展开为普通指令，逐条计费。
+`kernel.asm`、`terminal.asm`、`process.asm` 和 `languages.asm` 按顺序合编为一个 K 镜像。`ADDI` 的立即数也可用单引号表示一至两个可打印的 ASCII 字节，如 `'ls'` 按小端装入。`TEXT 512, "OK"` 从偶地址开始向 K 通信缓冲写入 ASCII 文本，使用 r6 暂存，r4 返回长度。`PREPEND "PID "` 将 r3 后退四字节并写入前缀，允许和十进制数拼成完整的一行再提交。调用者须留出空间。两种伪指令都在汇编期展开为普通指令，逐条计费。
 
 | 构建产物 | 角色 | 指令 | 代码 | 卷内文本 |
 | --- | --- | ---: | ---: | ---: |
-| `build/loomvm-disk/os/kernel.lvm` | K0 内核与命令行 | 979 | 3,916 B | 5,244 B |
+| `build/loomvm-disk/os/kernel.lvm` | K0 内核与命令行 | 1,256 | 5,024 B | 6,720 B |
 | `build/loomvm-disk/bin/answer.lvm` | [演示程序](../../experiments/loomvm/guest/answer.asm) | 7 | 28 B | 60 B |
 | `build/loomvm-disk/bin/echo.lvm` | [读取一行并回显](../../experiments/loomvm/guest/echo.asm) | 17 | 68 B | 112 B |
 | `build/loomvm-disk/bin/loop.lvm` | [持续计算，直到被终止](../../experiments/loomvm/guest/loop.asm) | 2 | 8 B | 32 B |
 | `build/loomvm-disk/etc/motd` | 欢迎文本 | — | — | 49 B |
+| `build/loomvm-disk/home/hello.ls` | [LS 程序](../../experiments/loomvm/guest/hello.ls) | — | — | 60 B |
+| `build/loomvm-disk/home/demo.js` | [JS 程序](../../experiments/loomvm/guest/demo.js) | — | — | 89 B |
+| `build/loomvm-disk/home/move.sfm` | [SFM 程序](../../experiments/loomvm/guest/move.sfm) | — | — | 96 B |
 
 [启动器](../../experiments/loomvm/java/LoomGuest.java) 先从文件装入 K 镜像，等到首次空闲才装入 U 镜像。以 1 KiB 板载内存和一张 1K 卡为例，系统预留 640 B，未开终端，剩余 1,408 B。默认仅给 2 CU/t。下表从第 1 个供给刻计数，内部在线时钟从 0 开始。
 
@@ -140,4 +144,6 @@ K0 将以下诊断值保存在 K 私有区，均为小端格式。它们服务�
 
 [进程测试](../../experiments/loomvm/java/GuestProcessChecks.java) 在 1…256 CU/t 每一档执行启动、输入、并发查询、内存不足、终止和回收。另测八任务等待、指令故障、输入隔离、非法缓冲、PID 溢出、满尺寸镜像逐刻付费、重复领取和复位取消。
 
-K0 使用独立的虚拟盘快照和模拟设备。64 厂场景顺序驱动各机器，只检验功能和隔离。全服准入、外部算力分配、热插拔、游戏终端、IFNV 存档卷、持久写入、LS 装载和 AE2 物流尚未接入。游戏仍走原有 Java 服务，模组 JAR 不含实验内核或驱动。
+[语言测试](../../experiments/loomvm/java/GuestLanguageChecks.java) 在全部供给档位上执行 LS 编译与装载、JS 和 SFM 启停。64 台机器各运行一个 JS 长循环和一个 SFM 定时器，分别核对目标库存、终止和空闲 RAM。
+
+K0 使用独立的虚拟盘快照和模拟设备。64 厂场景顺序驱动各机器，只检验功能和隔离。全服准入、外部算力分配、热插拔、游戏终端、IFNV 存档卷、持久写入、完整 LS 兼容和 AE2 物流尚未接入。游戏仍走原有 Java 服务，模组 JAR 不含实验内核或驱动。

@@ -30,6 +30,18 @@ terminal:
     BEQ r6, r8, meminfo
     ADDI r8, r0, 'cp'
     BEQ r6, r8, cpuinfo
+    ADDI r8, r0, 'js'
+    BEQ r6, r8, js
+    ADDI r8, r0, 'sf'
+    BEQ r6, r8, sfm
+    ADDI r8, r0, 'wr'
+    BEQ r6, r8, save_source
+    ADDI r8, r0, 'ap'
+    BEQ r6, r8, append_source
+    ADDI r8, r0, 'st'
+    BEQ r6, r8, stock_or_step
+    ADDI r8, r0, 'ch'
+    BEQ r6, r8, check_source
 unknown:
     TEXT 512, "Unknown command. Try help."
     JAL r0, print
@@ -48,6 +60,9 @@ help:
     ADDI r6, r0, 4
     BNE r2, r6, unknown
     TEXT 512, "help | pwd | ls [/path] | cat /path | echo text | run /path | ps | kill PID | send PID [text] | meminfo | cpuinfo | exit"
+    JAL r14, text_out
+    JAL r14, linefeed
+    TEXT 512, "write /path text | append /path text | lsc /path.ls -o /bin/file.lvm | check /path | js /path.js | sfm /path.sfm | stock | step"
     JAL r0, print
 pwd:
     ADDI r6, r0, 'd'
@@ -69,6 +84,8 @@ echo:
     JAL r0, newline
 
 list:
+    ADDI r6, r0, 'c '
+    BEQ r7, r6, compile_source
     ADDI r5, r0, 1
     ADDI r6, r0, 2
     BNE r2, r6, list_path

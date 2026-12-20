@@ -1,0 +1,5 @@
+NAME "Reserve iron"
+EVERY 20 TICKS DO
+    INPUT 1 iron_ingot FROM a
+    OUTPUT RETAIN 1 TO b
+END

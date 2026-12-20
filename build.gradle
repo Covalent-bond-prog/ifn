@@ -125,7 +125,8 @@ def assembleLoomKernel = tasks.register('assembleLoomKernel', JavaExec) {
     inputs.dir(guestSources)
     outputs.files(guestDisk.map { it.file('os/kernel.lvm') }, guestDisk.map { it.file('bin/answer.lvm') },
             guestDisk.map { it.file('bin/echo.lvm') }, guestDisk.map { it.file('bin/loop.lvm') },
-            guestDisk.map { it.file('etc/motd') })
+            guestDisk.map { it.file('etc/motd') }, guestDisk.map { it.file('home/hello.ls') },
+            guestDisk.map { it.file('home/demo.js') }, guestDisk.map { it.file('home/move.sfm') })
     args 'build', guestSources.asFile, guestDisk.get().asFile
 }
 tasks.register('runLoomKernel', JavaExec) {
@@ -140,6 +141,8 @@ tasks.register('runLoomTerminal', JavaExec) {
     mainClass = 'GuestTerminal'
     standardInput = System.in
     args guestDisk.get().asFile, providers.gradleProperty('loomCu').getOrElse('2')
+    def source = providers.gradleProperty('loomSource')
+    if (source.isPresent()) args layout.projectDirectory.file(source.get()).asFile
 }
 def checkLoomKernel = tasks.register('checkLoomKernel', JavaExec) {
     dependsOn assembleLoomKernel

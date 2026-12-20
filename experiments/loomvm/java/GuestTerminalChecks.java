@@ -43,14 +43,15 @@ final class GuestTerminalChecks {
                 System.out.printf("Terminal at %d CU/t ready in %d ticks (%d CPU + %d device CU)%n",
                         grant, t.ticks, t.cpu, t.devices);
             int before = t.devices;
-            command(t, "ls", "bin/\netc/\nos/");
+            command(t, "ls", "bin/\netc/\nhome/\nos/");
             require(t.devices - before == 16, "Disk + output + newline + prompt");
             command(t, "ls /etc", "motd");
             command(t, "cat /etc/motd", Files.readString(root.resolve("etc/motd")));
             command(t, "cat /os/kernel.lvm", kernel);
             command(t, "pwd", "/");
             command(t, "echo 工厂 🧶", "工厂 🧶");
-            command(t, "help", "help | pwd | ls [/path] | cat /path | echo text | run /path | ps | kill PID | send PID [text] | meminfo | cpuinfo | exit");
+            command(t, "help", "help | pwd | ls [/path] | cat /path | echo text | run /path | ps | kill PID | send PID [text] | meminfo | cpuinfo | exit\n"
+                    + "write /path text | append /path text | lsc /path.ls -o /bin/file.lvm | check /path | js /path.js | sfm /path.sfm | stock | step");
             command(t, "cat /etc", "E_ISDIR");
             command(t, "ls /etc/motd", "E_NOTDIR");
             command(t, "ls /data", "E_NOENT");
@@ -86,6 +87,7 @@ final class GuestTerminalChecks {
         inputStream(image);
         background(image, kernel);
         GuestProcessChecks.check(image, kernel);
+        GuestLanguageChecks.check(image, root);
         System.out.println("Terminal commands, disk isolation, UTF-8 paging and background scheduling passed");
     }
 

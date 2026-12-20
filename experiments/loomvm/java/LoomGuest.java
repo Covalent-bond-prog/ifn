@@ -19,7 +19,8 @@ public final class LoomGuest {
     private static void assemble(Path source, Path target, boolean kernel) throws IOException {
         String assembly = Files.readString(source);
         if (kernel) assembly += "\n" + Files.readString(source.resolveSibling("terminal.asm"))
-                + "\n" + Files.readString(source.resolveSibling("process.asm"));
+                + "\n" + Files.readString(source.resolveSibling("process.asm"))
+                + "\n" + Files.readString(source.resolveSibling("languages.asm"));
         byte[] code = L100Assembler.assemble(assembly);
         Files.createDirectories(target.toAbsolutePath().getParent());
         Files.writeString(target, L100Image.encode(code, kernel, 0), StandardCharsets.US_ASCII);
@@ -85,6 +86,11 @@ public final class LoomGuest {
             for (String program : new String[]{"answer", "echo", "loop"})
                 assemble(source.resolve(program + ".asm"), root.resolve("bin/" + program + ".lvm"), false);
             Files.createDirectories(root.resolve("etc"));
+            Files.createDirectories(root.resolve("home"));
+            for (String name : GuestDisk.DEMOS) {
+                String text = Files.readString(source.resolve(name)).replace("\r\n", "\n").stripTrailing();
+                Files.writeString(root.resolve("home").resolve(name), text);
+            }
             Files.writeString(root.resolve("etc/motd"), "Welcome to LoomOS K0. Type help to list commands.");
         } else if (args.length == 3 && args[0].equals("demo")) {
             demo(Path.of(args[1]), Integer.parseInt(args[2]));
