@@ -62,7 +62,7 @@ public final class LoomGuestChecks {
                 "Missing or duplicate console write");
         check(device == 8 && read(m, 128) == (1L << 32) + 2048 && read(m, 136) == 2, "Board snapshot");
         if (grant == 2) {
-            check(logged == 41 && ticks == 53 && total == 105, "Onboard boot changed");
+            check(logged == 41 && ticks == 55 && total == 109, "Onboard boot changed");
             System.out.printf("Onboard boot passed in %d ticks, %d CU including %d device CU%n", ticks, total, device);
         }
         int pc = m.kernel.pc;

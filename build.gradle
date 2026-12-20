@@ -124,6 +124,7 @@ def assembleLoomKernel = tasks.register('assembleLoomKernel', JavaExec) {
     mainClass = 'LoomGuest'
     inputs.dir(guestSources)
     outputs.files(guestDisk.map { it.file('os/kernel.lvm') }, guestDisk.map { it.file('bin/answer.lvm') },
+            guestDisk.map { it.file('bin/echo.lvm') }, guestDisk.map { it.file('bin/loop.lvm') },
             guestDisk.map { it.file('etc/motd') })
     args 'build', guestSources.asFile, guestDisk.get().asFile
 }

@@ -54,19 +54,38 @@ schedule:
     SW r3, r0, 132
     ADDI r6, r0, 16
     AND r6, r5, r6
-    BNE r12, r0, resume_page
+    BNE r12, r0, resume
     BNE r6, r0, terminal
 resume:
-    BNE r12, r0, resume_page
+    BEQ r12, r0, next
+    SLT r6, r12, r0
+    BEQ r6, r0, resume_page
+    ADDI r12, r12, 1
+    BNE r12, r0, next
+    JAL r14, finish_output
+    JAL r0, prompt
 next:
     ADDI r1, r11, 0
+    SLT r6, r13, r0
+    BNE r6, r0, interactive_next
     HOST 1
+    ADDI r3, r0, -1
+    JAL r0, found
+interactive_next:
+    ADDI r2, r0, 1
+    HOST 8
+found:
     BNE r2, r0, dispatch
     BEQ r11, r0, idle
     ADDI r11, r0, 0
     JAL r0, next
 idle:
-    BNE r12, r0, resume_page
+    BEQ r12, r0, sleep
+    SLT r6, r12, r0
+    BEQ r6, r0, resume_page
+    ADDI r12, r0, 0
+    JAL r0, prompt
+sleep:
     WAIT
     JAL r0, schedule
 
@@ -74,19 +93,22 @@ dispatch:
     ADDI r11, r2, 0
     ADDI r1, r11, 0
     ADDI r2, r0, 32
-    ADDI r3, r0, -1
     RUN
     ADDI r6, r0, 5
     BEQ r1, r6, fault
     ADDI r6, r0, 1
     BNE r1, r6, schedule
-    BNE r2, r0, schedule
+    BNE r2, r0, syscall
     SD r5, r0, 160
     SD r3, r0, 168
     LD r6, r0, 152
     ADDI r6, r6, 1
     SD r6, r0, 152
-    JAL r0, drop
+    ADDI r1, r3, 0
+    HOST 4
+    SLT r6, r13, r0
+    BNE r6, r0, report_exit
+    JAL r0, schedule
 fault:
     SD r2, r0, 176
     SD r4, r0, 184
@@ -94,9 +116,10 @@ fault:
     LD r6, r0, 200
     ADDI r6, r6, 1
     SD r6, r0, 200
-drop:
     ADDI r1, r3, 0
     HOST 4
+    SLT r6, r13, r0
+    BNE r6, r0, report_fault
     JAL r0, schedule
 
 transact:

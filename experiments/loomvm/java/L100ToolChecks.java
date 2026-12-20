@@ -54,6 +54,8 @@ final class L100ToolChecks {
         encoding("ADDI r8,r0,'ls'\nADDI r6,r0,'t '\nADDI r7,r0,'/'", "01086c730106742001072f00");
         encoding("JAL r0,end\nTEXT 512, \"abc\"\nend:\nWAIT",
                 "22000500010661621506000201066300140602020104030033000000");
+        encoding("PREPEND \"XY\"", "0133feff01065800143600000106590014360100");
+        reject("long prefix", () -> L100Assembler.assemble("PREPEND \"" + "A".repeat(129) + "\""));
         int op = 2;
         for (String name : "ADD SUB MUL DIV REM SLT SLTU AND OR XOR SHL SHR SAR".split(" "))
             encoding(name + " r1, r14, r15", "%02xe10f00".formatted(op++));

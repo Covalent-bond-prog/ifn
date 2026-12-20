@@ -18,6 +18,18 @@ terminal:
     BEQ r6, r8, echo
     ADDI r8, r0, 'ex'
     BEQ r6, r8, exit
+    ADDI r8, r0, 'ru'
+    BEQ r6, r8, launch
+    ADDI r8, r0, 'ps'
+    BEQ r6, r8, ps
+    ADDI r8, r0, 'ki'
+    BEQ r6, r8, kill
+    ADDI r8, r0, 'se'
+    BEQ r6, r8, send
+    ADDI r8, r0, 'me'
+    BEQ r6, r8, meminfo
+    ADDI r8, r0, 'cp'
+    BEQ r6, r8, cpuinfo
 unknown:
     TEXT 512, "Unknown command. Try help."
     JAL r0, print
@@ -28,13 +40,14 @@ exit:
     BNE r2, r6, unknown
     ADDI r6, r0, 1
     SD r6, r0, 216
+    HOST 11
     JAL r0, schedule
 help:
     ADDI r6, r0, 'lp'
     BNE r7, r6, unknown
     ADDI r6, r0, 4
     BNE r2, r6, unknown
-    TEXT 512, "help | pwd | ls [/path] | cat /path | echo text | exit"
+    TEXT 512, "help | pwd | ls [/path] | cat /path | echo text | run /path | ps | kill PID | send PID [text] | meminfo | cpuinfo | exit"
     JAL r0, print
 pwd:
     ADDI r6, r0, 'd'
@@ -116,16 +129,19 @@ print:
     JAL r14, write
 newline:
     ADDI r12, r0, 0
-    ADDI r6, r0, 10
-    SB r6, r0, 512
-    ADDI r3, r0, 512
-    ADDI r4, r0, 1
-    JAL r14, write
+    JAL r14, linefeed
 prompt:
     TEXT 512, "loom:/$ "
     ADDI r3, r0, 512
     JAL r14, write
+    HOST 11
     JAL r0, schedule
+linefeed:
+    ADDI r6, r0, 10
+    SB r6, r0, 512
+    ADDI r4, r0, 1
+text_out:
+    ADDI r3, r0, 512
 write:
     ADDI r1, r0, 1
     ADDI r2, r0, 1

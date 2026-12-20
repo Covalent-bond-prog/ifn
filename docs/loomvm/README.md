@@ -7,7 +7,7 @@
 | 读者 | 入口 |
 | --- | --- |
 | 想看一次开机如何执行 | [6 刻算出 42 的内核与用户程序](isa.md) · [镜像与逐刻状态](boot.json) |
-| 运行客户机内核 | [K0 交互终端、只读盘与冷启动](guest.md) · [内核汇编](../../experiments/loomvm/guest/kernel.asm) · [命令行汇编](../../experiments/loomvm/guest/terminal.asm) |
+| 运行客户机内核 | [K0 终端、程序与系统调用](guest.md) · [内核汇编](../../experiments/loomvm/guest/kernel.asm) · [命令行汇编](../../experiments/loomvm/guest/terminal.asm) · [进程服务](../../experiments/loomvm/guest/process.asm) |
 | 实现 Java 或 Rust CPU | [指令编码、特权和异常](isa.md) · [硬件参数与操作码](l100.json) · [34 组测试向量](vectors.json) |
 | 接入 Minecraft 或 AE2 | [设备、队列、中断和恢复](devices.md) · [外部算力 API](../compute-api.md) |
 | 检验设计 | [离线检查工具](../../tools/check-loomvm.py) · [现行 Java 性能基线](../loom-performance.md) |
@@ -128,4 +128,4 @@ python tools/check-loomvm.py
 | [双后端原型](../../experiments/loomvm/README.md) | 已比对同一机器码的寄存器、RAM、CU 和停机原因，逐刻核对单个 U 的中断、撤销和设备结果，实测核心吞吐与 JNI 批量开销。完整异步提交、逐票记录、宿主内存分配和多任务调度仍待测 |
 | 接入游戏前 | 证明旧卷、LS 和 ME 保持原行为。在实服测试环境重做双面板、共享池、热插拔、设备乱序与订单部分交付恢复。按[已有压测](../loom-performance.md)复跑 64 厂 128 作业，并补高算力池与真实物流 |
 
-[Java 客户机原型](guest.md) 在板载 2 CU/t 下第 41 刻输出启动日志，第 53 刻进入首次空闲。开启交互终端后，第 85 刻可接收命令。命令行通过[实验设备扩展](devices.md)读取虚拟盘快照，翻页之间仍可调度用户任务。后续先完成 Java 系统服务和游戏接入，用真实 LS 程序校准指令与 CU 的换算，再比较其他后端。
+[Java 客户机原型](guest.md) 在板载 2 CU/t 下第 41 刻输出启动日志，第 55 刻进入首次空闲。开启交互终端后，第 89 刻可接收命令。命令行通过[实验设备扩展](devices.md)从只读盘装载 U 程序，支持进程查看、终止、标准输入输出和主板查询。后续先完成 Java 系统服务和游戏接入，用真实 LS 程序校准指令与 CU 的换算，再比较其他后端。

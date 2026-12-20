@@ -16,9 +16,10 @@ final class GuestTerminalChecks {
         if (!ok) throw new AssertionError(what);
     }
 
-    private static void command(GuestTerminal t, String input, String expected) {
+    static void command(GuestTerminal t, String input, String expected) {
         String result = t.send(input);
-        require(result.equals(expected + "\n" + PROMPT), "Unexpected response to " + input + " (" + result.length() + ")");
+        if (!result.equals(expected + "\n" + PROMPT))
+            throw new AssertionError("Unexpected response to " + input + ": " + result.substring(0, Math.min(256, result.length())));
     }
 
     private static void reject(Runnable action) {
@@ -36,8 +37,8 @@ final class GuestTerminalChecks {
         for (int grant : new int[]{1, 2, 3, 32, 256}) {
             var t = new GuestTerminal(image, grant);
             require(t.boot().equals("LoomOS L100 OK\n" + PROMPT), "Boot prompt");
-            require(t.cpu == 156 && t.devices == 12, "Terminal boot CU");
-            if (grant == 2 || grant == 256) require(t.ticks == (grant == 2 ? 85 : 5), "Terminal ready tick");
+            require(t.cpu == 164 && t.devices == 12, "Terminal boot CU");
+            if (grant == 2 || grant == 256) require(t.ticks == (grant == 2 ? 89 : 5), "Terminal ready tick");
             if (grant == 2 || grant == 256)
                 System.out.printf("Terminal at %d CU/t ready in %d ticks (%d CPU + %d device CU)%n",
                         grant, t.ticks, t.cpu, t.devices);
@@ -49,7 +50,7 @@ final class GuestTerminalChecks {
             command(t, "cat /os/kernel.lvm", kernel);
             command(t, "pwd", "/");
             command(t, "echo 工厂 🧶", "工厂 🧶");
-            command(t, "help", "help | pwd | ls [/path] | cat /path | echo text | exit");
+            command(t, "help", "help | pwd | ls [/path] | cat /path | echo text | run /path | ps | kill PID | send PID [text] | meminfo | cpuinfo | exit");
             command(t, "cat /etc", "E_ISDIR");
             command(t, "ls /etc/motd", "E_NOTDIR");
             command(t, "ls /data", "E_NOENT");
@@ -84,6 +85,7 @@ final class GuestTerminalChecks {
         extension(image);
         inputStream(image);
         background(image, kernel);
+        GuestProcessChecks.check(image, kernel);
         System.out.println("Terminal commands, disk isolation, UTF-8 paging and background scheduling passed");
     }
 

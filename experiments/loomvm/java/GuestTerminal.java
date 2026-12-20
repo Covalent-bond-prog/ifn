@@ -21,20 +21,23 @@ public final class GuestTerminal {
     }
 
     String boot() {
-        String banner = drain();
+        String banner = drain(false);
         if (LoomGuest.word(machine, LoomGuest.STATUS) != 1) throw new IllegalStateException("K0 not ready");
         return banner + "\n" + send("");
     }
 
     String send(String input) {
+        if (machine.frameEnded) Machine.encodeLine(input);
+        String background = machine.frameEnded ? drain(true) : "";
         machine.input(input);
-        return drain();
+        return background + drain(false);
     }
 
-    private String drain() {
+    private String drain(boolean background) {
         var output = new StringBuilder();
+        int remaining = 128;
         for (int count = 0; count < 50_000; count++) {
-            int used = LoomGuest.tick(machine, grant, 0);
+            int used = LoomGuest.tick(machine, background ? Math.min(remaining, grant) : grant, 0);
             ticks++;
             cpu += machine.spent;
             devices += used - machine.spent;
@@ -46,12 +49,22 @@ public final class GuestTerminal {
                         Character.isISOControl(c) && c != '\n' && c != '\t' ? 0xfffd : c));
                 if (output.length() > 32_768) throw new IllegalStateException("Terminal output limit");
             }
-            if (machine.sleep && machine.pending() == 0 && machine.irq == 0) return output.toString();
+            if (machine.frameEnded || (machine.sleep && machine.pending() == 0 && machine.irq == 0))
+                return output.toString();
+            if (background && (remaining -= used) == 0) return output.toString();
         }
         throw new IllegalStateException("Terminal timeout at PC " + machine.kernel.pc);
     }
 
     void run(InputStream input, PrintWriter output) throws IOException {
+        try {
+            interact(input, output);
+        } finally {
+            machine.stop();
+        }
+    }
+
+    private void interact(InputStream input, PrintWriter output) throws IOException {
         var reader = new BufferedInputStream(input);
         var decoder = StandardCharsets.UTF_8.newDecoder();
         byte[] buffer = new byte[Machine.LINE_BYTES + 1];

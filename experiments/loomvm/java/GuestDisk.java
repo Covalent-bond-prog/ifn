@@ -17,7 +17,7 @@ final class GuestDisk {
     static GuestDisk mount(Path root) throws IOException {
         var source = new HashMap<String, String>();
         if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) throw new IOException("E_VOLUME");
-        for (String path : new String[]{"os/kernel.lvm", "bin/answer.lvm", "etc/motd"}) {
+        for (String path : new String[]{"os/kernel.lvm", "bin/answer.lvm", "bin/echo.lvm", "bin/loop.lvm", "etc/motd"}) {
             Path file = root.resolve(path);
             if (!Files.isDirectory(file.getParent(), LinkOption.NOFOLLOW_LINKS)
                     || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) throw new IOException("E_VOLUME");
@@ -112,6 +112,24 @@ final class GuestDisk {
 
     L100Image kernel() {
         return L100Image.decode(utf8(lookup(2, "/os/kernel.lvm"), 0), true);
+    }
+
+    int launchCost(byte[] request) {
+        try {
+            int size = lookup(2, utf8(request, 0)).length;
+            return 4 * Math.max(1, (size + PAGE - 1) / PAGE);
+        } catch (IllegalArgumentException invalid) {
+            return 4;
+        }
+    }
+
+    L100Image program(byte[] request) {
+        byte[] image = lookup(2, utf8(request, 0));
+        try {
+            return L100Image.decode(utf8(image, 0), false);
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("IFN-1603");
+        }
     }
 
     byte[] page(int op, byte[] request) {

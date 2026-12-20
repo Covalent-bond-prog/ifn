@@ -13,6 +13,7 @@ final class L100Assembler {
     private static final Pattern NUMBER = Pattern.compile("[+-]?[0-9]+");
     private static final Pattern ASCII = Pattern.compile("'([ -~]{1,2})'");
     private static final Pattern TEXT = Pattern.compile("TEXT\\s+([0-9]{1,3}),\\s*\"([ -!#-~]+)\"");
+    private static final Pattern PREPEND = Pattern.compile("PREPEND\\s+\"([ -!#-~]{1,128})\"");
 
     private L100Assembler() {}
 
@@ -55,6 +56,7 @@ final class L100Assembler {
                 pending = line;
             } else {
                 var literal = TEXT.matcher(text);
+                var prefix = PREPEND.matcher(text);
                 if (literal.matches()) {
                     int address = Integer.parseInt(literal.group(1));
                     byte[] bytes = literal.group(2).getBytes(StandardCharsets.US_ASCII);
@@ -67,6 +69,13 @@ final class L100Assembler {
                         instructions.add(new Instruction(line, (pair ? "SH" : "SB") + " r6,r0," + (address + i)));
                     }
                     instructions.add(new Instruction(line, "ADDI r4,r0," + bytes.length));
+                } else if (prefix.matches()) {
+                    String value = prefix.group(1);
+                    instructions.add(new Instruction(line, "ADDI r3,r3,-" + value.length()));
+                    for (int i = 0; i < value.length(); i++) {
+                        instructions.add(new Instruction(line, "ADDI r6,r0," + (int) value.charAt(i)));
+                        instructions.add(new Instruction(line, "SB r6,r3," + i));
+                    }
                 } else instructions.add(new Instruction(line, text));
                 if (instructions.size() > L100Image.MAX_CODE / 4) throw error(line, "code too long");
                 pending = 0;
