@@ -1,3 +1,13 @@
+# IFN 1.0.1 · LoomVM 开发分支 / LoomVM development branch
+
+## 中文
+
+从 0.4.7 建立独立开发分支，探索在每座工厂的虚拟计算机上运行 LoomOS。本次仅更新开发版本号，保留现有 Java 解释器、作业调度和存档格式。后续将对比空闲工厂、设备等待和持续计算三种负载下的服务器耗时与内存占用。
+
+## English
+
+This development branch starts from 0.4.7 to explore running LoomOS on a virtual computer in each factory. This change only updates the development version. The Java interpreter, job scheduler and save format are unchanged. Future tests will compare server tick time and memory use across idle factories, jobs waiting on devices and continuous computation.
+
 # IFN 0.4.7 · 泛洪攻击 / Flood Attack
 
 ## 中文
