@@ -10,14 +10,17 @@ import java.nio.file.Path;
 public final class GuestTerminal {
     private static final int DISCONNECT = 216;
     private final Machine machine;
-    private final int grant;
+    private final int grant, maxTicks, maxOutput;
     int ticks, cpu, devices;
 
     GuestTerminal(GuestDisk disk, int grant) {
         if (grant < 1 || grant > 256) throw new IllegalArgumentException("Grant must be 1..256");
         this.grant = grant;
+        maxTicks = disk.development() ? 200_000 : 50_000;
+        maxOutput = disk.development() ? 131_072 : 32_768;
         L100Image kernel = disk.kernel();
-        machine = new Machine(kernel.code(), 2048, 1, 640, kernel.entry(), disk);
+        int ram = disk.development() ? Machine.DEVELOPMENT_RAM : 2048;
+        machine = new Machine(kernel.code(), ram, 1, 640, kernel.entry(), disk);
     }
 
     String boot() {
@@ -36,7 +39,7 @@ public final class GuestTerminal {
     private String drain(boolean background) {
         var output = new StringBuilder();
         int remaining = 128;
-        for (int count = 0; count < 50_000; count++) {
+        for (int count = 0; count < maxTicks; count++) {
             int used = LoomGuest.tick(machine, background ? Math.min(remaining, grant) : grant, 0);
             ticks++;
             cpu += machine.spent;
@@ -47,7 +50,7 @@ public final class GuestTerminal {
                 String text = new String(machine.log.removeFirst(), StandardCharsets.UTF_8);
                 text.codePoints().forEach(c -> output.appendCodePoint(
                         Character.isISOControl(c) && c != '\n' && c != '\t' ? 0xfffd : c));
-                if (output.length() > 32_768) throw new IllegalStateException("Terminal output limit");
+                if (output.length() > maxOutput) throw new IllegalStateException("Terminal output limit");
             }
             if (machine.frameEnded || (machine.sleep && machine.pending() == 0 && machine.irq == 0))
                 return output.toString();

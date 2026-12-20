@@ -7,8 +7,9 @@ import java.util.Map;
 
 final class LoomCompiler implements LoomTree {
     private interface Type {}
-    private enum Scalar implements Type { INT, BOOL, TEXT, VOID }
-    private static final Type INT = Scalar.INT, BOOL = Scalar.BOOL, TEXT = Scalar.TEXT, VOID = Scalar.VOID;
+    private enum Scalar implements Type { INT, BOOL, TEXT, ERROR, VEC, MAP, VOID }
+    private static final Type INT = Scalar.INT, BOOL = Scalar.BOOL, TEXT = Scalar.TEXT, ERROR = Scalar.ERROR, VOID = Scalar.VOID;
+    private static final Type VEC = Scalar.VEC, MAP = Scalar.MAP;
     private record Array(Type element) implements Type {}
     private record Pieces(List<Type> parts) implements Type {}
     private record Member(int offset, Type type) {}
@@ -23,10 +24,11 @@ final class LoomCompiler implements LoomTree {
     private final class Routine {
         final Function fn;
         final Shape owner;
+        final Unit module;
         final String entry = code.label();
         List<Type> inputs;
         Type result;
-        Routine(Function fn, Shape owner) { this.fn = fn; this.owner = owner; }
+        Routine(Function fn, Shape owner, Unit module) { this.fn = fn; this.owner = owner; this.module = module; }
         boolean constructor() { return owner != null && fn.name().equals("constructor"); }
 
         Type specialize(List<Type> args, int line) {
@@ -50,29 +52,76 @@ final class LoomCompiler implements LoomTree {
         final Map<Target, String> routes = new LinkedHashMap<>();
     }
 
-    private final LoomCode code = new LoomCode();
-    private final Map<String, Routine> functions = new HashMap<>();
-    private final Map<String, Shape> classes = new HashMap<>();
-    private final Map<String, Slot> globals = new HashMap<>();
-    private final List<LoomCode.Section> routines = new ArrayList<>();
-    private int callDepth, nesting;
+    private static final class Unit {
+        final Map<String, Routine> functions = new HashMap<>();
+        final Map<String, Shape> classes = new HashMap<>();
+        final Map<String, Slot> globals = new HashMap<>();
+        final Map<String, Unit> imports = new HashMap<>();
+        boolean ready;
 
-    static byte[] compile(String source) {
-        return new LoomCompiler().generate(new LoomParser(source).program());
+        void unique(String name) {
+            if (functions.containsKey(name) || classes.containsKey(name) || globals.containsKey(name) || imports.containsKey(name))
+                throw new IllegalArgumentException("E_LS duplicate name");
+        }
     }
 
-    private byte[] generate(Block program) {
+    private final GuestDisk disk;
+    private final LoomCode code;
+    private final Map<String, Unit> modules = new HashMap<>();
+    private final List<LoomCode.Section> routines = new ArrayList<>();
+    private int callDepth, nesting, sourceSize;
+
+    private LoomCompiler(GuestDisk disk) {
+        this.disk = disk;
+        code = new LoomCode(disk != null && disk.development());
+    }
+
+    static byte[] compile(String source) {
+        return new LoomCompiler(null).generate("/main.ls", source);
+    }
+
+    static byte[] compile(GuestDisk disk, String path) {
+        return new LoomCompiler(disk).generate(path, disk.source(path));
+    }
+
+    private byte[] generate(String path, String source) {
         Frame main = new Frame(null);
+        module(main, path, source);
+        main.s.constant(1, 0);
+        main.s.mark(main.done.label());
+        main.s.line("SVC 0");
+        return code.link(main.s, routines, main.peak);
+    }
+
+    private Unit module(Frame main, String path, String source) {
+        sourceSize += source.length();
+        if (modules.size() >= 32 || sourceSize > (code.development ? 163_864 : 16_384))
+            throw new IllegalArgumentException("E_LS module limit");
+        Block program = new LoomParser(source, code.development).program();
+        Unit unit = new Unit(), parent = main.unit;
+        modules.put(path, unit);
+        main.unit = unit;
+        main.scopes.push(unit.globals);
         for (Statement stmt : program.body()) {
-            if (stmt instanceof Function fn) {
-                unique(fn.name());
-                functions.put(fn.name(), new Routine(fn, null));
+            if (stmt instanceof Import imp) {
+                unit.unique(imp.name());
+                if (disk == null) throw LoomTree.error(imp.line(), "import needs guest volume");
+                String file = imp.path();
+                if (!file.endsWith(".ls")) file += ".ls";
+                if (!file.startsWith("/")) file = path.substring(0, path.lastIndexOf('/') + 1) + file;
+                Unit dependency = modules.get(file);
+                if (dependency == null) dependency = module(main, file, disk.source(file));
+                else if (!dependency.ready) throw LoomTree.error(imp.line(), "circular import");
+                unit.imports.put(imp.name(), dependency);
+            } else if (stmt instanceof Function fn) {
+                unit.unique(fn.name());
+                unit.functions.put(fn.name(), new Routine(fn, null, unit));
             } else if (stmt instanceof Klass klass) {
-                unique(klass.name());
+                unit.unique(klass.name());
                 Shape shape = new Shape();
-                classes.put(klass.name(), shape);
+                unit.classes.put(klass.name(), shape);
                 for (Function method : klass.methods().values()) {
-                    shape.methods.put(method.name(), new Routine(method, shape));
+                    shape.methods.put(method.name(), new Routine(method, shape, unit));
                     if (method.name().equals("constructor")) {
                         for (Statement init : method.body().body()) {
                             if (init instanceof Action a && a.value() instanceof Binary b && b.op().equals("=")
@@ -83,19 +132,15 @@ final class LoomCompiler implements LoomTree {
                 }
             } else main.statement(stmt);
         }
-        main.s.constant(1, 0);
-        main.s.mark(main.done.label());
-        main.s.line("SVC 0");
-        return code.link(main.s, routines, main.peak);
-    }
-
-    private void unique(String name) {
-        if (functions.containsKey(name) || classes.containsKey(name) || globals.containsKey(name))
-            throw new IllegalArgumentException("E_LS duplicate name");
+        unit.ready = true;
+        main.scopes.pop();
+        main.unit = parent;
+        return unit;
     }
 
     private final class Frame {
         final Routine routine;
+        Unit unit;
         final LoomCode.Section s = code.new Section();
         final ArrayDeque<Map<String, Slot>> scopes = new ArrayDeque<>();
         final Target done = new Target(code.label(), null);
@@ -106,8 +151,11 @@ final class LoomCompiler implements LoomTree {
 
         Frame(Routine routine) {
             this.routine = routine;
-            scopes.push(globals);
-            if (routine != null) scopes.push(new HashMap<>());
+            if (routine != null) {
+                unit = routine.module;
+                scopes.push(unit.globals);
+                scopes.push(new HashMap<>());
+            }
             failure = routine == null ? "uncaught" : code.label();
         }
 
@@ -127,6 +175,7 @@ final class LoomCompiler implements LoomTree {
             if (routine.result != VOID && !routine.constructor() && !terminates(routine.fn.body()))
                 throw new IllegalArgumentException("E_LS missing return");
             int bytes = (peak + 1) * 8;
+            if (bytes > 32767) throw new IllegalArgumentException("E_LS frame limit");
             prefix.mark(routine.entry);
             prefix.line("ADDI r13,r15,-" + bytes);
             prefix.line("SLT r11,r13,r12");
@@ -164,7 +213,8 @@ final class LoomCompiler implements LoomTree {
         }
 
         private Slot declare(String id, Type type, boolean fixed) {
-            if (scopes.peek().containsKey(id) || functions.containsKey(id) || classes.containsKey(id))
+            if (scopes.peek().containsKey(id) || unit.functions.containsKey(id) || unit.classes.containsKey(id)
+                    || unit.imports.containsKey(id))
                 throw new IllegalArgumentException("E_LS duplicate name");
             Slot var = slot(type, fixed);
             scopes.peek().put(id, var);
@@ -175,6 +225,7 @@ final class LoomCompiler implements LoomTree {
             for (var scope : scopes) {
                 Slot var = scope.get(name.id());
                 if (var != null) return var;
+                if (scope == unit.globals) break;
             }
             throw LoomTree.error(name.line(), "unknown name");
         }
@@ -316,7 +367,7 @@ final class LoomCompiler implements LoomTree {
                 s.mark(caught);
                 failure = failed;
                 scopes.push(new HashMap<>());
-                store(declare(a.name(), TEXT, true), 11);
+                store(declare(a.name(), ERROR, true), 11);
                 s.constant(11, 0);
                 statement(a.handler());
                 scopes.pop();
@@ -371,22 +422,30 @@ final class LoomCompiler implements LoomTree {
         private Type value(Expr e, int r) {
             Type type = expression(e, r);
             if (type == VOID) throw LoomTree.error(e.line(), "value required");
-            if (type instanceof Pieces) throw LoomTree.error(e.line(), "concatenation only in print");
             return type;
         }
 
-        private Type expression(Expr e, int r) {
+        private Type expression(Expr e, int r) { return expression(e, r, false); }
+
+        private Type expression(Expr e, int r, boolean printing) {
             if (r > 9) throw LoomTree.error(e.line(), "expression limit");
             if (++nesting > 64) throw LoomTree.error(e.line(), "expression nesting limit");
-            Type result = lower(e, r);
+            Type result;
+            if (r > 1 && (e instanceof Call c && r + c.arguments().size() > 9
+                    || r == 9 && (e instanceof Index || e instanceof Binary || e instanceof ArrayLiteral
+                            || e instanceof ObjectLiteral))) {
+                var saved = save(r - 1);
+                result = lower(e, 1, false);
+                restore(saved, r);
+            } else result = lower(e, r, printing);
             nesting--;
             return result;
         }
 
-        private Type lower(Expr e, int r) {
+        private Type lower(Expr e, int r, boolean printing) {
             if (e instanceof Literal l) {
                 if (l.value() instanceof String text) {
-                    s.constant(r, code.string(text));
+                    s.line("ADDI r" + r + ",r0," + code.string(text));
                     return TEXT;
                 }
                 if (l.value() instanceof Boolean b) {
@@ -414,11 +473,25 @@ final class LoomCompiler implements LoomTree {
                     return BOOL;
                 }
                 require(type, INT, u.line());
-                s.line("SUB r" + r + ",r0,r" + r);
+                if (u.op().equals("~")) {
+                    s.constant(13, -1);
+                    s.line("XOR r" + r + ",r" + r + ",r13");
+                } else s.line("SUB r" + r + ",r0,r" + r);
                 return INT;
             }
-            if (e instanceof Binary b) return binary(b, r);
+            if (e instanceof Binary b) return binary(b, r, printing);
             if (e instanceof Call c) return call(c, r);
+            if (e instanceof Index index) {
+                Type base = value(index.base(), r);
+                if (base == TEXT) {
+                    require(value(index.index(), r + 1), INT, index.line());
+                    invoke("str_char", r, 2, true);
+                    return TEXT;
+                }
+                Slot item = arrayItem(index, base, r);
+                load(r, item);
+                return item.type;
+            }
             if (e instanceof ArrayLiteral array) {
                 allocate(r, 8 + 8 * array.items().size());
                 s.constant(13, array.items().size());
@@ -444,14 +517,18 @@ final class LoomCompiler implements LoomTree {
                 }
                 return shape;
             }
-            if (e instanceof Field f && f.name().equals("length")) {
+            if (e instanceof Field f && f.name().equals("length") && imported(f) == null) {
                 if (f.base() instanceof Literal l && l.value() instanceof String str) s.constant(r, str.length());
                 else {
                     Type type = value(f.base(), r);
                     if (type instanceof Array) s.line("LD r" + r + ",r" + r + ",0");
+                    else if (type == VEC || type == MAP)
+                        invoke(type == VEC ? "vec_length" : "map_length", r, 1, true);
                     else if (type == TEXT) {
-                        code.length = true;
-                        invoke("strlen", r, 1, false);
+                        String end = code.label();
+                        s.line("BEQ r" + r + ",r0," + end);
+                        s.line("LWU r" + r + ",r" + r + ",-4");
+                        s.mark(end);
                     } else {
                         Slot member = member(type, f, r);
                         load(r, member);
@@ -483,7 +560,11 @@ final class LoomCompiler implements LoomTree {
             s.mark(pass);
         }
 
-        private boolean indirect(Expr e) { return !(e instanceof Name); }
+        private Unit imported(Expr e) {
+            return e instanceof Field f && f.base() instanceof Name n ? unit.imports.get(n.id()) : null;
+        }
+
+        private boolean indirect(Expr e) { return !(e instanceof Name) && imported(e) == null; }
 
         private Slot member(Type type, Field f, int r) {
             if (type instanceof Shape shape) {
@@ -495,30 +576,30 @@ final class LoomCompiler implements LoomTree {
 
         private Slot reference(Expr e, int r) {
             if (e instanceof Name name) return resolve(name);
-            if (e instanceof Field field) return member(value(field.base(), r), field, r);
-            if (e instanceof Index index) {
-                if (!(value(index.base(), r) instanceof Array array)) throw LoomTree.error(e.line(), "array required");
-                require(value(index.index(), r + 1), INT, e.line());
-                s.line("LD r13,r" + r + ",0");
-                s.line("SLTU r13,r" + (r + 1) + ",r13");
-                guard("BNE", 13, 1);
-                s.constant(13, 3);
-                s.line("SHL r13,r" + (r + 1) + ",r13");
-                s.line("ADD r" + r + ",r" + r + ",r13");
-                return new Slot("r" + r + ",8", array.element(), false);
+            if (e instanceof Field f && imported(f) != null) {
+                Slot member = imported(f).globals.get(f.name());
+                if (member == null) throw LoomTree.error(f.line(), "unknown export");
+                return new Slot(member.address, member.type, true);
             }
+            if (e instanceof Field field) return member(value(field.base(), r), field, r);
+            if (e instanceof Index index) return arrayItem(index, value(index.base(), r), r);
             throw LoomTree.error(e.line(), "assignment target");
         }
 
-        private Type binary(Binary b, int r) {
+        private Slot arrayItem(Index index, Type base, int r) {
+            if (!(base instanceof Array array)) throw LoomTree.error(index.line(), "array required");
+            require(value(index.index(), r + 1), INT, index.line());
+            s.line("LD r13,r" + r + ",0");
+            s.line("SLTU r13,r" + (r + 1) + ",r13");
+            guard("BNE", 13, 1);
+            s.constant(13, 3);
+            s.line("SHL r13,r" + (r + 1) + ",r13");
+            s.line("ADD r" + r + ",r" + r + ",r13");
+            return new Slot("r" + r + ",8", array.element(), false);
+        }
+
+        private Type binary(Binary b, int r, boolean printing) {
             String op = b.op();
-            if (r == 9 && !op.equals("||") && !op.equals("&&")) {
-                var saved = save(r - 1);
-                Type type = binary(b, 1);
-                if (type instanceof Pieces) throw LoomTree.error(b.line(), "expression limit");
-                restore(saved, r);
-                return type;
-            }
             if (op.equals("=") && routine != null && routine.constructor()
                     && b.left() instanceof Field field && field.base() instanceof Name n && n.id().equals("this")) {
                 Member member = routine.owner.fields.get(field.name());
@@ -537,7 +618,10 @@ final class LoomCompiler implements LoomTree {
                 int dst = indirect(b.left()) ? r + 1 : r;
                 if (dst > 9) throw LoomTree.error(b.line(), "expression limit");
                 if (op.equals("=")) require(value(b.right(), dst), ref.type, b.line());
-                else {
+                else if (ref.type == TEXT && op.equals("+=")) {
+                    load(dst, ref);
+                    concat(TEXT, value(b.right(), dst + 1), dst, b.line());
+                } else {
                     require(ref.type, INT, b.line());
                     load(dst, ref);
                     require(value(b.right(), dst + 1), INT, b.line());
@@ -555,27 +639,79 @@ final class LoomCompiler implements LoomTree {
                 s.mark(end);
                 return left;
             }
-            Type left = expression(b.left(), r);
+            boolean defer = printing && op.equals("+");
+            boolean equality = op.equals("==") || op.equals("===") || op.equals("!=") || op.equals("!==");
+            Type left = expression(b.left(), r, defer);
             int width = left instanceof Pieces p ? p.parts.size() : 1;
-            Type right = expression(b.right(), r + width);
+            Type right;
+            if (equality && left == ERROR && b.right() instanceof Literal l && l.value() instanceof String msg) {
+                s.constant(r + 1, LoomCode.ERRORS.indexOf(msg));
+                right = ERROR;
+            } else right = expression(b.right(), r + width, defer);
             if (left == VOID || right == VOID) throw LoomTree.error(b.line(), "value required");
             if (op.equals("+") && (left == TEXT || right == TEXT || left instanceof Pieces || right instanceof Pieces)) {
+                if (!defer) return concat(left, right, r, b.line());
                 var parts = new ArrayList<Type>();
                 parts.addAll(left instanceof Pieces p ? p.parts : List.of(left));
                 parts.addAll(right instanceof Pieces p ? p.parts : List.of(right));
                 return new Pieces(parts);
             }
-            if (left instanceof Pieces || right instanceof Pieces) throw LoomTree.error(b.line(), "invalid concatenation");
-            if (op.equals("==") || op.equals("===") || op.equals("!=") || op.equals("!==")) {
+            if (left == TEXT || right == TEXT) {
+                if (!equality && !List.of("<", "<=", ">", ">=").contains(op))
+                    throw LoomTree.error(b.line(), "incompatible types");
+                if (left == ERROR) asText(left, r, b.line());
+                else require(left, TEXT, b.line());
+                if (right == ERROR) asText(right, r + 1, b.line());
+                else require(right, TEXT, b.line());
+                invoke("str_compare", r, 2, true);
+                if (!equality) {
+                    s.constant(r + 1, 0);
+                    return arithmetic(op, r);
+                }
+            } else if (equality) {
                 require(right, left, b.line());
                 instruction("XOR", r, false);
-                if (op.startsWith("=")) invert(r);
-                else s.line("SLTU r" + r + ",r0,r" + r);
-                return BOOL;
+            } else {
+                require(left, INT, b.line());
+                require(right, INT, b.line());
+                return arithmetic(op, r);
             }
-            require(left, INT, b.line());
-            require(right, INT, b.line());
-            return arithmetic(op, r);
+            if (op.startsWith("=")) invert(r);
+            else s.line("SLTU r" + r + ",r0,r" + r);
+            return BOOL;
+        }
+
+        private Type concat(Type left, Type right, int r, int line) {
+            if (left != TEXT) {
+                Slot other = slot(TEXT, true);
+                store(other, r + 1);
+                asText(left, r, line);
+                load(r + 1, other);
+                slots--;
+            } else asText(right, r + 1, line);
+            invoke("str_concat", r, 2, true);
+            return TEXT;
+        }
+
+        private void asText(Type type, int r, int line) {
+            if (type == TEXT) return;
+            if (type == INT) {
+                invoke("str_decimal", r, 1, true);
+                return;
+            }
+            if (type != BOOL && type != ERROR) throw LoomTree.error(line, "scalar required");
+            List<String> names = type == BOOL ? List.of("false", "true") : LoomCode.ERRORS;
+            String end = code.label();
+            for (int i = 1; i < names.size(); i++) {
+                String next = code.label();
+                s.constant(13, i);
+                s.line("BNE r" + r + ",r13," + next);
+                s.line("ADDI r" + r + ",r0," + code.string(names.get(i)));
+                s.jump(end);
+                s.mark(next);
+            }
+            s.line("ADDI r" + r + ",r0," + code.string(names.getFirst()));
+            s.mark(end);
         }
 
         private Type arithmetic(String op, int r) {
@@ -586,6 +722,12 @@ final class LoomCompiler implements LoomTree {
                 case "*" -> instruction("MUL", r, false);
                 case "/" -> instruction("DIV", r, false);
                 case "%" -> instruction("REM", r, false);
+                case "&" -> instruction("AND", r, false);
+                case "|" -> instruction("OR", r, false);
+                case "^" -> instruction("XOR", r, false);
+                case "<<" -> instruction("SHL", r, false);
+                case ">>" -> instruction("SAR", r, false);
+                case ">>>" -> instruction("SHR", r, false);
                 case "<", ">", "<=", ">=" -> {
                     instruction("SLT", r, op.equals(">") || op.equals("<="));
                     if (op.endsWith("=")) invert(r);
@@ -610,9 +752,9 @@ final class LoomCompiler implements LoomTree {
             Routine target;
             var args = new ArrayList<Type>();
             if (c.construct()) {
-                if (!(c.target() instanceof Name n) || !classes.containsKey(n.id()))
-                    throw LoomTree.error(c.line(), "unknown class");
-                Shape shape = classes.get(n.id());
+                Shape shape = c.target() instanceof Name n ? unit.classes.get(n.id())
+                        : c.target() instanceof Field f && imported(f) != null ? imported(f).classes.get(f.name()) : null;
+                if (shape == null) throw LoomTree.error(c.line(), "unknown class");
                 allocate(r, shape.fields.size() * 8);
                 for (Member field : shape.fields.values()) s.line("SD r0,r" + r + "," + field.offset);
                 target = shape.methods.get("constructor");
@@ -621,40 +763,103 @@ final class LoomCompiler implements LoomTree {
                     return shape;
                 }
                 args.add(shape);
+            } else if (c.target() instanceof Field f && imported(f) != null) {
+                target = imported(f).functions.get(f.name());
             } else if (c.target() instanceof Field f) {
                 if (f.base() instanceof Name name && name.id().equals("vm")) return memory(c, f.name(), r);
+                if (f.base() instanceof Name name && name.id().equals("fs")) return file(c, f.name(), r);
+                if (f.base() instanceof Name name && name.id().equals("text")) return text(c, f.name(), r);
+                if (f.base() instanceof Name n && f.name().equals("new")) {
+                    if (n.id().equals("vec")) return builtin(c, "vec_new", r, VEC, INT);
+                    if (n.id().equals("map")) return builtin(c, "map_new", r, MAP, INT);
+                }
                 Type receiver = value(f.base(), r);
+                if (receiver == VEC || receiver == MAP) return collection(c, receiver, f.name(), r);
                 if (!(receiver instanceof Shape shape) || f.name().equals("constructor"))
                     throw LoomTree.error(c.line(), "invalid receiver");
                 target = shape.methods.get(f.name());
                 args.add(receiver);
-            } else if (c.target() instanceof Name name) target = functions.get(name.id());
+            } else if (c.target() instanceof Name name) target = unit.functions.get(name.id());
             else throw LoomTree.error(c.line(), "call target");
             if (target == null) throw LoomTree.error(c.line(), "unknown name");
             for (Expr arg : c.arguments()) args.add(value(arg, r + args.size()));
             Type result = target.specialize(args, c.line());
-            invoke(target.entry, r, args.size(), true);
+            invoke(target.entry, r, args.size(), false);
             return result;
         }
 
-        private Type memory(Call c, String method, int r) {
-            int count = switch (method) {
-                case "alloc", "free", "readU8" -> 1;
-                case "writeU8" -> 2;
-                default -> throw LoomTree.error(c.line(), "unknown vm method");
+        private Type collection(Call c, Type receiver, String method, int r) {
+            boolean vector = receiver == VEC;
+            Type key = vector ? INT : TEXT;
+            String label = (vector ? "vec_" : "map_") + method;
+            if (vector && method.equals("push")) return nativeCall(c, label, r, 1, INT, INT);
+            if (vector && method.equals("pop")) return nativeCall(c, label, r, 1, INT);
+            if (!vector && (method.equals("has") || method.equals("delete")))
+                return nativeCall(c, label, r, 1, BOOL, TEXT);
+            return switch (method) {
+                case "get" -> nativeCall(c, label, r, 1, INT, key);
+                case "set" -> nativeCall(c, label, r, 1, INT, key, INT);
+                case "free" -> nativeCall(c, label, r, 1, VOID);
+                default -> throw LoomTree.error(c.line(), "unknown collection method");
             };
-            if (c.arguments().size() != count) throw LoomTree.error(c.line(), "argument count");
-            for (int i = 0; i < count; i++) require(value(c.arguments().get(i), r + i), INT, c.line());
-            code.memory = code.heap = code.errors = true;
-            invoke("vm_" + method, r, count, true);
-            return method.equals("free") ? VOID : INT;
         }
 
-        private void invoke(String label, int r, int count, boolean checked) {
+        private Type memory(Call c, String method, int r) {
+            return switch (method) {
+                case "address" -> builtin(c, "vm_address", r, INT, TEXT);
+                case "alloc" -> c.arguments().size() == 2 ? builtin(c, "vm_named", r, INT, TEXT, INT)
+                        : builtin(c, "vm_alloc", r, INT, INT);
+                case "free" -> builtin(c, "vm_free", r, VOID, INT);
+                case "readU8", "readU32" -> builtin(c, "vm_" + method, r, INT, INT);
+                case "writeU8", "writeU32" -> builtin(c, "vm_" + method, r, INT, INT, INT);
+                default -> throw LoomTree.error(c.line(), "unknown vm method");
+            };
+        }
+
+        private Type builtin(Call c, String label, int r, Type result, Type... args) {
+            return nativeCall(c, label, r, 0, result, args);
+        }
+
+        private Type nativeCall(Call c, String label, int r, int receivers, Type result, Type... args) {
+            if (c.arguments().size() != args.length) throw LoomTree.error(c.line(), "argument count");
+            for (int i = 0; i < args.length; i++) require(value(c.arguments().get(i), r + receivers + i), args[i], c.line());
+            invoke(label, r, receivers + args.length, true);
+            return result;
+        }
+
+        private Type file(Call c, String method, int r) {
+            return switch (method) {
+                case "read", "write" -> builtin(c, "fs_" + method, r, INT, TEXT, INT, INT, INT);
+                case "commit", "abort" -> builtin(c, "fs_" + method, r, INT, TEXT);
+                default -> throw LoomTree.error(c.line(), "unknown fs method");
+            };
+        }
+
+        private Type text(Call c, String method, int r) {
+            return switch (method) {
+                case "size" -> builtin(c, "text_size", r, INT, TEXT);
+                case "byteAt", "encode" -> builtin(c, "text_" + method, r, INT, TEXT, INT);
+                case "decode" -> builtin(c, "text_decode", r, TEXT, INT, INT);
+                case "concat" -> builtin(c, "str_concat", r, TEXT, TEXT, TEXT);
+                case "compare" -> builtin(c, "str_compare", r, INT, TEXT, TEXT);
+                case "slice" -> builtin(c, "str_slice", r, TEXT, TEXT, INT, INT);
+                case "char" -> builtin(c, "str_char", r, TEXT, TEXT, INT);
+                case "code" -> builtin(c, "str_code", r, INT, TEXT, INT);
+                case "number" -> builtin(c, "str_number", r, INT, TEXT);
+                case "decimal", "fromCodePoint" -> builtin(c, "str_" + method, r, TEXT, INT);
+                default -> throw LoomTree.error(c.line(), "unknown text method");
+            };
+        }
+
+        private void invoke(String label, int r, int count, boolean runtime) {
             var saved = save(r - 1);
             for (int i = 0; i < count; i++) s.move(i + 1, r + i);
-            s.line("JAL r14," + label);
-            if (checked) s.line("BNE r11,r0," + failure);
+            if (runtime) s.runtime(label);
+            else s.line("JAL r14," + label);
+            if (!runtime || !(label.equals("str_compare") || label.equals("text_size") || label.equals("text_byteAt"))) {
+                code.heap = code.errors = true;
+                s.line("BNE r11,r0," + failure);
+            }
             restore(saved, r);
         }
 
@@ -684,7 +889,7 @@ final class LoomCompiler implements LoomTree {
                 s.echo();
                 return;
             }
-            Type type = expression(expr, 1);
+            Type type = expression(expr, 1, true);
             if (type instanceof Pieces parts) {
                 var saved = save(parts.parts.size());
                 for (int i = 0; i < saved.size(); i++) {
@@ -708,9 +913,12 @@ final class LoomCompiler implements LoomTree {
                 s.mark(no);
                 s.print("false" + suffix);
                 s.mark(end);
-            } else if (type == TEXT) {
+            } else if (type == ERROR) {
                 code.display = true;
                 s.line("JAL r14,show");
+                if (newline) s.print("\n");
+            } else if (type == TEXT) {
+                s.runtime("str_print");
                 if (newline) s.print("\n");
             } else throw LoomTree.error(line, "print requires scalar");
         }

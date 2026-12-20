@@ -14,10 +14,14 @@ final class GuestSyntax {
     private int position, depth;
 
     GuestSyntax(String source, Language language) {
+        this(source, language, false);
+    }
+
+    GuestSyntax(String source, Language language, boolean development) {
         this.language = language;
         boolean sfm = language == Language.SFM;
         int line = 1;
-        if (source.length() > 16_384) throw error(line, "source too long");
+        if (source.length() > (development ? 163_864 : 16_384)) throw error(line, "source too long");
         if (source.startsWith("\ufeff")) source = source.substring(1);
         source = source.replace("\r\n", "\n").replace('\r', '\n');
         for (int i = 0; i < source.length();) {
@@ -61,13 +65,16 @@ final class GuestSyntax {
                         while (i < source.length() && digit(source.charAt(i))) i++;
                     }
                 }
+            } else if (language == Language.LS && (c == '<' || c == '>') && i < source.length() && source.charAt(i) == c) {
+                i++;
+                if (c == '>' && i < source.length() && source.charAt(i) == c) i++;
             } else if (language == Language.LS && (c == '-' || c == '=') && i < source.length() && source.charAt(i) == '>') {
                 i++;
             } else if (i < source.length() && TWO.contains(source.substring(start, i + 1))) {
                 i++;
                 if ((c == '=' || c == '!') && i < source.length() && source.charAt(i) == '=') i++;
             }
-            if (tokens.size() >= 2048) throw error(line, "too many tokens");
+            if (tokens.size() >= (development ? 49_152 : 2048)) throw error(line, "too many tokens");
             tokens.add(new Token(source.substring(start, i), line));
         }
         tokens.add(new Token("", line));

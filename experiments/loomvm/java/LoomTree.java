@@ -4,6 +4,7 @@ import java.util.Map;
 interface LoomTree {
     interface Statement {}
     record Block(List<Statement> body) implements Statement {}
+    record Import(int line, String path, String name) implements Statement {}
     record Declaration(boolean fixed, String name, Expr value) implements Statement {}
     record Branch(Expr test, Statement yes, Statement no) implements Statement {}
     record Loop(Statement init, Expr test, Expr update, Statement body) implements Statement {}

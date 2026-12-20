@@ -40,6 +40,10 @@ final class L100Assembler {
     private record Instruction(int line, String text) {}
 
     static byte[] assemble(String source) {
+        return assemble(source, false);
+    }
+
+    static byte[] assemble(String source, boolean development) {
         if (source == null) throw error(1, "missing source");
         var labels = new HashMap<String, Integer>();
         var instructions = new ArrayList<Instruction>();
@@ -77,7 +81,8 @@ final class L100Assembler {
                         instructions.add(new Instruction(line, "SB r6,r3," + i));
                     }
                 } else instructions.add(new Instruction(line, text));
-                if (instructions.size() > L100Image.MAX_CODE / 4) throw error(line, "code too long");
+                int limit = development ? L100Image.DEVELOPMENT_MAX_CODE : L100Image.MAX_CODE;
+                if (instructions.size() > limit / 4) throw error(line, "code too long");
                 pending = 0;
             }
         }

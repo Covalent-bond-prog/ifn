@@ -4,7 +4,9 @@
 
 **建议先保留 Java 游戏端，把批量执行作为可选 Rust 后端的接入方式。** 同一台机器上的两次实验都显示，64 个上下文各跑 2 CU 时，逐个调用 Rust 比纯 Java 耗时更多，合并调用则更快。折合每轮 64 个上下文，两次实验分别省约 1.08 和 0.23 微秒。还要测真实的调度、设备和世界操作开销，才能判断对服务器的影响。
 
-这里实现了 [L100 草案 0.1](../../docs/loomvm/README.md) 的两个独立解释执行核心。[Java](java/Cpu.java) 和 [Rust](rust/cpu.rs) 读取相同的小端机器码，各自实现 32 条指令、故障和 CU 计费。两边都有单内核、单用户任务的整机回放器。实验独立于 Gradle 和模组 JAR，运行 IFN 无需安装 Rust。现有 LoomScript 执行和计费保持原样。
+这里实现了 [L100 草案 0.1](../../docs/loomvm/README.md) 的两个独立解释执行核心。[Java](java/Cpu.java) 和 [Rust](rust/cpu.rs) 读取相同的小端机器码，各自实现 32 条指令、故障和 CU 计费。两边都有单内核、单用户任务的整机回放器。双后端对照可独立运行，运行 IFN 无需安装 Rust。现有 LoomScript 执行和计费保持原样。
+
+Java 版完整内核与工具链有独立的 Gradle 入口。用 `.\gradlew.bat checkLoomBootstrapParity` 重建 [LS 编译器](toolchain/lsc.ls)、[词法分析器](toolchain/lexer.ls)与[汇编器](toolchain/assembler.ls)，用 `.\gradlew.bat runLoomGuestServer -PloomGuestGameTest` 在独立的 NeoForge 测试世界验证工厂磁盘和并发执行。两条命令只用 Java 后端。详见[自举报告](../../docs/loomvm/bootstrap.md)。
 
 ## 复现
 
@@ -67,6 +69,6 @@ python experiments/loomvm/run.py --bridge
 
 ## 对接游戏前还要测什么
 
-整机回放只模拟一份 2 KiB 硬件配置和一个 U 任务，事件在刻边界注入，设备按顺序提交。计时只覆盖 U 执行。还没有把 LS 编译成 L100 镜像，也没有在服务端接入这两套新核心。这里无法测出真实 TPS、GC、原生内存占用或服务器线程延迟。
+整机回放只模拟一份 2 KiB 硬件配置和一个 U 任务，事件在刻边界注入，设备按顺序提交。计时只覆盖 U 执行。这组历史数据不包含后续的 LS 自举和游戏测试。这里无法测出真实 TPS、GC、原生内存占用或服务器线程延迟。
 
 下一次应复用[现有 64 厂 128 作业的服务端场景](../../docs/loom-performance.md)，加上不同额度、空闲唤醒、真实物流和共享算力池争用。让 Java 和批量 Rust 回放相同输入，比较每刻主线程 P95/P99、工作线程占用、队列等待、内存及完成的有效工作量，再决定是否分发原生库。

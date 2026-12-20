@@ -201,11 +201,11 @@ cpu_report:
 
 syscall:
     SLT r6, r13, r0
-    BEQ r6, r0, schedule
+    BEQ r6, r0, file_svc
     ADDI r6, r0, 1
     BEQ r2, r6, stdout
     ADDI r6, r0, 2
-    BNE r2, r6, schedule
+    BNE r2, r6, file_svc
     ADDI r1, r3, 0
     HOST 9
     BNE r1, r0, schedule
@@ -224,6 +224,23 @@ stdout:
     SD r6, r0, 248
     ADDI r4, r2, 0
     JAL r14, text_out
+    JAL r0, schedule
+
+file_svc:
+    ADDI r6, r2, -3
+    ADDI r7, r0, 4
+    SLTU r6, r6, r7
+    BEQ r6, r0, schedule
+    ADDI r1, r3, 0
+    HOST 12
+    BNE r1, r0, schedule
+    SLT r6, r13, r0
+    BNE r6, r0, file_ticket
+    ADDI r13, r0, 2
+file_ticket:
+    ADDI r9, r2, 0
+    ADDI r10, r0, 0
+    JAL r14, receipt
     JAL r0, schedule
 finish_output:
     LD r6, r0, 248

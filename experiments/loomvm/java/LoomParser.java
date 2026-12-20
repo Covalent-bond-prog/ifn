@@ -9,7 +9,9 @@ final class LoomParser implements LoomTree {
             "import", "this", "throw", "try", "catch", "finally", "print", "yield", "exit", "readLine", "vm");
     private final GuestSyntax in;
 
-    LoomParser(String source) { in = new GuestSyntax(source, GuestSyntax.Language.LS); }
+    LoomParser(String source, boolean development) {
+        in = new GuestSyntax(source, GuestSyntax.Language.LS, development);
+    }
 
     Block program() {
         var body = new ArrayList<Statement>();
@@ -43,6 +45,15 @@ final class LoomParser implements LoomTree {
     private Statement parseStatement(boolean top) {
         int line = in.line();
         if (in.take(";")) return new Block(List.of());
+        if (in.take("import")) {
+            if (!top) throw in.bad("top-level imports only");
+            String path = in.string();
+            String file = path.substring(path.lastIndexOf('/') + 1);
+            String alias = in.take("as") ? name() : file.split("[.]", 2)[0];
+            if (alias.isEmpty() || RESERVED.contains(alias)) throw in.bad("invalid module alias");
+            semi();
+            return new Import(line, path, alias);
+        }
         if (in.text().equals("{")) return block();
         if (in.take("if")) {
             Expr test = parens();
@@ -171,10 +182,14 @@ final class LoomParser implements LoomTree {
             case "=", "+=", "-=", "*=", "/=" -> 1;
             case "||" -> 2;
             case "&&" -> 3;
-            case "==", "!=", "===", "!==" -> 4;
-            case "<", ">", "<=", ">=" -> 5;
-            case "+", "-" -> 6;
-            case "*", "/", "%" -> 7;
+            case "|" -> 4;
+            case "^" -> 5;
+            case "&" -> 6;
+            case "==", "!=", "===", "!==" -> 7;
+            case "<", ">", "<=", ">=" -> 8;
+            case "<<", ">>", ">>>" -> 9;
+            case "+", "-" -> 10;
+            case "*", "/", "%" -> 11;
             default -> 0;
         };
     }
@@ -195,7 +210,7 @@ final class LoomParser implements LoomTree {
 
     private Expr unary() {
         int line = in.line();
-        if (in.text().equals("-") || in.text().equals("!")) return new Unary(line, in.pop(), expr(8));
+        if (in.text().equals("-") || in.text().equals("!") || in.text().equals("~")) return new Unary(line, in.pop(), expr(12));
         boolean construct = in.take("new");
         Expr value = atom();
         while (true) {

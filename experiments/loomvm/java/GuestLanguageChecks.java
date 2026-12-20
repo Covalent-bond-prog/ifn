@@ -226,7 +226,7 @@ final class GuestLanguageChecks {
                 "const a=[1,true];", "const a=[2]; a.length=7;",
                 "class C{} const c=new C(); c.unknown=1;",
                 "try{}", "break;", "return true;", "print " + "1+".repeat(800) + "2;",
-                "print " + "!".repeat(500) + "true;", "vm.alloc(\"named\",4);"})
+                "print " + "!".repeat(500) + "true;", "vm.alloc(\"named\",true);"})
             reject(() -> LoomCompiler.compile(source), "E_LS");
 
         var t = terminal(disk, 2);
@@ -238,6 +238,8 @@ final class GuestLanguageChecks {
         command(t, "run /home/deep.ls", "PID 3\n2\nE_OOB\nexit 3 = -1");
         command(t, "write /home/deep.ls try{vm.alloc(256);}catch(e){print e;}print 42;", "OK");
         command(t, "run /home/deep.ls", "PID 4\nE_NO_MEMORY\n42\nexit 4 = 0");
+        command(t, "write /home/deep.ls const p=vm.alloc(\"m\",4);vm.writeU32(p,4294967295);return vm.readU32(vm.address(\"m\"));", "OK");
+        command(t, "run /home/deep.ls", "PID 5\nexit 5 = 4294967295");
         command(t, "meminfo", FULL);
     }
 

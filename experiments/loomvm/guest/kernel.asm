@@ -66,8 +66,8 @@ resume:
     JAL r0, prompt
 next:
     ADDI r1, r11, 0
-    SLT r6, r13, r0
-    BNE r6, r0, interactive_next
+    ADDI r6, r0, 1
+    BNE r13, r6, interactive_next
     HOST 1
     ADDI r3, r0, -1
     JAL r0, found

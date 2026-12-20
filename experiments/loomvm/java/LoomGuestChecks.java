@@ -169,6 +169,11 @@ public final class LoomGuestChecks {
     public static void main(String[] args) throws IOException {
         L100ToolChecks.check();
         LoomMemoryChecks.check();
+        LoomStringChecks.check();
+        LoomCollectionChecks.check();
+        LoomSeedChecks.check();
+        GuestFileChecks.check(GuestDisk.mount(Path.of(args[0])));
+        GuestAssemblerChecks.run(Path.of(args[0]), Path.of("experiments/loomvm/toolchain"));
         var test = new LoomGuestChecks(Path.of(args[0]));
         for (int grant = 1; grant <= 256; grant++) test.startup(grant);
         test.devices();

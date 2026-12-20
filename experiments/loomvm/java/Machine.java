@@ -8,14 +8,17 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 final class Machine {
-    private static final int READY = 1, SYSCALL = 2, FAULTED = 3, WAIT_INPUT = 4, WAIT_TIMER = 5;
+    private static final int READY = 1, SYSCALL = 2, FAULTED = 3, WAIT_INPUT = 4, WAIT_TIMER = 5, WAIT_FILE = 6;
     private static final int SVC = 1, YIELD = 2, QUANTUM = 3, IRQ = 4, FAULT = 5, UNAVAILABLE = 6;
     private static final int TIMER = 1, COMPLETION = 2, HARDWARE = 4, TASK = 8;
     private static final int OK = 0, BAD_CALL = 1, INVALID = 2, STALE = 3, AGAIN = 4, TOO_SMALL = 5, NO_DEVICE = 7;
     private static final int SYSTEM = 640, CONTEXT = 128;
     private static final int INPUT = 16;
     static final int LINE_BYTES = 120;
+    static final int DEVELOPMENT_RAM = 1_049_600;
     private final GuestDisk disk;
+    private final boolean development;
+    private boolean languageServices = true;
     private final GuestSfm.Stock stock;
     private long nextWake = Long.MAX_VALUE;
     private byte[] line;
@@ -63,11 +66,12 @@ final class Machine {
 
     Machine(byte[] kernelCode, int ram, int io, int reserved, int entry, GuestDisk disk) {
         this.disk = disk == null ? null : disk.session();
+        development = disk != null && disk.development();
         stock = disk == null ? null : new GuestSfm.Stock(io);
-        if (ram < 2048 || ram > 1049600) throw new IllegalArgumentException("IFN-1101: invalid physical RAM");
+        if (ram < 2048 || ram > DEVELOPMENT_RAM) throw new IllegalArgumentException("IFN-1101: invalid physical RAM");
         if (reserved < 0 || reserved > ram - SYSTEM) throw new IllegalArgumentException("IFN-1102: invalid reservation");
         if (io < 0 || io > 1024) throw new IllegalArgumentException("Invalid card bandwidth");
-        kernel = new Cpu(kernelCode, true, 512, entry);
+        kernel = new Cpu(kernelCode, true, 512, entry, development);
         this.ram = ram;
         this.io = io;
         this.reserved = reserved;
@@ -92,6 +96,13 @@ final class Machine {
     }
 
     int taskCount() { return tasks.size(); }
+
+    void disableLanguageServices() { languageServices = false; }
+
+    String fileText(String path) {
+        if (disk == null) throw new IllegalStateException("No disk");
+        return disk.source(path);
+    }
 
     static byte[] encodeLine(String text) {
         if (text.length() > LINE_BYTES || text.chars().anyMatch(Character::isISOControl)
@@ -126,13 +137,14 @@ final class Machine {
     }
 
     long admit(byte[] code, int entry) {
-        return install(new Cpu(code, false, partition() - CONTEXT, entry), null);
+        return install(new Cpu(code, false, partition() - CONTEXT, entry, development), null);
     }
 
     private int partition() {
         String error = admissionError();
         if (error != null) throw new IllegalStateException(error);
-        return Math.clamp(free / 2, 384, 65536);
+        if (development && free >= CONTEXT + Cpu.DEVELOPMENT_DATA) return CONTEXT + Cpu.DEVELOPMENT_DATA;
+        return Math.clamp(free / 2, 384, development ? CONTEXT + Cpu.DEVELOPMENT_DATA : 65_536);
     }
 
     private long install(Cpu cpu, GuestInterpreter interpreter) {
@@ -158,6 +170,15 @@ final class Machine {
     private boolean dropUser(long handle) {
         Task task = tasks.remove(handle);
         if (task == null) return false;
+        if (disk != null) disk.cancel(handle);
+        if (task.state == WAIT_FILE) {
+            for (Request request : queue.values()) {
+                if (request.owner == handle) {
+                    request.due = 0;
+                    irq |= COMPLETION;
+                }
+            }
+        }
         free += CONTEXT + task.cpu.ram.length;
         task.clear();
         return true;
@@ -168,6 +189,7 @@ final class Machine {
         stopped = true;
         if (replay) faultView = replayView();
         for (Task task : tasks.values()) {
+            if (disk != null) disk.cancel(task.handle);
             if (faultView == null || faultView.user() != task.cpu) task.clear();
         }
         tasks.clear();
@@ -362,6 +384,7 @@ final class Machine {
                     }
                 }
             }
+            case 12 -> { return submitUserFile(r); }
             default -> { return BAD_CALL; }
         }
         return OK;
@@ -434,7 +457,7 @@ final class Machine {
     private static final class Request {
         final int device, operation;
         byte[] payload;
-        long version;
+        long version, owner;
         int due = 4;
 
         Request(int device, int operation, byte[] payload) {
@@ -449,6 +472,61 @@ final class Machine {
                 : length > 0 && length <= 256 && address >= 384 && address <= 640 - length;
     }
 
+    private int submitUserFile(long[] r) {
+        Task task = tasks.get(r[1]);
+        if (task == null || task.state != SYSCALL || task.reply != -1) return STALE;
+        if (r[2] < 3 || r[2] > 6 || r[2] != task.cpu.detail) return INVALID;
+        if (queue.size() == 8 || nextTicket == 0) return AGAIN;
+        var request = new Request(3, (int) r[2], new byte[0]);
+        request.owner = task.handle;
+        if (request.operation == 5) request.due = disk.commitCost(task.handle);
+        task.state = WAIT_FILE;
+        queue.put(nextTicket, request);
+        r[2] = nextTicket++;
+        return OK;
+    }
+
+    private void completeUserFile(Request request) {
+        Task task = tasks.get(request.owner);
+        if (task == null || task.state != WAIT_FILE) return;
+        try {
+            task.reply = transfer(task, request.operation);
+        } catch (IllegalArgumentException error) {
+            if (request.operation == 4 || request.operation == 5) disk.cancel(task.handle);
+            task.reply = switch (error.getMessage()) {
+                case "E_ARGUMENTS", "E_PATH" -> -1;
+                case "E_NOENT", "E_ISDIR" -> -2;
+                case "E_READONLY" -> -3;
+                case "E_OFFSET" -> -4;
+                case "E_FILE_SIZE", "E_VOLUME_SIZE" -> -5;
+                case "E_CHANGED" -> -7;
+                default -> -6;
+            };
+        }
+        task.state = SYSCALL;
+    }
+
+    private int transfer(Task task, int op) {
+        Cpu user = task.cpu;
+        long[] r = user.r;
+        int end = user.base + user.ram.length;
+        if (r[1] < user.base || r[1] >= end) throw new IllegalArgumentException("E_ARGUMENTS");
+        int start = (int) r[1] - user.base, stop = start;
+        while (stop < user.ram.length && stop - start <= 254 && user.ram[stop] != 0) stop++;
+        if (stop == user.ram.length || stop - start > 254) throw new IllegalArgumentException("E_PATH");
+        String path = GuestDisk.path(Arrays.copyOfRange(user.ram, start, stop));
+        if (op == 5 || op == 6) {
+            disk.finish(task.handle, path, op == 5);
+            return 0;
+        }
+        long length = r[4];
+        if (length < 0 || length > LINE_BYTES || (length != 0 || r[3] != 0)
+                && (r[3] < user.base || r[3] > end - length)) throw new IllegalArgumentException("E_ARGUMENTS");
+        int pos = length == 0 ? 0 : (int) r[3] - user.base;
+        return op == 3 ? disk.read(path, r[2], user.ram, pos, (int) length)
+                : disk.write(task.handle, path, r[2], user.ram, pos, (int) length);
+    }
+
     private int submit(long[] r) {
         boolean file = disk != null && r[1] == 3 && r[2] >= 1 && r[2] <= 9;
         boolean inventory = disk != null && r[1] == 4 && r[2] == 1;
@@ -461,6 +539,7 @@ final class Machine {
         if (queue.size() == 8 || nextTicket == 0) return AGAIN;
         var request = new Request((int) r[1], (int) r[2], text);
         if (file && r[2] >= 3) {
+            checkLanguageAccess(request);
             request.version = disk.version();
             request.due = disk.cost(request.operation, text);
         }
@@ -482,6 +561,8 @@ final class Machine {
                     if (log.size() == 32) log.removeFirst();
                     log.addLast(request.payload);
                     request.payload = new byte[0];
+                } else if (request.owner != 0) {
+                    completeUserFile(request);
                 } else if (request.device == 3) {
                     request.payload = request.operation >= 3 ? fileTask(request)
                             : disk.page(request.operation, request.payload);
@@ -494,7 +575,16 @@ final class Machine {
         return paid;
     }
 
+    private void checkLanguageAccess(Request request) {
+        if (languageServices) return;
+        int op = request.operation;
+        if (op == 4 || op == 5 || op == 6 || op == 9
+                || op == 3 && GuestDisk.script(new String(request.payload, StandardCharsets.UTF_8)))
+            throw new AssertionError("Host language services disabled, requested disk op " + op);
+    }
+
     private byte[] fileTask(Request request) {
+        checkLanguageAccess(request);
         try {
             if (request.version != disk.version()) throw new IllegalArgumentException("E_CHANGED");
             int op = request.operation;
@@ -508,13 +598,13 @@ final class Machine {
                 throw new IllegalArgumentException("E_SUFFIX");
             long id;
             if (GuestDisk.script(path)) {
-                String source = disk.source(path);
                 int data = op == 9 ? 256 : partition() - CONTEXT;
                 if (path.endsWith(".ls")) {
-                    byte[] code = LoomCompiler.compile(source);
+                    byte[] code = LoomCompiler.compile(disk, path);
                     if (op == 9) return new byte[]{0};
-                    id = install(new Cpu(code, false, data, 0), null);
+                    id = install(new Cpu(code, false, data, 0, development), null);
                 } else {
+                    String source = disk.source(path);
                     GuestInterpreter language = path.endsWith(".js") ? new GuestJs(source, data) : new GuestSfm(source, stock, now);
                     if (op == 9) return new byte[]{0};
                     id = install(new Cpu(data), language);

@@ -4,6 +4,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 final class Cpu {
+    static final int DEVELOPMENT_DATA = 524_288;
     static final int BUDGET = 0, FETCH = 1, ILLEGAL = 2, PRIV = 3, DIV_ZERO = 4, BOUNDS = 5, ALIGN = 6;
     static final int SVC = 0x30, YIELD = 0x31, RUN = 0x32, WAIT = 0x33, HOST = 0x34;
     private static final VarHandle H = MethodHandles.byteArrayViewVarHandle(short[].class, ByteOrder.LITTLE_ENDIAN);
@@ -18,11 +19,15 @@ final class Cpu {
     int pc, spent, detail;
 
     Cpu(byte[] raw, boolean kernel) {
-        this(decode(raw), kernel, kernel ? 512 : 256, 0);
+        this(raw, kernel, kernel ? 512 : 256, 0);
     }
 
     Cpu(byte[] raw, boolean kernel, int dataBytes, int entry) {
-        this(decode(raw), kernel, dataBytes, entry);
+        this(raw, kernel, dataBytes, entry, false);
+    }
+
+    Cpu(byte[] raw, boolean kernel, int dataBytes, int entry, boolean development) {
+        this(decode(raw, kernel, dataBytes, development), kernel, dataBytes, entry);
     }
 
     Cpu(Cpu image) {
@@ -37,9 +42,12 @@ final class Cpu {
         r[15] = (base + dataBytes) & ~7;
     }
 
-    private static int[] decode(byte[] raw) {
-        if (raw.length == 0 || (raw.length & 3) != 0 || raw.length > 12272)
+    private static int[] decode(byte[] raw, boolean kernel, int dataBytes, boolean development) {
+        int limit = development ? L100Image.DEVELOPMENT_MAX_CODE : L100Image.MAX_CODE;
+        if (raw.length == 0 || (raw.length & 3) != 0 || raw.length > limit)
             throw new IllegalArgumentException("Invalid code length");
+        if (kernel ? dataBytes != 512 : dataBytes < 256 || dataBytes > (development ? DEVELOPMENT_DATA : 65536 - 128))
+            throw new IllegalArgumentException("Invalid data window");
         int[] code = new int[raw.length / 4];
         ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(code);
         return code;
@@ -48,8 +56,6 @@ final class Cpu {
     private Cpu(int[] code, boolean kernel, int dataBytes, int entry) {
         if (entry < 0 || (entry & 3) != 0 || entry >= code.length * 4)
             throw new IllegalArgumentException("Invalid entry PC");
-        if (kernel ? dataBytes != 512 : dataBytes < 256 || dataBytes > 65536 - 128)
-            throw new IllegalArgumentException("Invalid data window");
         this.kernel = kernel;
         this.code = code;
         pc = entry;

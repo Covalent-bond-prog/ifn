@@ -115,6 +115,10 @@ tasks.named('check') { dependsOn checkLoomScript }
 
 sourceSets.create('loomGuest') {
     java.srcDir 'experiments/loomvm/java'
+    resources {
+        srcDir 'experiments/loomvm'
+        include 'stdlib/*.asm', 'toolchain/*.ls'
+    }
 }
 def guestSources = layout.projectDirectory.dir('experiments/loomvm/guest')
 def guestDisk = layout.buildDirectory.dir('loomvm-disk')
@@ -163,6 +167,73 @@ def checkLoomParity = tasks.register('checkLoomParity', JavaExec) {
     args guestDisk.get().asFile
 }
 tasks.named('check') { dependsOn checkLoomParity }
+
+def loomToolchain = layout.projectDirectory.dir('experiments/loomvm/toolchain')
+def loomBootstrap = layout.buildDirectory.dir('loomvm-bootstrap')
+def checkLoomBootstrap = tasks.register('checkLoomBootstrap', JavaExec) {
+    dependsOn assembleLoomKernel
+    classpath = sourceSets.loomGuest.runtimeClasspath
+    mainClass = 'LoomBootstrap'
+    args guestDisk.get().asFile, loomToolchain.asFile, loomBootstrap.get().asFile
+    def program = providers.gradleProperty('loomCompile')
+    if (program.isPresent()) args layout.projectDirectory.file(program.get()).asFile
+}
+def checkLoomBootstrapParity = tasks.register('checkLoomBootstrapParity', JavaExec) {
+    dependsOn 'loomParityClasses', checkLoomBootstrap
+    classpath = sourceSets.loomParity.runtimeClasspath
+    mainClass = 'LoomParityChecks'
+    args guestDisk.get().asFile, loomBootstrap.get().file('lsc-3.exl').asFile, loomToolchain.asFile
+}
+tasks.named('check') { dependsOn checkLoomBootstrapParity }
+
+if (providers.gradleProperty('loomGuestGameTest').isPresent()) {
+    def guestTestSources = tasks.register('prepareLoomGuestGameSources', Sync) {
+        from('experiments/loomvm/java') {
+            include '*.java'
+            exclude '*Checks.java', 'Main.java', 'LoomBootstrap.java', 'GuestTerminal.java'
+            eachFile { file ->
+                boolean first = true
+                file.filter { String line ->
+                    if (!first) return line
+                    first = false
+                    return 'package com.covalent.ifn.loom.guesttest;\n' + line
+                }
+            }
+        }
+        into layout.buildDirectory.dir('generated/sources/loomGuestGameTest')
+    }
+    sourceSets.create('loomGuestGameTest') {
+        java.srcDir guestTestSources
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+        if (providers.gradleProperty('loomGameTest').isPresent()) {
+            compileClasspath += sourceSets.loomGameTest.output
+            runtimeClasspath += sourceSets.loomGameTest.output
+        } else {
+            java.srcDir 'src/loomGameTest/java'
+            java.exclude '**/LoomGameTests.java'
+            resources.srcDir 'src/loomGameTest/resources'
+        }
+    }
+    tasks.named('processLoomGuestGameTestResources') {
+        dependsOn checkLoomBootstrap
+        into('loom-guest-test') {
+            from(guestDisk) { include 'os/kernel.lvm' }
+            from(loomBootstrap) { include 'lsc-3.exl' }
+            from('experiments/loomvm/stdlib') { include 'memory.asm', 'strings.asm', 'collections.asm', 'codec.asm' }
+        }
+    }
+    dependencies {
+        loomGuestGameTestRuntimeOnly files('libs/ae2-19.2.18.jar', 'libs/guideme-21.1.19.jar')
+    }
+    neoForge.mods.named(mod_id) { sourceSet(sourceSets.loomGuestGameTest) }
+    neoForge.runs.create('loomGuestServer') {
+        type = 'gameTestServer'
+        sourceSet = sourceSets.loomGuestGameTest
+        gameDirectory = layout.buildDirectory.dir('loom-guest-test-world')
+        systemProperty 'neoforge.enabledGameTestNamespaces', 'ifn'
+    }
+}
 
 var checkNanoCompletion = tasks.register('checkNanoCompletion', JavaExec) {
     dependsOn loomChecksClasses

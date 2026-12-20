@@ -106,20 +106,45 @@ loom:/$ exit
 
 | 范围 | 支持的用法与限制 |
 | --- | --- |
-| 基础表达式 | 有符号 64 位整数、布尔值、字符串、算术、比较、取反、短路逻辑。`7 / 2` 返回 `3`。变量须初始化，类型固定。支持赋值、复合赋值、后置 `++` 和 `--`。`a[i++] += 5` 只求一次索引 |
+| 基础表达式 | 有符号 64 位整数、布尔值、字符串、算术、比较、取反、短路逻辑、按位 `&`、`\|`、`^`、`~` 和移位 `<<`、`>>`、`>>>`。`7 / 2` 返回 `3`。变量须初始化，类型固定。支持赋值、复合赋值、后置 `++` 和 `--`。`a[i++] += 5` 只求一次索引 |
 | 控制流 | `let`、`const`、块作用域、`if/else`、`while`、三段式 `for`、`for (const x of values)`、`break` 和 `continue` |
 | 函数 | 顶层 `function`、`fn add(x: int, y: int) -> int`、`const f = (x,y) => x+y` 和块体箭头函数。先声明再调用，参数类型由第一次编译到的调用确定，注解不做转换。支持递归，尚未推断出类型的递归结果按整数处理 |
-| 集合与对象 | 同类型定长数组支持读写、`.length` 和遍历。对象字面量有固定字段。`class` 支持 `new`、`constructor`、`this` 和实例方法，字段由构造器正文中的直接赋值确定，限整数、布尔值或字符串 |
+| 集合与对象 | 同类型定长数组支持读写、`.length` 和遍历。对象字面量有固定字段。`class` 支持 `new`、`constructor`、`this` 和实例方法，字段由构造器正文中的直接赋值确定，支持整数、布尔值、字符串和动态集合句柄 |
 | 文本和终端 | 字符串可用作变量、参数和返回值，`.length` 按 UTF-16 代码单元计数。`print` 可输出标量和拼接表达式。`print readLine();` 等待一行并回显。`yield();` 让出时间片。顶层 `return n;` 或 `exit(n);` 指定退出值，默认 0 |
-| 内存与错误 | `vm.alloc(n)`、`vm.readU8(p)`、`vm.writeU8(p,v)`、`vm.free(p)`。`try/catch/finally` 可处理 `E_OOB`、`E_RANGE`、`E_ADDRESS`、`E_NO_MEMORY` 和 `E_DIV_ZERO`。未捕获时输出错误名，分别以 −1 至 −5 退出。跨函数出错或用 `return`、`break`、`continue` 离开保护区时仍执行清理 |
+| 内存与错误 | `vm.alloc(n)`、`vm.alloc(name,n)`、`vm.address(name)`、`vm.readU32(p)`、`vm.writeU32(p,v)`、`vm.readU8(p)`、`vm.writeU8(p,v)`、`vm.free(p)`。`try/catch/finally` 可处理 `E_OOB`、`E_RANGE`、`E_ADDRESS`、`E_NO_MEMORY`、`E_DIV_ZERO` 和 `E_ALLOC`。未捕获时输出错误名，分别以 −1 至 −6 退出。跨函数出错或用 `return`、`break`、`continue` 离开保护区时仍执行清理 |
 
-目前还不能在 K0 编译闭包、动态增删字段、通用运行时字符串拼接、命名内存块、导入和真实工厂设备操作。现网脚本迁移前还需要覆盖这些行为和资源配额。
+#### 模块和标准库
+
+`import "counter.ls" as c;` 按当前源文件所在的客体目录查找模块，省略 `.ls` 时自动补全。可用 `c.add(2)` 调用函数、用 `c.count` 读取全局变量。重用同一路径只初始化一次，循环导入会报错。旧命令行可以先用 `write` 在 `/home` 创建两个文件再运行。单文件挂载仍只暴露用户指定的一个文件。
+
+~~~ls
+const items = vec.new(0);
+const index = map.new(0);
+items.push(42);
+index.set("铁锭", 0);
+print "库存 " + items.get(index.get("铁锭"));
+items.free();
+index.free();
+~~~
+
+| 入口 | 约定 |
+| --- | --- |
+| `vec.new(capacity)` | 整数向量支持 `push`、`pop`、`get`、`set`、`.length`、`free`。索引从 0 开始，push 返回新长度 |
+| `map.new(capacity)` | 字符串键和整数值，支持 `set`、`get`、`has`、`delete`、`.length`、`free`。缺失键读取报 `E_OOB`，删除返回布尔值。两种集合均可从 0 容量开始，释放会使所有旧别名失效 |
+| `text` | `size(s)`、`byteAt(s,i)` 按 UTF-8 字节访问，`s.length`、`code(s,i)` 按 UTF-16 单元计数。越界的 byteAt 和 code 返回 −1。`s[i]` 和 `char(s,i)` 取在该位置开始的完整字符，`slice(s,start,end)` 允许负下标并排除被截断的代理对 |
+| 字符串转换 | `text.concat`、`text.compare`、`text.decimal`、`text.number`、`text.fromCodePoint`。字符串比较按内容，拼接可保存到变量。`text.encode(s,p)` 将 UTF-8 写入已分配的块并返回字节数，`text.decode(p,n)` 校验后复制。无效编码、数值越界报 `E_RANGE` |
+| `vm` | 命名块按名称内容查找，重名报 `E_ALLOC`。U32 读写使用小端、4 字节对齐，写入低 32 位。字节写入限 0…255。越过已分配范围报 `E_OOB` |
+| `fs` | `read(path,offset,p,n)`、`write(path,offset,p,n)` 每次最多传 120 B。`commit(path)` 原子发布，`abort(path)` 取消写入。程序必须检查返回值，错误码见[文件调用](guest.md#用户态系统调用) |
+
+K0 尚未覆盖闭包、动态增删对象字段和真实工厂设备脚本。游戏里的模式供应器、订单和 AE2 网络仍由原有 Java 服务管理。
 
 #### L100 运行时
 
-[解析器](../../experiments/loomvm/java/LoomParser.java) 构建语法树，编译器把表达式、函数和异常路径转换成 L100 指令。[链接阶段](../../experiments/loomvm/java/LoomCode.java) 计算地址并按需加入输出、字符串和[字节内存例程](../../experiments/loomvm/java/LoomMemory.java)。r1…r9 暂存表达式和实参，方法接收者占一个位置。r10 指向字节块链表，r11 传递错误码，r12 指向堆的下一空位，r13 用作临时寄存器，r14 保存返回地址，r15 为栈顶。
+[解析器](../../experiments/loomvm/java/LoomParser.java) 构建语法树，编译器把表达式、函数和异常路径转换成 L100 指令。[链接阶段](../../experiments/loomvm/java/LoomCode.java) 计算地址并按需加入输出、字符串和[字节内存例程](../../experiments/loomvm/java/LoomMemory.java)。r1…r9 暂存表达式和实参，方法接收者占一个位置。r10 的低 32 位指向字节块链表，高 32 位记录集合分配代号，r11 传递错误码，r12 指向堆的下一空位，r13 用作临时寄存器，r14 保存返回地址，r15 为栈顶。
 
-用户数据区从地址 640 起。编译器按程序需要预留至多 120 B 的收发缓冲，随后是全局变量和临时值，每项 8 B。长文本按 UTF-8 边界拆分输出，读取最多 119 B，预留一个换行。堆向高地址增长，调用栈向低地址增长。分配和调用前均检查可用空间。数组和对象占用的空间在进程结束时统一回收，长循环中应尽量复用。字节块另有 8 B 块头，单次申请 1…32,767 B，受实际空闲 RAM 限制。`vm.free` 释放的块可以复用，复用时清零。程序代码上限为 12,272 B。
+用户数据区从地址 640 起。种子编译器按程序需要预留至多 120 B 的收发缓冲，全局变量和临时值每项 8 B。长文本按 UTF-8 边界拆分输出，读取最多 119 B，预留一个换行。堆向高地址增长，调用栈向低地址增长。分配和调用前均检查边界。定长数组、对象和长期保留的字符串在任务结束时统一回收。循环中宜复用对象，动态集合与字节块可主动释放。
+
+[分配器](../../experiments/loomvm/stdlib/memory.asm)使用 16 B 块头，记录前块地址、容量、有效长度和名字或分配代号。单次请求为 1…524,288 B，实际可用量受任务分区和头部开销约束。空闲块按需拆分和合并，重新分配后清零。合并不会跨过对象或字符串。曾用作 16 B 托管槽的块保留头部，供相同尺寸的托管分配复用，避免旧引用在地址重用后重新生效。普通板的程序代码上限为 12,272 B。
 
 ### JS 子集
 
@@ -154,4 +179,6 @@ END
 
 开头实验盘示例的 `lsc` 和随后 `run` 合计用 700 CPU CU 和 48 设备 CU，含命令处理和提示符。2 CU/t 下分别需要 159 和 216 个模拟刻，256 CU/t 下为 5 和 6 刻。`.\gradlew.bat checkLoomKernel` 运行[回归测试](../../experiments/loomvm/java/GuestLanguageChecks.java)。其中 64 台机器各运行一个 JS 长循环和一个 SFM 定时任务，分别核对 1 至 64 件目标库存。测试按顺序驱动各机器，未测游戏服 TPS。
 
-`.\gradlew.bat checkLoomParity` 用游戏解释器和 L100 镜像分别执行[同一批 LS 程序](../../src/loomParity/java/LoomParityChecks.java)，将两者的输出与预期值逐一对照。L100 测试给每个程序 256 B 数据区和每片 7 CU。另在 1、2 和 256 CU/t 下通过 K0 终端编译和运行游戏 ROM 示例，核对独立镜像在移除源码后仍能输出 `12`、返回 0 并回收 RAM。本版该程序的 L100 代码为 1,332 B，封装后为 1,800 B。
+`.\gradlew.bat checkLoomParity` 用游戏解释器和 L100 镜像分别执行[同一批 LS 程序](../../src/loomParity/java/LoomParityChecks.java)，将两者的输出与预期值逐一对照。L100 测试给每个程序 256 B 数据区和每片 7 CU。另在 1、2 和 256 CU/t 下通过 K0 终端编译和运行游戏 ROM 示例，核对独立镜像在移除源码后仍能输出 `12`、返回 0 并回收 RAM。本版该程序的 L100 代码为 1,708 B，封装后为 2,300 B。
+
+`.\gradlew.bat checkLoomBootstrapParity` 还会比较 Java 种子和第三代 LS 编译器的输出、退出值、运行时错误及负例诊断。自举编译器生成的游戏 ROM 示例同样在 2 KiB K0 上脱离源码运行。详见[自举验收](bootstrap.md)。

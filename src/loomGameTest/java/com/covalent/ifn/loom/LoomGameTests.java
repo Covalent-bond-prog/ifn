@@ -1,13 +1,7 @@
 package com.covalent.ifn.loom;
 
-import appeng.api.orientation.IOrientationStrategy;
-import com.covalent.ifn.block.*;
-import com.covalent.ifn.factory.*;
-import com.covalent.ifn.item.FactoryDiskItem;
 import com.covalent.ifn.registry.IfnItems;
-import com.covalent.ifn.storage.FactoryVolumes;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
@@ -15,7 +9,6 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import java.io.IOException;
 import java.util.*;
-import static com.covalent.ifn.registry.IfnBlocks.*;
 
 @net.neoforged.fml.common.EventBusSubscriber(modid="ifn")
 @GameTestHolder("ifn")
@@ -41,44 +34,6 @@ public final class LoomGameTests {
         ticks[index] = now-start;
         post[index] = now-tail;
         index = (index+1)%ticks.length;
-    }
-
-    private static LoomMachine build(GameTestHelper test, BlockPos origin) throws IOException {
-        var level = test.getLevel();
-        for (int x=0; x<4; x++) for (int z=0; z<4; z++)
-            level.setBlockAndUpdate(origin.offset(x,-1,z), FACTORY_FLOOR.get().defaultBlockState());
-        var parts = List.of(FACTORY_ROUTER_L3, ENERGY_INPUT_HATCH_L6, ENERGY_OUTPUT_HATCH, FACTORY_DHCP,
-                FACTORY_CASING, FACTORY_DRIVE, MEMORY_SLOT, FACTORY_CASING,
-                FACTORY_CASING, FACTORY_CONTROLLER_PANEL, FACTORY_CONTROLLER_PANEL, FACTORY_CASING,
-                FACTORY_CASING, FACTORY_CASING, FACTORY_CASING, FACTORY_CASING);
-        var positions = FactoryPattern.parts(origin, 0);
-        for (int i=0; i<parts.size(); i++) {
-            var state = parts.get(i).get().defaultBlockState();
-            if (i==5 || i==6) state = IOrientationStrategy.get(state).setFacing(state, Direction.SOUTH);
-            level.setBlockAndUpdate(positions.get(i), state);
-        }
-        FactoryMultiblock.refresh(level, positions.get(9));
-        var machine = LoomMachine.at((FactoryRouterBlockEntity)level.getBlockEntity(origin));
-        test.assertTrue(machine.status().fault()==LoomFault.POWER, "Expected an unpowered factory");
-        var power = machine.panel().power();
-        power.receive((EnergyHatchBlockEntity)level.getBlockEntity(positions.get(1)), 100000, false);
-        test.assertTrue(machine.status().fault()==LoomFault.NO_BOOT, "Missing A");
-        var disk = IfnItems.FACTORY_DISK_16K.get().getDefaultInstance();
-        var id = FactoryDiskItem.ensureId(disk);
-        test.assertTrue(FactoryVolumes.format(FactoryVolumes.image(level.getServer(),id), ((FactoryDiskItem)disk.getItem()).capacity()), "Format A");
-        machine.drive().getInternalInventory().setItemDirect(0, disk);
-        test.assertTrue(machine.status().fault()==LoomFault.RAM && machine.memory()==1024 && machine.memorySlot().ioPerTick()==0, "Board-only RAM");
-        var card = IfnItems.MEMORY_CARD_1K.get().getDefaultInstance();
-        machine.memorySlot().cardInventory().setItemDirect(0,card);
-        test.assertTrue(machine.status().ready() && machine.memory()==2048 && machine.compute().total()==2, "Cold boot");
-        machine.drive().getInternalInventory().setItemDirect(1,disk.copy());
-        test.assertTrue(machine.status().fault()==LoomFault.DUPLICATE, "Duplicate A/B");
-        machine.drive().getInternalInventory().setItemDirect(1,ItemStack.EMPTY);
-        machine.drive().getInternalInventory().setItemDirect(0,ItemStack.EMPTY);
-        test.assertTrue(machine.status().fault()==LoomFault.NO_BOOT, "Hot unplug A");
-        machine.drive().getInternalInventory().setItemDirect(0,disk);
-        test.assertTrue(machine.status().ready() && machine.memorySlot().ioPerTick()==1, "Remount A");
-        return machine;
     }
 
     private static void verifyRecovery(GameTestHelper test, LoomMachine m, UUID owner) throws IOException {
@@ -152,7 +107,7 @@ public final class LoomGameTests {
         test.runAtTickTime(150, () -> {
             sample(test,"empty");
             try {
-                for (int i=0; i<64; i++) machines.add(build(test,test.absolutePos(new BlockPos(1+i%8*6,2,1+i/8*6))));
+                for (int i=0; i<64; i++) machines.add(LoomGameFactory.build(test,test.absolutePos(new BlockPos(1+i%8*6,2,1+i/8*6))));
             } catch (IOException ex) { throw new IllegalStateException(ex); }
         });
         test.runAtTickTime(300, () -> {

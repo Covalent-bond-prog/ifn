@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -14,20 +15,38 @@ import java.util.TreeSet;
 
 final class GuestDisk {
     static final List<String> DEMOS = List.of("hello.ls", "demo.js", "move.sfm");
-    private static final int LIMIT = 16_384, PAGE = 127;
+    private static final int LIMIT = L100Image.MAX_TEXT, PAGE = 127;
+    private static final int DEVELOPMENT_LIMIT = 262_144;
+    private final boolean development;
+    private final int fileLimit, volumeLimit, countLimit;
     private final Map<String, byte[]> files = new HashMap<>();
     private final Map<String, byte[]> listings = new HashMap<>();
     private final Set<String> temporary = new HashSet<>();
+    private final Map<Long, Stage> stages = new HashMap<>();
+    private int stagedBytes;
     private int temporaryBytes;
     private long version;
 
     private GuestDisk(GuestDisk disk) {
+        this(disk.development);
         files.putAll(disk.files);
         listings.putAll(disk.listings);
     }
 
     GuestDisk session() { return new GuestDisk(this); }
     long version() { return version; }
+    boolean development() { return development; }
+
+    static GuestDisk development(Map<String, String> boot, Map<String, String> data) {
+        return new GuestDisk(boot, data, true);
+    }
+
+    private GuestDisk(boolean development) {
+        this.development = development;
+        fileLimit = development ? DEVELOPMENT_LIMIT : LIMIT;
+        volumeLimit = development ? 1 << 20 : 65_536;
+        countLimit = development ? 128 : 16;
+    }
 
     static GuestDisk mount(Path root) throws IOException {
         return mount(root, null);
@@ -61,8 +80,19 @@ final class GuestDisk {
     }
 
     GuestDisk(Map<String, String> boot, Map<String, String> data) {
+        this(boot, data, false);
+    }
+
+    private GuestDisk(Map<String, String> boot, Map<String, String> data, boolean development) {
+        this(development);
         var directories = new HashMap<String, TreeSet<String>>();
         directories.put("/", new TreeSet<>());
+        if (development) {
+            for (String dir : List.of("bin", "home")) {
+                directories.get("/").add(dir + "/");
+                directories.put("/" + dir, new TreeSet<>());
+            }
+        }
         if (data != null) {
             directories.get("/").add("data/");
             directories.put("/data", new TreeSet<>());
@@ -71,7 +101,7 @@ final class GuestDisk {
         add(boot, "", directories);
         for (var dir : directories.entrySet()) {
             byte[] list = String.join("\n", dir.getValue()).getBytes(StandardCharsets.UTF_8);
-            if (list.length > LIMIT) throw new IllegalArgumentException("E_FILE_SIZE");
+            if (list.length > fileLimit) throw new IllegalArgumentException("E_FILE_SIZE");
             listings.put(dir.getKey(), list);
         }
     }
@@ -86,10 +116,10 @@ final class GuestDisk {
                     || (prefix.isEmpty() && (path.equals("/data") || path.startsWith("/data/"))))
                 throw new IllegalArgumentException("E_PATH");
             String value = entry.getValue();
-            if (value.length() > LIMIT || !StandardCharsets.UTF_8.newEncoder().canEncode(value))
+            if (value.length() > fileLimit || !StandardCharsets.UTF_8.newEncoder().canEncode(value))
                 throw new IllegalArgumentException("E_FILE_SIZE");
             byte[] content = value.getBytes(StandardCharsets.UTF_8);
-            if (content.length > LIMIT) throw new IllegalArgumentException("E_FILE_SIZE");
+            if (content.length > fileLimit) throw new IllegalArgumentException("E_FILE_SIZE");
             bytes += pathBytes + content.length;
             if (bytes > 1 << 20) throw new IllegalArgumentException("E_VOLUME_SIZE");
             files.put(path, content);
@@ -141,7 +171,7 @@ final class GuestDisk {
     }
 
     L100Image kernel() {
-        return L100Image.decode(utf8(lookup(2, "/os/kernel.lvm"), 0), true);
+        return L100Image.decode(utf8(lookup(2, "/os/kernel.lvm"), 0), true, development);
     }
 
     private static String first(byte[] request) {
@@ -185,11 +215,12 @@ final class GuestDisk {
         if (op == 4) {
             if (!path.endsWith(".ls") || !executable(rest)) throw new IllegalArgumentException("E_SUFFIX");
             checkTarget(rest, "/bin");
-            store(rest, L100Image.encode(LoomCompiler.compile(source(path)), false, 0));
+            store(rest, L100Image.encode(LoomCompiler.compile(this, path), false, 0, development)
+                    .getBytes(StandardCharsets.US_ASCII));
         } else {
             if (!script(path)) throw new IllegalArgumentException("E_SUFFIX");
             checkTarget(path, "/home");
-            store(path, op == 8 ? source(path) + "\n" + rest : rest);
+            store(path, (op == 8 ? source(path) + "\n" + rest : rest).getBytes(StandardCharsets.UTF_8));
         }
     }
 
@@ -201,18 +232,17 @@ final class GuestDisk {
         if (!listings.containsKey(parent)) throw new IllegalArgumentException("E_NOENT");
     }
 
-    private void store(String path, String value) {
-        byte[] content = value.getBytes(StandardCharsets.UTF_8);
-        if (content.length > LIMIT) throw new IllegalArgumentException("E_FILE_SIZE");
+    private void store(String path, byte[] content) {
+        if (content.length > fileLimit) throw new IllegalArgumentException("E_FILE_SIZE");
         boolean create = !temporary.contains(path);
         int size = temporaryBytes + content.length + (create ? validate(path) : -files.get(path).length);
-        if (size > 65536 || create && temporary.size() >= 16) throw new IllegalArgumentException("E_VOLUME_SIZE");
+        if (size > volumeLimit || create && temporary.size() >= countLimit) throw new IllegalArgumentException("E_VOLUME_SIZE");
         if (create) {
             String dir = path.substring(0, path.lastIndexOf('/'));
             var names = new TreeSet<>(utf8(listings.get(dir), 0).lines().toList());
             names.add(path.substring(dir.length() + 1));
             byte[] listing = String.join("\n", names).getBytes(StandardCharsets.UTF_8);
-            if (listing.length > LIMIT) throw new IllegalArgumentException("E_FILE_SIZE");
+            if (listing.length > fileLimit) throw new IllegalArgumentException("E_FILE_SIZE");
             listings.put(dir, listing);
             temporary.add(path);
         }
@@ -221,10 +251,93 @@ final class GuestDisk {
         version++;
     }
 
+    private static final class Stage {
+        private static final int BLOCK = 1024;
+        final String path;
+        final byte[] original;
+        final ArrayList<byte[]> pages = new ArrayList<>();
+        int size;
+
+        Stage(String path, byte[] original) {
+            this.path = path;
+            this.original = original;
+        }
+
+        void append(byte[] source, int start, int count) {
+            while (count > 0) {
+                int position = size % BLOCK;
+                if (position == 0) pages.add(new byte[BLOCK]);
+                int part = Math.min(count, BLOCK - position);
+                System.arraycopy(source, start, pages.getLast(), position, part);
+                size += part;
+                start += part;
+                count -= part;
+            }
+        }
+
+        byte[] snapshot() {
+            byte[] data = new byte[size];
+            int offset = 0;
+            for (byte[] page : pages) {
+                int n = Math.min(BLOCK, size - offset);
+                System.arraycopy(page, 0, data, offset, n);
+                offset += n;
+            }
+            return data;
+        }
+    }
+
+    int read(String path, long offset, byte[] destination, int start, int length) {
+        byte[] data = lookup(2, path);
+        if (offset < 0) throw new IllegalArgumentException("E_OFFSET");
+        if (offset >= data.length) return 0;
+        int count = Math.min(length, data.length - (int) offset);
+        System.arraycopy(data, (int) offset, destination, start, count);
+        return count;
+    }
+
+    int write(long owner, String path, long offset, byte[] source, int start, int length) {
+        checkTarget(path, executable(path) ? "/bin" : "/home");
+        Stage stage = stages.get(owner);
+        if (stage == null) {
+            if (offset != 0) throw new IllegalArgumentException("E_OFFSET");
+            stage = new Stage(path, files.get(path));
+            stages.put(owner, stage);
+        }
+        if (!stage.path.equals(path) || offset != stage.size) throw new IllegalArgumentException("E_OFFSET");
+        if (stage.size + length > fileLimit) throw new IllegalArgumentException("E_FILE_SIZE");
+        if (stagedBytes + length > volumeLimit) throw new IllegalArgumentException("E_VOLUME_SIZE");
+        stage.append(source, start, length);
+        stagedBytes += length;
+        return length;
+    }
+
+    int commitCost(long owner) {
+        Stage stage = stages.get(owner);
+        return stage == null ? 4 : 4 * Math.max(1, (stage.size + PAGE - 1) / PAGE);
+    }
+
+    void cancel(long owner) {
+        Stage stage = stages.remove(owner);
+        if (stage != null) stagedBytes -= stage.size;
+    }
+
+    void finish(long owner, String path, boolean commit) {
+        Stage stage = stages.get(owner);
+        if (stage == null || !stage.path.equals(path)) throw new IllegalArgumentException("E_OFFSET");
+        cancel(owner);
+        if (!commit) return;
+        if (stage.original != files.get(path)) throw new IllegalArgumentException("E_CHANGED");
+        byte[] content = stage.snapshot();
+        String text = utf8(content, 0);
+        if (executable(path)) L100Image.decode(text, false, development);
+        store(path, content);
+    }
+
     L100Image program(byte[] request) {
         byte[] image = lookup(2, utf8(request, 0));
         try {
-            return L100Image.decode(utf8(image, 0), false);
+            return L100Image.decode(utf8(image, 0), false, development);
         } catch (IllegalArgumentException invalid) {
             throw new IllegalArgumentException("IFN-1603");
         }
@@ -235,6 +348,7 @@ final class GuestDisk {
             if (request.length < 3 || (op != 1 && op != 2)) throw new IllegalArgumentException("E_PATH");
             int start = (request[0] & 255) | (request[1] & 255) << 8;
             byte[] content = lookup(op, utf8(request, 2));
+            if (content.length > 65_535) throw new IllegalArgumentException("E_FILE_SIZE");
             if (start > content.length || (start < content.length && (content[start] & 192) == 128))
                 throw new IllegalArgumentException("E_OFFSET");
             int end = Math.min(start + PAGE, content.length);
