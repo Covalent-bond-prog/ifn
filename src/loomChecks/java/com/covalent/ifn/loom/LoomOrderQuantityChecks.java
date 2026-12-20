@@ -16,6 +16,8 @@ public final class LoomOrderQuantityChecks {
         com.covalent.ifn.client.Ipv4FieldChecks.run();
         com.covalent.ifn.pool.PoolEthernetChecks.run();
         LoomResetChecks.run();
+        ComputeProviderChecks.run();
+        LoomHardwareChecks.run();
 
         String source = """
                 import "std/pattern_provider" as pp

@@ -124,7 +124,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     private int consoleMatch = -1, matchRow = -1;
     private record Candidate(String value, Component hint) {}
     private record CompletionContext(String text, int cursor, String file, String paths, String directory,
-                                     String hosts, String packages, boolean remote, boolean explicit) {}
+                                     String hosts, String packages, String hardware, boolean remote, boolean explicit) {}
     private CompletionContext lastContext;
     private List<Candidate> candidates = List.of();
     private int tokenStart, tokenEnd, selected;
@@ -385,15 +385,16 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         boolean editing = !opened.isEmpty();
         String state = label(menu.passwordPrompt ? "password" : menu.wireless() ?
                 (menu.remoteConnected ? "remote" : "wireless") : "local").getString();
+        if (menu.restricted() && !menu.passwordPrompt) state = label(menu.offline() ? "off" : "maintenance").getString();
         int statusWidth = Math.min(imageWidth / 2, font.width(state));
         state = font.plainSubstrByWidth(state, statusWidth);
         g.fill(INSET + 1, 7, INSET + 4, 17, 0xff73482b);
         g.fill(INSET + 1, 7, INSET + 3, 16, ORANGE);
         g.drawString(font, "LoomShell", INSET + 8, 8, 0xff34303e, false);
-        g.drawString(font, state, imageWidth - INSET - font.width(state), 8, 0xff504659, false);
+        g.drawString(font, state, imageWidth - INSET - font.width(state), 8, menu.restricted() ? 0xff902e18 : 0xff504659, false);
 
-        String caption = editing ? opened : label("output").getString();
-        if (search == Search.CLOSED) g.drawString(font, font.plainSubstrByWidth(caption, textWidth()), textX(), 24, LIGHT, false);
+        String caption = menu.restricted() ? menu.hardwareCode + "   err " + menu.hardwareCode : editing ? opened : label("output").getString();
+        if (search == Search.CLOSED) g.drawString(font, font.plainSubstrByWidth(caption, textWidth()), textX(), 24, menu.restricted() ? ORANGE : LIGHT, false);
         if (editing) drawEditor(g);
         else {
             drawConsole(g);
@@ -431,7 +432,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
                 if (line.isEmpty()) {
                     outputLines.add(FormattedCharSequence.EMPTY);
                 } else {
-                    boolean warning = line.startsWith("E_") || line.startsWith("WAIT_") || line.startsWith("NO VOLUME");
+                    boolean warning = line.startsWith("IFN-") || line.startsWith("E_") || line.startsWith("WAIT_") || line.startsWith("NO VOLUME");
                     var text = Component.literal(line);
                     if (warning) text.withColor(ORANGE & 0xffffff);
                     outputLines.addAll(font.split(text, width));
@@ -561,7 +562,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         String text = editing ? editor.value() : input.getValue();
         int cursor = editing ? editor.cursor() : input.getCursorPosition();
         var context = new CompletionContext(text, cursor, opened, menu.paths, menu.directory, menu.knownHosts,
-                menu.mpmHelp, menu.remoteConnected, explicit);
+                menu.mpmHelp, menu.hardwareCode, menu.remoteConnected, explicit);
         if (editing) {
             refreshNano(context);
             return;
@@ -576,7 +577,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         String before = text.substring(0, tokenStart).strip();
         boolean local = !menu.wireless() || menu.remoteConnected;
         if (text.isBlank()) {
-            candidates = (local ? COMMAND_KEYS : List.of("ssh", "ping", "resolve")).stream()
+            candidates = (local ? menu.restricted() ? menu.commands() : COMMAND_KEYS : List.of("ssh", "ping", "resolve", "err")).stream()
                     .map(v -> new Candidate(v, label("cmd." + v.split(" ")[0]))).toList();
             return;
         }
@@ -585,7 +586,8 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         String category = "symbol";
         if (command) {
             if (local) {
-                choices.addAll(FactoryLoomShellMenu.COMMANDS);
+                choices.addAll(menu.commands());
+                if (menu.domainTerminal() && menu.restricted()) choices.add("cd");
                 choices.addAll(menu.mpmTools.lines().toList());
                 if (prefix.startsWith("@")) {
                     var packages = new ArrayList<>(mpmHelp.keySet());
@@ -596,11 +598,14 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
                     });
                 }
             }
-            if (menu.wireless()) choices.addAll(List.of("ssh", "ping", "resolve"));
+            if (menu.wireless() && !menu.remoteConnected) choices.addAll(List.of("ssh", "ping", "resolve", "err"));
             if (menu.remoteConnected) choices.add("exit");
         } else {
             String verb = before.split("\\s+", 2)[0].toLowerCase(java.util.Locale.ROOT);
-            if (List.of("cd","ls","cat","nano","run","deps","unpublish").contains(verb) && local) {
+            if (verb.equals("err")) {
+                category = "fault";
+                for (var fault : com.covalent.ifn.loom.LoomFault.values()) choices.add(fault.code);
+            } else if (List.of("cd","ls","cat","nano","run","deps","unpublish").contains(verb) && local && menu.commands().contains(verb)) {
                 category = "path";
                 choices.addAll(SYSTEM_PATHS);
                 String base = menu.directory.equals("/") ? "/" : menu.directory + "/";
@@ -611,7 +616,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
                 if (verb.equals("run") && before.contains(" ")) { choices.clear(); choices.add("publish"); category = "symbol"; }
             } else if (before.equalsIgnoreCase(verb) && List.of("firewall", "route", "tunnel").contains(verb)) {
                 choices.addAll(verb.equals("firewall") ? List.of("list","allow","deny") : List.of("list","add","del"));
-            } else if (verb.equals("mpm") && local) {
+            } else if (verb.equals("mpm") && local && !menu.restricted()) {
                 if (before.equalsIgnoreCase(verb)) choices.addAll(List.of("index","list","info","import","tools"));
                 else if (before.equalsIgnoreCase("mpm info") || before.equalsIgnoreCase("mpm import")) {
                     choices.addAll(mpmHelp.keySet());
@@ -638,6 +643,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
                         if (pkg.startsWith("@")) pkg = new ArrayList<>(mpmHelp.keySet()).get(Integer.parseInt(pkg.substring(1))-1);
                         detail = Component.literal(mpmHelp.getOrDefault(pkg, Map.of()).getOrDefault(v.substring(dot+1), v));
                     } else if (LoomBuiltins.NAMES.contains(v)) detail = help(v);
+                    else if (hint.equals("fault")) detail = Component.translatable("shell.ifn.fault." + v.substring(4));
                     else if (!command && hint.equals("symbol")) detail = help("shell." + v);
                     else detail = label(command ? "cmd." + v : hint);
                     return new Candidate(v, detail);

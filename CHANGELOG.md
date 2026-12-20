@@ -2,11 +2,23 @@
 
 ## 中文
 
-从 0.4.7 建立独立开发分支，探索在每座工厂的虚拟计算机上运行 LoomOS。本次仅更新开发版本号，保留现有 Java 解释器、作业调度和存档格式。后续将对比空闲工厂、设备等待和持续计算三种负载下的服务器耗时与内存占用。
+从 0.4.7 建立独立开发分支，保留现有存档格式。每座成型工厂共用一颗 Loom L100（2 CU/t）和 1 KiB 板载内存，外部算力池按原策略叠加。面板配方增加 AE2 1K 合成存储器，内存插槽配方增加一张 1K 工厂内存卡。已有工厂自动获得板载硬件。
+
+正常启动需要 FE、有效的 A 盘和至少一张扩展卡。供电不足时停机，缺盘或内存不足时进入最小维护模式。终端和眼镜显示 IFN 错误码。用 `err 1101`、`cpuinfo`、`meminfo` 和 `reboot` 诊断或重试。硬件不足时保留 ME 订单缓冲，独立作业受可用内存限制。
+
+LoomScript 的整数表达式复用 JVM 的原生整数运算，减少临时对象。脚本按可用 CU 分批运行，工厂之间和每座工厂内部各自轮换。新增[性能与回归测试](docs/loom-performance.md)。
+
+新增实验性 [ComputeProvider 接口](docs/compute-api.md)。附属模组可以通过已获池位的 AE2 节点向算力池提供 CU，同一台设备的每刻额度由所有工厂共享。
 
 ## English
 
-This development branch starts from 0.4.7 to explore running LoomOS on a virtual computer in each factory. This change only updates the development version. The Java interpreter, job scheduler and save format are unchanged. Future tests will compare server tick time and memory use across idle factories, jobs waiting on devices and continuous computation.
+This branch starts from 0.4.7 and preserves the save format. Each formed factory shares one Loom L100 (2 CU/t) and 1 KiB of onboard RAM across its panels. External capacity adds to the board under the existing policy. Each new panel consumes one AE2 1K Crafting Storage and each slot one 1K factory memory card. Existing machines gain the onboard hardware automatically.
+
+Boot requires FE, a valid disk in A and at least one expansion card. Loss of power halts the system. Missing boot media or insufficient RAM triggers minimal maintenance mode. Check IFN codes on the terminal or goggles. Use `err 1101`, `cpuinfo`, `meminfo` and `reboot` for diagnosis. ME orders retain their buffers while waiting for hardware. Standalone jobs must still fit in available memory.
+
+LoomScript uses primitive integer arithmetic for eligible expressions and requests bounded CPU slices. Scheduling rotates across factories and locally between jobs. See [performance and regression tests](docs/loom-performance.md).
+
+The experimental [ComputeProvider API](docs/compute-api.md) lets add-ons supply CU through AE2 nodes admitted to the pool. All factories share each device’s per-tick budget.
 
 # IFN 0.4.7 · 泛洪攻击 / Flood Attack
 

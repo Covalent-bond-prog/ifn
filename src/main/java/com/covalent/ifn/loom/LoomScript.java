@@ -82,8 +82,8 @@ public final class LoomScript {
     private static final class Env {
         final Env parent;
         final Runtime rt;
-        final Map<String, Object> vars = new HashMap<>();
-        final Set<String> fixed = new HashSet<>();
+        Map<String, Object> vars = Collections.emptyMap();
+        Set<String> fixed = Collections.emptySet();
 
         Env(Env parent, Runtime rt) {
             this.parent = parent;
@@ -106,9 +106,13 @@ public final class LoomScript {
         }
 
         void declare(String key, Object value, boolean constant) {
-            check(!vars.containsKey(key), "E_DUP_NAME " + key);
+            if (vars.isEmpty()) vars = new HashMap<>();
+            else if (vars.containsKey(key)) throw fault("E_DUP_NAME " + key);
             vars.put(key, value);
-            if (constant) fixed.add(key);
+            if (constant) {
+                if (fixed.isEmpty()) fixed = new HashSet<>();
+                fixed.add(key);
+            }
         }
     }
 
@@ -124,6 +128,40 @@ public final class LoomScript {
         }
     }
 
+    interface Numeric extends Expr {
+        long number(Env e);
+        default Object eval(Env e) { return number(e); }
+    }
+
+    private record Arithmetic(Expr left, char op, Expr right) implements Numeric {
+        public long number(Env e) {
+            e.rt.step();
+            long x, y;
+            if (left instanceof Numeric a) {
+                x = a.number(e);
+                y = right instanceof Numeric b ? b.number(e) : integer(right.eval(e));
+            } else {
+                Object first = left.eval(e);
+                Object second = right.eval(e);
+                x = integer(first);
+                y = integer(second);
+            }
+            return calculate(op,x,y);
+        }
+    }
+
+    private static long calculate(char op, long x, long y) {
+        if ((op=='/' || op=='%') && y==0) throw fault("E_DIV_ZERO");
+        return switch (op) {
+            case '+' -> x+y;
+            case '-' -> x-y;
+            case '*' -> x*y;
+            case '/' -> x/y;
+            case '%' -> x%y;
+            default -> throw fault("E_OPERATOR");
+        };
+    }
+
     record Name(String key) implements Expr {
         public Expr reference(Env e) {
             return this;
@@ -135,7 +173,7 @@ public final class LoomScript {
 
         public void set(Env e, Object v) {
             Env s = e.scope(key);
-            check(!s.fixed.contains(key), "E_CONST " + key);
+            if (s.fixed.contains(key)) throw fault("E_CONST " + key);
             s.vars.put(key, v);
         }
     }
@@ -333,7 +371,7 @@ public final class LoomScript {
             e.rt.allocate(x.length() + y.length());
             return x + y;
         }
-        if (Set.of("==", "!=", "===", "!==").contains(op)) {
+        if (op.equals("==") || op.equals("!=") || op.equals("===") || op.equals("!==")) {
             boolean equal =
                     a == b
                             || (a instanceof String || a instanceof Number || a instanceof Boolean)
@@ -341,13 +379,8 @@ public final class LoomScript {
             return op.startsWith("!") ? !equal : equal;
         }
         long x = integer(a), y = integer(b);
-        if ((op.equals("/") || op.equals("%")) && y == 0) throw fault("E_DIV_ZERO");
         return switch (op) {
-            case "+" -> x + y;
-            case "-" -> x - y;
-            case "*" -> x * y;
-            case "/" -> x / y;
-            case "%" -> x % y;
+            case "+", "-", "*", "/", "%" -> calculate(op.charAt(0),x,y);
             case "<" -> x < y;
             case ">" -> x > y;
             case "<=" -> x <= y;
@@ -645,12 +678,13 @@ public final class LoomScript {
             Expr left = op(0);
             if (cur().equals("=") || cur().equals("+=") || cur().equals("-=")) {
                 String o = pop();
+                String compound = o.length()==2 ? o.substring(0,1) : null;
                 Expr r = expr();
                 return e -> {
                     Expr ref = left.reference(e);
-                    Object before = o.length() == 2 ? ref.eval(e) : null;
+                    Object before = compound == null ? null : ref.eval(e);
                     Object v = r.eval(e);
-                    if (o.length() == 2) v = binary(o.substring(0, 1), before, v, e);
+                    if (compound != null) v = binary(compound, before, v, e);
                     ref.set(e, v);
                     return v;
                 };
@@ -674,6 +708,11 @@ public final class LoomScript {
                 Expr a = left;
                 String o = pop();
                 Expr b = op(level + 1);
+                if (o.equals("-") || o.equals("*") || o.equals("/") || o.equals("%")
+                        || o.equals("+") && a instanceof Numeric && b instanceof Numeric) {
+                    left = new Arithmetic(a,o.charAt(0),b);
+                    continue;
+                }
                 left =
                         e -> {
                             e.rt.step();
@@ -809,7 +848,7 @@ public final class LoomScript {
             if (cur().matches("[0-9]+")) {
                 try {
                     long v = Long.parseLong(pop());
-                    return e -> v;
+                    return (Numeric) e -> v;
                 } catch (NumberFormatException ex) {
                     throw bad("integer range");
                 }

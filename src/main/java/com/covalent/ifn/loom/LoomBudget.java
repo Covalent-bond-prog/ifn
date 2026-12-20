@@ -14,6 +14,23 @@ public final class LoomBudget {
     private static final int WINDOW = 20;
     private record Sample(int tick, Map<Object,Long> used) {}
     private final Sample[] history = new Sample[WINDOW + 1];
+    private final Map<appeng.api.networking.IGrid,LoomCompute.Inventory> inventories = new IdentityHashMap<>();
+    private int inventoryTick;
+
+    static LoomCompute.Inventory inventory(MinecraftServer server, appeng.api.networking.IGrid grid) {
+        var budget = SERVERS.computeIfAbsent(server, ignored -> new LoomBudget());
+        if (budget.inventoryTick != server.getTickCount()) {
+            budget.inventories.clear();
+            budget.inventoryTick = server.getTickCount();
+        }
+        return budget.inventories.computeIfAbsent(grid, LoomCompute::discover);
+    }
+
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void endTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        var budget = SERVERS.get(event.getServer());
+        if (budget != null && !budget.inventories.isEmpty()) budget.inventories.clear();
+    }
 
     private Map<Object,Long> current(int tick) {
         int index = Math.floorMod(tick, history.length);
@@ -43,7 +60,11 @@ public final class LoomBudget {
 
     public static int spend(MinecraftServer server, List<LoomCompute.Source> sources, int request) {
         var budget = SERVERS.computeIfAbsent(server, ignored -> new LoomBudget());
-        var used = budget.current(server.getTickCount());
+        return budget.spend(server.getTickCount(), sources, request);
+    }
+
+    int spend(int tick, List<LoomCompute.Source> sources, int request) {
+        var used = current(tick);
         int remaining = request;
         for (var source : sources) {
             long spent = used.getOrDefault(source.hardware(),0L);
@@ -58,5 +79,5 @@ public final class LoomBudget {
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent event) { SERVERS.remove(event.getServer()); }
 
-    private LoomBudget() {}
+    LoomBudget() {}
 }

@@ -46,7 +46,7 @@ Sneak-use an uninitialized empty disk to recover its housing and original compon
 
 In a formed factory, insert the boot disk in drive slot A and the data disk in B. A mounts at `/os` and B at `/data`. Returning the original disk in the same world restores its files. Run `ls /os` and `ls /data` in LoomShell to check both volumes.
 
-Install **Factory Memory Cards** in the separate memory slot. A 1K card provides 1024 bytes. The kernel and services reserve 640 bytes. Longer jobs need more memory. In the shell, try `print vm.alloc("buf", 16)`, then `print vm.free("buf")`. The Factory Memory Block does not fit in a card slot.
+Each memory slot includes 1 KiB of onboard RAM and four expansion slots. Only expansion cards add item and fluid I/O. Install at least one 1K card for a total of 2048 bytes. The kernel and services reserve 640 bytes, leaving 1408 bytes before jobs and shell allocations. Check current reservations with `meminfo`. Longer jobs need more memory. In the shell, try `print vm.alloc("buf", 16)`, then `print vm.free("buf")`. The Factory Memory Block does not fit in a card slot.
 
 To make memory cards orderable at an ME terminal, see [publishing a factory recipe](../loom/card.md).
 

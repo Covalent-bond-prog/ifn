@@ -58,12 +58,7 @@ public class LoomShellHostAdapter implements ILoomShellHost {
         var machine=machine();
         if (machine==null) return new LoomCapabilities(0,0,0,0);
         var pool=com.covalent.ifn.pool.PoolIp.findPoolController(machine.router());
-        List<LoomCompute.Source> sources;
-        try {
-            sources=LoomCompute.discover(machine.mainGrid()).select(machine.computePolicy());
-        } catch (java.io.IOException unavailable) {
-            sources=List.of();
-        }
+        var sources = machine.compute().selected();
         int cells=com.covalent.ifn.storage.CellStats.of(machine.drive()).usedSlots;
         long parallel=sources.stream().mapToLong(LoomCompute.Source::parallel).sum();
         long units=sources.stream().mapToLong(LoomCompute.Source::cuPerTick).sum();

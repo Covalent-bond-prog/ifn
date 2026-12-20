@@ -12,7 +12,23 @@ LoomOS runs on the [factory controller](../factory/controller.md). LoomShell is 
 
 ## Start from the panel
 
-Install the boot disk in A, the data disk in B and the memory cards in the memory slot. Right-click a formed controller panel. On first use the owner runs `passwd` and enters a new password at the separate prompt. Use `help` for commands, Tab to complete names and paths, and Up to recall the last command.
+Supply FE to the input hatch, insert the boot disk in A and install at least one 1K factory memory card. A data disk in B is optional. Right-click a formed controller panel. On first use the owner runs `passwd` and enters a new password at the separate prompt. Use `help` for commands, Tab to complete names and paths, and Up to recall the last command.
+
+## Boot checks and minimal maintenance mode
+
+Both panels share one Loom L100. It supplies **2 CU/t** exclusively to this factory's scripts, ME orders and interactive calls. The selected external source adds capacity. Local computation continues if the pool drops out. Network operations still require a connection. Use `cpuinfo` for totals and `compute` for sources and usage.
+
+A powered factory that cannot boot shows **Maintenance** and a `[ROM]` prompt. Type `help` for available commands. Use `meminfo`, `devices`, `ping` and read-only `power`. Existing permissions still apply to `ls` and `cat` on mounted volumes. Editing, starting jobs and publishing patterns are disabled. Boot retries automatically after repairs. Use `reboot` to repeat the checks manually.
+
+| Code | Action |
+| --- | --- |
+| IFN-1001 | Halted. Check idle demand with `power` and supply FE to the input hatch. |
+| IFN-1101 | Add a card to the onboard 1 KiB to reach the 2 KiB minimum. |
+| IFN-1201 | Insert a factory disk into the first drive slot, A. |
+| IFN-1202 to 1204 | Check the volume, kernel or duplicate IDs. Back up before restoring. |
+| IFN-1303 | Onboard only. Check pool admission, channels and priority. |
+
+Type `err IFN-1101` or `err 1101` for a remedy, or `err` for all codes. Removing RAM keeps older jobs that still fit. A halt or maintenance stop ends standalone jobs. Restart them manually. Accepted ME orders retain buffered items and resume with the original disks and network, sufficient memory and power.
 
 ## Read the prompt
 

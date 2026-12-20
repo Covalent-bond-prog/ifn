@@ -51,7 +51,15 @@ public final class LoomBuiltins {
         return new Call(match.group(1), List.copyOf(args));
     }
 
+    private int allocated;
+    int allocatedBytes() { return allocated; }
+    void clearMemory() { allocations.clear(); allocated = 0; }
+
     public String execute(Call call, ServerLevel level) throws IOException {
+        return execute(call, level, memory);
+    }
+
+    public String execute(Call call, ServerLevel level, int freeBytes) throws IOException {
         var a = call.args();
         int expected = switch(call.name()) {
             case "time.tick","time.day","time.date" -> 0;
@@ -89,13 +97,14 @@ public final class LoomBuiltins {
                 case "vm.alloc" -> {
                     int size = Integer.parseInt(a.get(1));
                     if (size<=0 || a.getFirst().isEmpty() || allocations.containsKey(a.getFirst())) throw new IOException("E_ALLOC");
-                    int address = 640;
+                    int address = com.covalent.ifn.factory.FactoryNumbers.MEMORY_BASE_USED;
                     var blocks = allocations.values().stream().sorted(Comparator.comparingInt(Allocation::address)).toList();
                     for (var block : blocks) {
                         if (size <= block.address()-address) break;
                         address = block.address()+block.size();
                     }
-                    if (size > memory-address) throw new IOException("ENOMEM");
+                    if (size > freeBytes || size > memory-address) throw new IOException("ENOMEM");
+                    allocated += size;
                     allocations.put(a.getFirst(),new Allocation(address,size));
                     yield ""+address;
                 }
@@ -105,7 +114,9 @@ public final class LoomBuiltins {
                     yield ""+addr.address();
                 }
                 case "vm.free" -> {
-                    if (allocations.remove(a.getFirst())==null) throw new IOException("E_ADDRESS");
+                    var released = allocations.remove(a.getFirst());
+                    if (released == null) throw new IOException("E_ADDRESS");
+                    allocated -= released.size();
                     yield "ok";
                 }
                 default -> throw new IOException("E_FUNCTION");

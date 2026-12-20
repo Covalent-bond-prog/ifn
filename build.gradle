@@ -78,6 +78,30 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+if (providers.gradleProperty('loomGameTest').isPresent()) {
+    sourceSets.create('loomGameTest') {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+    dependencies {
+        loomGameTestRuntimeOnly files('libs/ae2-19.2.18.jar', 'libs/guideme-21.1.19.jar')
+    }
+    neoForge.mods.named(mod_id) { sourceSet(sourceSets.loomGameTest) }
+    neoForge.runs.create('loomServer') {
+        type = 'gameTestServer'
+        sourceSet = sourceSets.loomGameTest
+        gameDirectory = layout.buildDirectory.dir('loom-test-world')
+        systemProperty 'neoforge.enabledGameTestNamespaces', 'ifn'
+    }
+}
+
+tasks.register('benchmarkLoom', JavaExec) {
+    dependsOn 'loomChecksClasses'
+    classpath = sourceSets.loomChecks.runtimeClasspath
+    mainClass = 'com.covalent.ifn.loom.LoomBenchmark'
+    jvmArgs '-Xms256m', '-Xmx512m'
+}
+
 sourceSets.create('loomChecks') {
     compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
     runtimeClasspath += sourceSets.main.output

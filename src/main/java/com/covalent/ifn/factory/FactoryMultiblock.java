@@ -124,15 +124,8 @@ public final class FactoryMultiblock {
     }
 
     public static FactoryControllerPanelBlockEntity masterPanel(Level level, BlockPos pos) {
-        if (level.getBlockEntity(pos) instanceof FactoryControllerPanelBlockEntity panel && panel.master()) {
-            return panel;
-        }
-        for (BlockPos p : BlockPos.betweenClosed(pos.offset(-3, -1, -3), pos.offset(3, 1, 3))) {
-            if (level.getBlockEntity(p) instanceof FactoryControllerPanelBlockEntity panel && panel.master()) {
-                return panel;
-            }
-        }
-        return null;
+        if (level.getBlockEntity(pos) instanceof FactoryControllerPanelBlockEntity panel && panel.master()) return panel;
+        return findPanelNear(level, pos);
     }
 
     public static void dissolveAround(Level level, BlockPos pos) {
@@ -155,7 +148,7 @@ public final class FactoryMultiblock {
 
     private static FactoryControllerPanelBlockEntity findPanelNear(Level level, BlockPos pos) {
         for (BlockPos p : BlockPos.betweenClosed(pos.offset(-3, -1, -3), pos.offset(3, 1, 3))) {
-            if (level.getBlockEntity(p) instanceof FactoryControllerPanelBlockEntity panel && panel.master() && panel.shape() != null
+            if (level.isLoaded(p) && level.getBlockEntity(p) instanceof FactoryControllerPanelBlockEntity panel && panel.master() && panel.shape() != null
                     && FactoryPattern.parts(panel.shape().origin(), panel.shape().rotation()).contains(pos)) {
                 return panel;
             }

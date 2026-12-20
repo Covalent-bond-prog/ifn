@@ -11,8 +11,21 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
 
-public record LoomMachine(FactoryControllerPanelBlockEntity panel, FactoryRouterBlockEntity router, FactoryDriveBlockEntity drive) {
+public record LoomMachine(FactoryControllerPanelBlockEntity panel, FactoryRouterBlockEntity router,
+                          FactoryDriveBlockEntity drive, MemorySlotBlockEntity memorySlot) {
     public static LoomMachine at(FactoryRouterBlockEntity router) throws IOException {
+        return router.hardware().locate(router);
+    }
+
+    boolean valid(com.covalent.ifn.factory.FactoryShape shape) {
+        var level = router.getLevel();
+        return level != null && !router.isRemoved() && !panel.isRemoved() && !drive.isRemoved() && !memorySlot.isRemoved()
+                && panel.master() && panel.formed() && panel.machine() != null && shape.equals(panel.shape())
+                && level.isLoaded(router.getBlockPos()) && level.isLoaded(panel.getBlockPos())
+                && level.isLoaded(drive.getBlockPos()) && level.isLoaded(memorySlot.getBlockPos());
+    }
+
+    static LoomMachine find(FactoryRouterBlockEntity router) throws IOException {
         var level = router.getLevel();
         if (!(level instanceof ServerLevel) || router.isRemoved()) throw new IOException("E_FACTORY_OFFLINE");
         var pos = router.getBlockPos();
@@ -22,8 +35,15 @@ public record LoomMachine(FactoryControllerPanelBlockEntity panel, FactoryRouter
             var shape = head.shape();
             var parts = FactoryPattern.parts(shape.origin(),shape.rotation());
             if (!parts.contains(pos)) continue;
-            for (var part : parts) if (level.isLoaded(part) && level.getBlockEntity(part) instanceof FactoryDriveBlockEntity drive)
-                return new LoomMachine(head,router,drive);
+            FactoryDriveBlockEntity drive = null;
+            MemorySlotBlockEntity memory = null;
+            for (var part : parts) {
+                if (!level.isLoaded(part)) throw new IOException("E_FACTORY_OFFLINE");
+                var member = level.getBlockEntity(part);
+                if (member instanceof FactoryDriveBlockEntity d) drive = d;
+                if (member instanceof MemorySlotBlockEntity slot) memory = slot;
+            }
+            if (drive != null && memory != null) return new LoomMachine(head, router, drive, memory);
         }
         throw new IOException("E_FACTORY_OFFLINE");
     }
@@ -74,23 +94,19 @@ public record LoomMachine(FactoryControllerPanelBlockEntity panel, FactoryRouter
     }
 
     public int memory() {
-        var slot = memorySlot();
-        return slot == null ? 0 : (int)Math.min(Integer.MAX_VALUE, slot.capacityBytes());
+        return memorySlot.totalBytes();
     }
 
-    MemorySlotBlockEntity memorySlot() {
-        var shape=panel.shape();
-        for (var part : FactoryPattern.parts(shape.origin(),shape.rotation())) {
-            if (router.getLevel().getBlockEntity(part) instanceof MemorySlotBlockEntity slot)
-                return slot;
-        }
-        return null;
+    public int usedMemory() {
+        var hw = status();
+        if (!hw.powered()) return 0;
+        int reserved = com.covalent.ifn.factory.FactoryNumbers.MEMORY_BASE_USED;
+        if (hw.ready()) reserved += router.hardware().shellBytes() + ScriptJobs.reservedBytes(this) + router.loom().reservedBytes(this);
+        return Math.min(hw.memory(), reserved);
     }
 
-    public LoomCompute.Policy computePolicy() throws IOException {
-        var config = mount("/os/etc/compute.json");
-        return LoomCompute.Policy.parse(config.volume().read(config.name()));
-    }
+    public LoomHardware.Status status() { return router.hardware().status(this); }
+    public LoomHardware.Compute compute() { return router.hardware().compute(this); }
 
     public appeng.api.networking.IGrid mainGrid() {
         if (!router.getMainNode().isActive()) return null;

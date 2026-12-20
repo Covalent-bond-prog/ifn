@@ -109,7 +109,8 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
         if (--cooldown > 0) {
             return;
         }
-        cooldown = FactoryMultiblock.REFRESH_INTERVAL;
+        int interval = FactoryMultiblock.REFRESH_INTERVAL;
+        cooldown = interval - Math.floorMod(level.getGameTime() + worldPosition.hashCode(), interval);
         FactoryMultiblock.refresh(level, worldPosition);
         if (master && formed) bus();
     }

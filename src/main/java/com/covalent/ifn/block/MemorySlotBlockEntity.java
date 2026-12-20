@@ -105,9 +105,24 @@ public class MemorySlotBlockEntity extends AEBaseInvBlockEntity implements IFact
         return "-";
     }
 
+    public int totalBytes() {
+        return Math.toIntExact(FactoryNumbers.ONBOARD_BYTES + capacityBytes());
+    }
+
     public long usedBytes() {
-        long capacity = capacityBytes();
-        return capacity <= 0 ? 0L : Math.min(FactoryNumbers.MEMORY_BASE_USED, capacity);
+        if (level == null || level.isClientSide) return 0;
+        var panel = com.covalent.ifn.factory.FactoryMultiblock.masterPanel(level, getBlockPos());
+        if (panel == null || panel.shape() == null) return 0;
+        var shape = panel.shape();
+        for (var part : com.covalent.ifn.factory.FactoryPattern.parts(shape.origin(), shape.rotation())) {
+            if (level.isLoaded(part) && level.getBlockEntity(part) instanceof FactoryRouterBlockEntity router) {
+                try {
+                    var machine = com.covalent.ifn.loom.LoomMachine.at(router);
+                    return machine.memorySlot() == this ? machine.usedMemory() : 0;
+                } catch (java.io.IOException offline) { return 0; }
+            }
+        }
+        return 0;
     }
 
     @Override

@@ -44,6 +44,8 @@ public class FactoryRouterBlockEntity extends AENetworkedBlockEntity
     }
     private final com.covalent.ifn.loom.LoomProvider loom=new com.covalent.ifn.loom.LoomProvider(this);
     public com.covalent.ifn.loom.LoomProvider loom() { return loom; }
+    private final com.covalent.ifn.loom.LoomHardware hardware = new com.covalent.ifn.loom.LoomHardware();
+    public com.covalent.ifn.loom.LoomHardware hardware() { return hardware; }
     private final com.covalent.ifn.loom.ScriptNetworkConfig scriptNetwork=new com.covalent.ifn.loom.ScriptNetworkConfig();
     public com.covalent.ifn.loom.ScriptNetworkConfig scriptNetwork(){return scriptNetwork;}
 
@@ -63,9 +65,9 @@ public class FactoryRouterBlockEntity extends AENetworkedBlockEntity
         config.readFromNBT(tag.getCompound("terminalSettings"),registry);
     }
     @Override
-    public void onChunkUnloaded() { loom.detach(); super.onChunkUnloaded(); }
+    public void onChunkUnloaded() { hardware.clear(); loom.detach(); super.onChunkUnloaded(); }
     @Override
-    public void setRemoved() { loom.detach(); super.setRemoved(); }
+    public void setRemoved() { hardware.clear(); loom.detach(); super.setRemoved(); }
     @Override
     public void addAdditionalDrops(Level world,BlockPos pos,java.util.List<ItemStack> drops) {
         super.addAdditionalDrops(world,pos,drops); loom.drops(drops);

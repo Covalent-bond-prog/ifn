@@ -1,4 +1,8 @@
 help
+cpuinfo
+meminfo
+err IFN-1101
+reboot (retry boot checks)
 mpm index
 mpm list
 mpm tools

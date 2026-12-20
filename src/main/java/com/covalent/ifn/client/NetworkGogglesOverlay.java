@@ -261,6 +261,11 @@ public final class NetworkGogglesOverlay {
     }
 
     private static void factoryRows(CompoundTag data, List<Row> rows, boolean details) {
+        String code = data.getString("fcode");
+        if (!code.isEmpty()) rows.add(Row.text(label(data.getBoolean("foff") ? "loom_off" : "maintenance"), code));
+        long cpu = data.getLong("fcpu"), external = data.getLong("fexternal");
+        rows.add(Row.text(com.covalent.ifn.factory.FactoryNumbers.BOARD_CPU, (cpu - external) + " + " + external + " = " + cpu + " CU/t"));
+        if (data.contains("fcpuIssue")) rows.add(Row.text("CPU", data.getString("fcpuIssue")));
         long memoryTotal = data.getLong("fmemTotal");
         long memoryUsed = data.getLong("fmemUsed");
         if (memoryTotal > 0L) {
@@ -286,6 +291,7 @@ public final class NetworkGogglesOverlay {
         String lan = data.getString("flan");
         if (details) {
             rows.add(Row.text("LAN", lan.isEmpty() ? label("unset") : lan));
+            rows.add(Row.text(label("ram_parts"), "1 KiB + " + GogglesPanel.bytes(Math.max(0, memoryTotal - com.covalent.ifn.factory.FactoryNumbers.ONBOARD_BYTES))));
             rows.add(Row.text("IO", data.getInt("fio") + " /tick"));
         }
 

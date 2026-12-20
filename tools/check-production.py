@@ -43,6 +43,10 @@ def check(mods):
             steps = recipe["steps"]
             inputs = [f"ifn:sequence_{tier}"] + [s["item"] for s in steps]
             output = recipe["output"]["item"]
+            board = {"ifn:memory_slot": "ifn:memory_card_1k",
+                     "ifn:factory_controller_panel": "ae2:1k_crafting_storage"}.get(output)
+            if board:
+                assert sum(s.get("count", 1) for s in steps if s["item"] == board) == 1, path
             if output == "ifn:rubber_duck":
                 assert tier == "fluix" and len(steps) == 128, path
                 assert {LABELS.get(s["face"], s["face"]) for s in steps} == set(range(1, 7)), path

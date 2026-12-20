@@ -17,6 +17,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.io.IOException;
+import static com.covalent.ifn.factory.FactoryNumbers.MEMORY_BASE_USED;
 import java.util.*;
 import java.util.concurrent.*;
 
@@ -42,12 +43,25 @@ public final class ScriptJobs {
         T run(LoomMachine m) throws IOException;
     }
 
+    static int nextQuantum(int grant) {
+        return Math.clamp(grant * 2, 8, 256);
+    }
+
+    public static int reservedBytes(LoomMachine m) {
+        var group = servers.get(m.router().getLevel().getServer());
+        if (group == null) return 0;
+        int bytes = 0;
+        for (var job : group.jobs.values()) {
+            if (!job.finished && !job.stopped && job.machine.equals(m.panel().machine())) bytes += job.capacity;
+        }
+        return bytes;
+    }
+
     public static int start(
             LoomMachine m, String path, String source, UUID player, boolean privileged)
             throws IOException {
         var group = on(m);
-        if (FactoryDiskItem.id(m.drive().getInternalInventory().getStackInSlot(0)) == null)
-            throw new IOException("E_NO_BOOT_VOLUME");
+        m.status().requireReady();
         var active =
                 group.jobs.values().stream()
                         .filter(j -> j.machine.equals(m.panel().machine()) && !j.finished)
@@ -55,7 +69,7 @@ public final class ScriptJobs {
         if (active.size() >= 8
                 || group.jobs.values().stream().filter(j -> !j.finished).count() >= 128)
             throw new IOException("E_JOB_LIMIT");
-        int remaining = m.memory() - 640 - active.stream().mapToInt(j -> j.capacity).sum();
+        int remaining = m.memory() - m.usedMemory();
         if (remaining < 384) throw new IOException("E_NO_MEMORY");
         LoomScript code;
         try {
@@ -112,7 +126,7 @@ public final class ScriptJobs {
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post event) {
         var group = servers.get(event.getServer());
-        if (group == null) return;
+        if (group == null || group.jobs.isEmpty()) return;
         int now = event.getServer().getTickCount();
         group.rpc.tick(now);
         var history = new HashMap<UUID, Integer>();
@@ -127,11 +141,29 @@ public final class ScriptJobs {
                 if (history.merge(j.machine, 1, Integer::sum) > 8
                         || (long) now - j.lastSeen > 12000) group.jobs.remove(j.id);
             }
-        if (ordered.isEmpty()) return;
-        Collections.rotate(ordered, Math.floorMod(now, ordered.size()));
-        Map<UUID, Integer> reserved = new HashMap<>();
-        for (var j : ordered) if (!j.finished) reserved.merge(j.machine, j.capacity, Integer::sum);
-        for (var j : ordered) if (!j.finished) j.tick(now, reserved.get(j.machine));
+
+        var queues = new LinkedHashMap<UUID, MachineQueue>();
+        for (var job : group.jobs.values()) if (!job.finished && !job.stopped) {
+            var queue = queues.computeIfAbsent(job.machine, ignored -> new MachineQueue());
+            if (job.prepare(now, queue.reserved)) {
+                queue.reserved += job.capacity;
+                queue.workers.add(job);
+            }
+        }
+        if (queues.isEmpty()) return;
+        var factories = new ArrayList<>(queues.values());
+        Collections.rotate(factories, Math.floorMod(now, factories.size()));
+        for (var queue : factories) {
+            var workers = queue.workers;
+            if (workers.isEmpty()) continue;
+            Collections.rotate(workers, Math.floorMod(now, workers.size()));
+            for (var job : workers) if (!job.finished && !job.stopped) job.runSlice();
+        }
+    }
+
+    private static final class MachineQueue {
+        final List<Job> workers = new ArrayList<>(2);
+        int reserved;
     }
 
     @SubscribeEvent
@@ -162,6 +194,8 @@ public final class ScriptJobs {
         final Map<String, Obj> modules = new HashMap<>();
         final Set<String> loading = new HashSet<>();
         volatile Task<?> task;
+        volatile CompletableFuture<Integer> refill;
+        int quantum = 8;
         int credit, allocated, lastSeen;
 
         Job(
@@ -250,10 +284,10 @@ public final class ScriptJobs {
                 if (!stopped) state = "STOP";
             } catch (StackOverflowError e) {
                 state = "FAILED";
-                print("E_STACK_OVERFLOW");
+                print(LoomFault.tagged("E_STACK_OVERFLOW"));
             } catch (RuntimeException e) {
                 state = "FAILED";
-                print(e.getMessage() == null ? "E_SCRIPT" : e.getMessage());
+                print(LoomFault.tagged(e.getMessage() == null ? "E_SCRIPT" : e.getMessage()));
             } finally {
                 handlers.clear();
                 modules.clear();
@@ -266,7 +300,12 @@ public final class ScriptJobs {
 
         public void step() {
             if (stopped) throw new Stopped();
-            if (credit <= 0) credit = world(8, m -> 8);
+            if (credit <= 0) {
+                var request = new CompletableFuture<Integer>();
+                refill = request;
+                credit = await(request);
+                quantum = nextQuantum(credit);
+            }
             credit--;
         }
 
@@ -347,7 +386,7 @@ public final class ScriptJobs {
         }
 
         void stop(String why) {
-            if (finished) return;
+            if (finished || stopped) return;
             stopped = true;
             state = "STOP";
             print(why);
@@ -372,53 +411,63 @@ public final class ScriptJobs {
         }
 
         <T> T world(int cost, Action<T> code) {
+            quantum = 8;
             var t = new Task<>(code, new CompletableFuture<T>(), cost);
             task = t;
             return await(t.result);
         }
 
         int paid;
-        private List<LoomCompute.Source> sources = List.of();
-        private int nextScan;
-        private appeng.api.networking.IGrid computeGrid;
+        private LoomMachine prepared;
 
-        void tick(int now, int reserved) {
+        boolean prepare(int now, int reserved) {
             lastSeen = now;
-            var t = task;
-            if (t == null && now % 20 != 0) return;
+            prepared = null;
             try {
                 if (router.isRemoved() || !router.getLevel().isLoaded(router.getBlockPos()))
                     throw new IOException("E_FACTORY_OFFLINE");
                 var m = LoomMachine.at(router);
-                if (!machine.equals(m.panel().machine())
-                        || !Objects.equals(
-                                disk,
-                                FactoryDiskItem.id(
-                                        m.drive().getInternalInventory().getStackInSlot(0))))
+                var hw = m.status();
+                hw.requireReady();
+                if (!machine.equals(m.panel().machine()) || !Objects.equals(disk, hw.disk()))
                     throw new IOException("E_FACTORY_CHANGED");
-                if (m.memory() < reserved + 640) throw new IOException("E_NO_MEMORY");
-                if (t == null) return;
-                var grid = m.mainGrid();
-                if (now >= nextScan || grid != computeGrid) {
-                    computeGrid = grid;
-                    sources = LoomCompute.discover(grid).select(m.computePolicy());
-                    nextScan = now + 10;
-                }
-                paid += LoomBudget.spend(router.getLevel().getServer(), sources, t.cost - paid);
-                if (paid < t.cost) {
+                if (hw.memory() < MEMORY_BASE_USED + router.hardware().shellBytes() + router.loom().reservedBytes(m) + reserved + capacity)
+                    throw new IOException("E_NO_MEMORY");
+                prepared = m;
+                return true;
+            } catch (IOException | RuntimeException ex) {
+                stop(LoomFault.tagged(ex.getMessage()));
+                return false;
+            }
+        }
+
+        void runSlice() {
+            var t = task;
+            var m = prepared;
+            prepared = null;
+            var request = refill;
+            if (m == null || t == null && request == null) return;
+            try {
+
+                int demand = request != null ? quantum : t.cost - paid;
+                paid += LoomBudget.spend(router.getLevel().getServer(), m.compute().selected(), demand);
+                if (request != null ? paid == 0 : paid < t.cost) {
                     state = "WAIT_COMPUTE";
                     return;
                 }
+                int granted = paid;
                 paid = 0;
+                refill = null;
                 task = null;
                 state = "RUN";
                 if (!startedExecution) {
                     startedExecution = true;
                     com.covalent.ifn.IfnAdvancement.COFFEE_LOGIC.award(router.getLevel().getServer().getPlayerList().getPlayer(owner));
                 }
-                execute(t, m);
-            } catch (IOException | RuntimeException e) {
-                stop(e.getMessage() == null ? "E_FACTORY" : e.getMessage());
+                if (request != null) request.complete(granted);
+                else execute(t, m);
+            } catch (RuntimeException e) {
+                stop(LoomFault.tagged(e.getMessage()));
             }
         }
 
