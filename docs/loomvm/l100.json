@@ -1,0 +1,68 @@
+{
+  "profile": "L100",
+  "draft": "0.1",
+  "board": {
+    "onboardCuPerTick": 2,
+    "onboardBytes": 1024,
+    "bootBytes": 2048,
+    "kernelBytes": 384,
+    "serviceBytes": 256,
+    "slots": 4,
+    "cardKiB": [1, 4, 16, 64, 256],
+    "maxJobs": 8,
+    "maxServerJobs": 128
+  },
+  "cpu": {
+    "cores": 1,
+    "registers": 16,
+    "registerBits": 64,
+    "addressBits": 32,
+    "endian": "little",
+    "wordBytes": 4,
+    "contextBytes": 128,
+    "maxQuantum": 256,
+    "cuPerAttempt": 1
+  },
+  "image": {
+    "magic": "LVM1",
+    "revision": 1,
+    "headerBytes": 16,
+    "maxTextBytes": 16384,
+    "maxCodeBytes": 12272
+  },
+  "opcodes": {
+    "00": ["NOP", "Z"],    "01": ["ADDI", "I"],
+    "02": ["ADD", "R"],    "03": ["SUB", "R"],
+    "04": ["MUL", "R"],    "05": ["DIV", "R"],
+    "06": ["REM", "R"],    "07": ["SLT", "R"],
+    "08": ["SLTU", "R"],   "09": ["AND", "R"],
+    "0a": ["OR", "R"],     "0b": ["XOR", "R"],
+    "0c": ["SHL", "R"],    "0d": ["SHR", "R"],
+    "0e": ["SAR", "R"],
+    "10": ["LBU", "I"],    "11": ["LHU", "I"],
+    "12": ["LWU", "I"],    "13": ["LD", "I"],
+    "14": ["SB", "I"],     "15": ["SH", "I"],
+    "16": ["SW", "I"],     "17": ["SD", "I"],
+    "20": ["BEQ", "I"],    "21": ["BNE", "I"],
+    "22": ["JAL", "J"],    "23": ["JALR", "I"],
+    "30": ["SVC", "T"],    "31": ["YIELD", "Z"],
+    "32": ["RUN", "Z"],    "33": ["WAIT", "Z"],
+    "34": ["HOST", "T"]
+  },
+  "faults": {
+    "FETCH": 1, "ILLEGAL": 2, "PRIV": 3,
+    "DIV_ZERO": 4, "BOUNDS": 5, "ALIGN": 6
+  },
+  "returns": {"SVC": 1, "YIELD": 2, "QUANTUM": 3, "IRQ": 4, "FAULT": 5, "UNAVAILABLE": 6},
+  "irq": {"TIMER": 1, "COMPLETION": 2, "HARDWARE": 4, "TASK": 8},
+  "device": {
+    "maxTickets": 8, "maxPayloadBytes": 256,
+    "console": {"id": 1, "write": 1, "cu": 4},
+    "board": {"id": 2, "query": 1, "cu": 4}
+  },
+  "status": {
+    "OK": 0, "BAD_CALL": 1, "INVALID": 2, "STALE": 3, "AGAIN": 4,
+    "TOO_SMALL": 5, "DENIED": 6, "NO_DEVICE": 7, "IO_ERROR": 8
+  },
+  "host": {"INFO": 0, "NEXT": 1, "ARM": 2, "ACK": 3, "DROP": 4, "SUBMIT": 5, "COLLECT": 6}
+}
