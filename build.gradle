@@ -68,6 +68,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
     into "build/generated/sources/modMetadata"
 }
 sourceSets.main.resources.srcDir generateModMetadata
+sourceSets.main.java.srcDir 'src/loomMpm/java'
 neoForge.ideSyncTask generateModMetadata
 
 tasks.named('jar') {
@@ -85,6 +86,9 @@ if (providers.gradleProperty('loomGameTest').isPresent()) {
     }
     dependencies {
         loomGameTestRuntimeOnly files('libs/ae2-19.2.18.jar', 'libs/guideme-21.1.19.jar')
+        if (providers.gradleProperty('loomMpmMods').isPresent()) {
+            loomGameTestRuntimeOnly fileTree(providers.gradleProperty('loomMpmMods').get()) { include '**/*.jar' }
+        }
     }
     neoForge.mods.named(mod_id) { sourceSet(sourceSets.loomGameTest) }
     neoForge.runs.create('loomServer') {
@@ -115,6 +119,7 @@ tasks.named('check') { dependsOn checkLoomScript }
 
 sourceSets.create('loomGuest') {
     java.srcDir 'experiments/loomvm/java'
+    java.srcDir 'src/loomMpm/java'
     resources {
         srcDir 'experiments/loomvm'
         include 'stdlib/*.asm', 'toolchain/*.ls'
@@ -143,6 +148,7 @@ tasks.register('runLoomTerminal', JavaExec) {
     dependsOn assembleLoomKernel
     classpath = sourceSets.loomGuest.runtimeClasspath
     mainClass = 'GuestTerminal'
+    systemProperty 'loomRam', providers.gradleProperty('loomRam').getOrElse('2048')
     standardInput = System.in
     args guestDisk.get().asFile, providers.gradleProperty('loomCu').getOrElse('2')
     def source = providers.gradleProperty('loomSource')
@@ -217,6 +223,7 @@ if (providers.gradleProperty('loomGuestGameTest').isPresent()) {
     }
     tasks.named('processLoomGuestGameTestResources') {
         dependsOn checkLoomBootstrap
+        into('stdlib') { from('experiments/loomvm/stdlib') { include '*.asm' } }
         into('loom-guest-test') {
             from(guestDisk) { include 'os/kernel.lvm' }
             from(loomBootstrap) { include 'lsc-3.exl' }
@@ -225,6 +232,9 @@ if (providers.gradleProperty('loomGuestGameTest').isPresent()) {
     }
     dependencies {
         loomGuestGameTestRuntimeOnly files('libs/ae2-19.2.18.jar', 'libs/guideme-21.1.19.jar')
+        if (providers.gradleProperty('loomMpmMods').isPresent()) {
+            loomGuestGameTestRuntimeOnly fileTree(providers.gradleProperty('loomMpmMods').get()) { include '**/*.jar' }
+        }
     }
     neoForge.mods.named(mod_id) { sourceSet(sourceSets.loomGuestGameTest) }
     neoForge.runs.create('loomGuestServer') {

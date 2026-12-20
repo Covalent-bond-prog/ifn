@@ -1,3 +1,4 @@
+import com.covalent.ifn.loom.mpm.GitHistory;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -13,7 +14,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-final class GuestDisk {
+final class GuestDisk implements GitHistory.Files {
+    final GuestMpm mpm;
     static final List<String> DEMOS = List.of("hello.ls", "demo.js", "move.sfm");
     private static final List<String> COMMAND_PATH = List.of("/os/bin", "/bin");
     private static final Set<String> NEED_ARGUMENTS = Set.of("cat", "run", "kill", "send", "js", "sfm",
@@ -33,7 +35,7 @@ final class GuestDisk {
     private long version;
 
     private GuestDisk(GuestDisk disk) {
-        this(disk.development);
+        this(disk.development, disk.mpm);
         files.putAll(disk.files);
         listings.putAll(disk.listings);
     }
@@ -43,10 +45,11 @@ final class GuestDisk {
     boolean development() { return development; }
 
     static GuestDisk development(Map<String, String> boot, Map<String, String> data) {
-        return new GuestDisk(boot, data, true);
+        return new GuestDisk(boot, data, true, GuestMpm.LOCAL);
     }
 
-    private GuestDisk(boolean development) {
+    private GuestDisk(boolean development, GuestMpm mpm) {
+        this.mpm = mpm;
         this.development = development;
         fileLimit = development ? DEVELOPMENT_LIMIT : LIMIT;
         volumeLimit = development ? 1 << 20 : 65_536;
@@ -113,11 +116,11 @@ final class GuestDisk {
     }
 
     GuestDisk(Map<String, String> boot, Map<String, String> data) {
-        this(boot, data, false);
+        this(boot, data, false, GuestMpm.LOCAL);
     }
 
-    private GuestDisk(Map<String, String> boot, Map<String, String> data, boolean development) {
-        this(development);
+    GuestDisk(Map<String, String> boot, Map<String, String> data, boolean development, GuestMpm mpm) {
+        this(development, mpm);
         var directories = new HashMap<String, TreeSet<String>>();
         directories.put("/", new TreeSet<>());
         if (development) {
@@ -132,6 +135,7 @@ final class GuestDisk {
             add(data, "/data", directories);
         }
         add(boot, "", directories);
+        add(mpm.descriptors(), "", directories);
         for (var dir : directories.entrySet()) {
             byte[] list = String.join("\n", dir.getValue()).getBytes(StandardCharsets.UTF_8);
             if (list.length > fileLimit) throw new IllegalArgumentException("E_FILE_SIZE");
@@ -194,6 +198,7 @@ final class GuestDisk {
 
     private byte[] lookup(int op, String path) {
         validate(path);
+        path = mpm.resolve(path);
         byte[] content = (op == 1 ? listings : files).get(path);
         if (content == null) {
             if (files.containsKey(path)) throw new IllegalArgumentException("E_NOTDIR");
@@ -263,6 +268,19 @@ final class GuestDisk {
                 || listings.containsKey(path) || files.containsKey(path) && !temporary.contains(path))
             throw new IllegalArgumentException("E_READONLY");
         if (!listings.containsKey(parent)) throw new IllegalArgumentException("E_NOENT");
+    }
+
+    @Override public boolean directory(String path) { return path.equals("/home") && listings.containsKey(path); }
+
+    @Override public String read(String path) {
+        return files.containsKey(path) ? source(path) : null;
+    }
+
+    @Override public void save(String path, String value) throws IOException {
+        try {
+            checkTarget(path, "/home");
+            store(path, value.getBytes(StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException invalid) { throw new IOException(invalid.getMessage()); }
     }
 
     private void store(String path, byte[] content) {
@@ -406,8 +424,15 @@ final class GuestDisk {
     byte[] page(int op, byte[] request) {
         try {
             if (request.length < 3 || (op != 1 && op != 2)) throw new IllegalArgumentException("E_PATH");
+            return page(lookup(op, utf8(request, 2)), request);
+        } catch (IllegalArgumentException e) {
+            return ((char) 2 + e.getMessage()).getBytes(StandardCharsets.UTF_8);
+        }
+    }
+
+    static byte[] page(byte[] content, byte[] request) {
+        try {
             int start = (request[0] & 255) | (request[1] & 255) << 8;
-            byte[] content = lookup(op, utf8(request, 2));
             if (content.length > 65_535) throw new IllegalArgumentException("E_FILE_SIZE");
             if (start > content.length || (start < content.length && (content[start] & 192) == 128))
                 throw new IllegalArgumentException("E_OFFSET");

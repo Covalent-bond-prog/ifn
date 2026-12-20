@@ -111,7 +111,8 @@ final class LoomCompiler implements LoomTree {
                 unit.unique(imp.name());
                 if (disk == null) throw LoomTree.error(imp.line(), "import needs guest volume");
                 String file = imp.path();
-                if (!file.endsWith(".ls")) file += ".ls";
+                if (file.startsWith("@")) file = "/os/lib/mpm/" + file + ".mpm";
+                if (!file.endsWith(".ls") && !(file.startsWith("/os/lib/mpm/") && file.endsWith(".mpm"))) file += ".ls";
                 if (!file.startsWith("/")) file = path.substring(0, path.lastIndexOf('/') + 1) + file;
                 Unit dependency = modules.get(file);
                 if (dependency == null) dependency = module(main, file, disk.source(file));
@@ -774,6 +775,13 @@ final class LoomCompiler implements LoomTree {
             } else if (c.target() instanceof Field f) {
                 if (f.base() instanceof Name name && name.id().equals("vm")) return memory(c, f.name(), r);
                 if (f.base() instanceof Name name && name.id().equals("fs")) return file(c, f.name(), r);
+                if (f.base() instanceof Name name && name.id().equals("mpm") && f.name().equals("call")) {
+                    int count = c.arguments().size();
+                    if (count < 1 || count > 5) throw LoomTree.error(c.line(), "argument count");
+                    var types = new Type[count];
+                    java.util.Arrays.fill(types, TEXT);
+                    return builtin(c, "mpm_call" + (count - 1), r, TEXT, types);
+                }
                 if (f.base() instanceof Name name && name.id().equals("text")) return text(c, f.name(), r);
                 if (f.base() instanceof Name n && f.name().equals("new")) {
                     if (n.id().equals("vec")) return builtin(c, "vec_new", r, VEC, INT);

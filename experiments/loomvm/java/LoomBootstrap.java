@@ -219,9 +219,18 @@ public final class LoomBootstrap {
     private void independent(String compiler) throws IOException {
         String first = compile("sample-42", compiler, "return 6 * 7;\n", GRANT);
         String second = compile("sample-48", compiler, "return 6 * 8;\n", GRANT);
+        String report = compile("mpm-html", compiler, """
+                import "/os/lib/mpm/html.mpm" as html;
+                import "@1" as git;
+                git.init("/home");
+                if (html.heading("A&B") != "<h1>A&amp;B</h1>") { return 1; }
+                try { html.row("invalid"); } catch (e) { return 42; }
+                return 2;
+                """, GRANT);
         try (var detached = new ToolchainMachine(kernel, Map.of(), Map.of(), GRANT)) {
             execute(detached, first, 42);
             execute(detached, second, 48);
+            execute(detached, report, 42);
         }
         String prepare = compile("rollback-helper", compiler, PREPARE, GRANT);
         require(prepare.length() > second.length(), "Volume test requires replacement growth");

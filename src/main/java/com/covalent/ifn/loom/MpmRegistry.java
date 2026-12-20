@@ -1,6 +1,8 @@
 package com.covalent.ifn.loom;
 
 import com.covalent.ifn.api.mpm.*;
+import com.covalent.ifn.loom.mpm.GitHistory;
+import com.covalent.ifn.loom.mpm.MpmCatalog;
 import com.google.gson.Gson;
 import java.io.IOException;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -109,24 +111,7 @@ public final class MpmRegistry {
     }
 
     public static List<String> arguments(String text) throws IOException {
-        var result = new ArrayList<String>();
-        var word = new StringBuilder();
-        char quote = 0;
-        boolean started = false;
-        for (char c : text.toCharArray()) {
-            if (quote != 0) {
-                if (c == quote) quote = 0;
-                else word.append(c);
-            } else if (c == '"' || c == '\'') {
-                quote = c;
-                started = true;
-            } else if (Character.isWhitespace(c)) {
-                if (started) { result.add(word.toString()); word.setLength(0); started = false; }
-            } else { word.append(c); started = true; }
-        }
-        if (quote != 0) throw new IOException("E_MPM_QUOTE");
-        if (started) result.add(word.toString());
-        return List.copyOf(result);
+        return MpmCatalog.arguments(text);
     }
 
     public String summary(String id, net.minecraft.world.entity.player.Player viewer) {
@@ -172,6 +157,10 @@ public final class MpmRegistry {
 
     public static Object invoke(MpmPackage.Function f, boolean root, MpmPackage.Context context, List<String> args) throws IOException {
         if (f.rootOnly() && !root) throw new IOException("E_PERM");
+        return invokeAuthorized(f, context, args);
+    }
+
+    private static Object invokeAuthorized(MpmPackage.Function f, MpmPackage.Context context, List<String> args) throws IOException {
         if (args.size() != f.arity()) throw new IOException("E_ARITY " + localized(null, f.help()));
         try {
             Object result = f.handler().invoke(context, List.copyOf(args));
@@ -183,8 +172,47 @@ public final class MpmRegistry {
         }
     }
 
+    public MpmCatalog guest(LoomMachine machine, UUID player) throws IOException {
+        var status = machine.status();
+        status.requireReady();
+        var boot = status.disk();
+        var identity = machine.panel().machine();
+        var viewer = machine.router().getLevel().getServer().getPlayerList().getPlayer(player);
+        MpmCatalog.Access access = rootRequired -> {
+            var level = machine.router().getLevel();
+            if (level == null || level.getServer() == null || !level.getServer().isSameThread()
+                    || current() != this || machine.router().isRemoved()) throw new IOException("E_FACTORY_OFFLINE");
+            var live = LoomMachine.at(machine.router());
+            var now = live.status();
+            now.requireReady();
+            if (!live.equals(machine) || !Objects.equals(identity, live.panel().machine())
+                    || !Objects.equals(boot, now.disk())) throw new IOException("E_FACTORY_CHANGED");
+            if (rootRequired && !live.canWrite(player)) throw new IOException("E_PERM");
+        };
+        var libraries = new ArrayList<MpmCatalog.Library>();
+        for (var pkg : packages.values()) {
+            var functions = new ArrayList<MpmCatalog.Export>();
+            for (var f : pkg.functions()) {
+                functions.add(new MpmCatalog.Export(f.name(), localized(viewer, f.help()), f.arity(), f.cost(),
+                        f.rootOnly(), f.shellTool(), (disk, args) -> {
+                            if (pkg.id().equals("git") && !args.isEmpty() && (args.getFirst().equals("/home")
+                                    || args.getFirst().startsWith("/home/"))) return GitHistory.run(disk, f.name(), args);
+                            return LoomScript.display(invokeAuthorized(f, context(machine), args));
+                        }));
+            }
+            libraries.add(new MpmCatalog.Library(pkg.id(), pkg.version(), localized(viewer, pkg.description()),
+                    pkg.environment(), functions));
+        }
+        return new MpmCatalog(libraries, access);
+    }
+
     public static MpmPackage.Context context(LoomMachine machine) {
-        return address -> {
+        return new MachineContext(machine);
+    }
+
+    record MachineContext(LoomMachine machine) implements MpmPackage.Context {
+        @Override
+        public BlockEntity device(String address) throws IOException {
             int ip = LoomPing.ipv4(address);
             var level = machine.router().getLevel();
             var bus = machine.panel().bus();
@@ -197,6 +225,6 @@ public final class MpmRegistry {
             }
             if (found == null) throw new IOException("E_NO_DEVICE");
             return found;
-        };
+        }
     }
 }

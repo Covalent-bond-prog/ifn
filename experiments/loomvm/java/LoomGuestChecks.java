@@ -173,6 +173,7 @@ public final class LoomGuestChecks {
         LoomCollectionChecks.check();
         LoomSeedChecks.check();
         GuestFileChecks.check(GuestDisk.mount(Path.of(args[0])));
+        GuestMpmChecks.check(GuestDisk.mount(Path.of(args[0])));
         GuestAssemblerChecks.run(Path.of(args[0]), Path.of("experiments/loomvm/toolchain"));
         var test = new LoomGuestChecks(Path.of(args[0]));
         for (int grant = 1; grant <= 256; grant++) test.startup(grant);

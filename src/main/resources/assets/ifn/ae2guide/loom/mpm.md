@@ -18,6 +18,52 @@ Run `mpm index` in a local or SSH shell. Numbers follow the sorted package IDs f
 
 Use `env` to list variables and `env get NAME` to read one. Root can persist custom variables with `env set NAME value` and remove them with `env unset NAME`. Names are case-sensitive. Try `$MPM index` to call the built-in executable by variable, or `import "@1" as reactor;` to use the current index interactively.
 
+## Save a shift report as HTML
+
+The `html` library creates text you can save. Connect a [file storage controller](../factory/dfs.md) to the local factory cable. Use `devices` to find its address, replace the IP below and run the script as root.
+
+<ifn:CodeBlock label="LoomScript">
+
+```ls
+import "/os/lib/mpm/html.mpm" as html;
+import "/os/lib/mpm/dfs.mpm" as dfs;
+let ip = "192.168.0.7";
+let body = html.heading("A & B") + html.paragraph("OK");
+dfs.write(ip, "/shift.html", html.page("Shift", body));
+print dfs.read(ip, "/shift.html");
+```
+
+</ifn:CodeBlock>
+
+The heading escapes `&` as `&amp;`. Use `paragraph`, `header` and `cell` for other escaped text. Pass cells to `row` and rows to `table`. The `page` function accepts supported fragments only. It does not run scripts or open a browser. HTML results can occupy up to 8 KiB. A single DFS file holds up to 4 KiB.
+
+## Keep versions of a script
+
+Save a file named `demo.ls` in `/jobs`, then run these commands as root. Initialize each directory only once.
+
+<ifn:CodeBlock label="LoomShell">
+
+```text
+git.init /jobs
+git.commit /jobs/demo.ls "Before shift change"
+git.status /jobs/demo.ls
+git.log /jobs
+git.show /jobs/demo.ls HEAD
+```
+
+</ifn:CodeBlock>
+
+After another edit and commit, use `git.show /jobs/demo.ls HEAD~1` to view the previous revision. Use `git.restore /jobs/demo.ls HEAD~1` to restore it. Restore refuses to overwrite changes that have never been saved in history. Each commit records one file. The directory’s `.loomgit` file uses space on that disk, up to 32 commits or 16 KiB. `git.export /jobs` returns a Git fast-import stream. Use a script for long results because the shell clips the display. History is local.
+
+## Read devices from other mods
+
+These queries are read-only and cost 4 CU each. With the matching mod installed, run `mpm info package_name` for details. Replace each IP with an address from `devices`.
+
+- Modular Routers provides `modular_routers.count 192.168.0.8` for the buffer count, `modules` for installed modules and `interval` for the cycle length.
+- Apothic Spawners provides `apoth_spawner.entity 192.168.0.9` for the next mob and `apoth_spawner.stat 192.168.0.9 spawn_count` for the spawn count.
+- Hostile Neural Networks provides `hostile_neural.runtime 192.168.0.10` for remaining simulation ticks or elapsed fabrication ticks. `hostile_neural.item 192.168.0.10 0` reads the first visible slot.
+- The experimental Thermal Expansion adapter reads exposed ports on a specific side. Try `thermal.energy 192.168.0.11 north` for energy or `thermal.amount 192.168.0.11 north 0` for the first tank.
+
 <ifn:WithMod id="mekanismgenerators">
 
 ## Built-in Mekanism fission reactor package
@@ -41,7 +87,7 @@ The target is in kelvin and the burn ceiling in mB/t. Every 10 ticks the control
 
 <ifn:CodeBlock label="LoomScript">
 
-```js
+```ls
 import "std/env" as env;
 import "/os/lib/mpm/mek_fission.mpm" as reactor;
 let ip = env.get("REACTOR");

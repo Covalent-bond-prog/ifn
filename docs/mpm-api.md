@@ -53,3 +53,25 @@ public final class ExampleTools {
 MPM builds its catalog from installed server mods. It mounts tool and library descriptors read-only on every boot volume, including existing volumes. Removing an addon and restarting removes its exports. Custom environment values stay on the boot disk. Index numbers follow sorted package IDs for the current mod set. Use `mpm import @1` to generate a stable declaration for a saved script. The standalone `run` interpreter executes these libraries. ME pattern-provider recipes use their own order callback instruction set.
 
 `context.device(ip)` resolves an addressed, loaded endpoint on the invoking factory's local bus at execution time. The addon validates its block entity type, machine state, valid parameter range and any additional machine-specific permissions. The first bundled example, `mek_fission`, adapts Mekanism Generators when present.
+
+## Bundled libraries
+
+Use `mpm index` to discover packages and `mpm info <name>` for arguments. All four optional monitors below are read-only. A query costs 4 CU. Addresses come from `devices` on the same factory bus. Inventory and tank indices start at zero.
+
+| Package | Availability | Functions |
+| --- | --- | --- |
+| `html` | Built in | `escape`, `heading`, `paragraph`, `header`, `cell`, `row`, `table`, `page`. Escaped text and restricted HTML fragments up to 8192 UTF-8 bytes, 4 CU per call. No browser or network access. |
+| `git` | Built in | `init`, `commit`, `restore` require root and 64 CU. `status`, `log`, `show`, `export` cost 16 CU. |
+| `dfs` | Factory | `id`, `status`, `capacity`, `used` cost 4 CU. `list` and `read` cost 8 CU. `write` and `remove` require root and 16 CU. Each local node stores 32 flat files, 4096 bytes per file and 16384 bytes total. |
+| `modular_routers` | Modular Routers | `item`, `count`, `full`, `modules`, `interval`, `batch`, `eco`, `redstone`, `energy`, `capacity` |
+| `apoth_spawner` | Apothic Spawners | `entity`, `delay`, `stat`. Try `apoth_spawner.stat 192.168.0.9 spawn_count`. Initial health is an integer percentage. |
+| `hostile_neural` | Hostile Neural Networks | `kind`, `slots`, `item`, `count`, `energy`, `capacity`, `runtime`, `redstone`. `failure` and `mode` require a simulation chamber. |
+| `thermal` | Experimental Thermal Expansion adapter | `type`, `active`, plus side-specific `energy`, `capacity`, `slots`, `item`, `count`, `tanks`, `fluid`, `amount`, `tank_capacity`. Tested with a NeoForge capability fixture only. |
+
+A repository is a virtual directory. Run `git.init /jobs` once and `git.commit /jobs/demo.ls "First run"` after saving a file. Each commit snapshots one file and retains previous versions of the others. Use `HEAD`, `HEAD~1` or a unique 7–40 digit hexadecimal ID with `show` or `restore`. Restore rejects unsaved changes. The `.loomgit` history uses the volume's ordinary space, with limits of 32 commits and 16 KiB. `export` returns a Git fast-import stream for `refs/heads/main`, also limited to 16 KiB. Use the script result for long exports because the production terminal clips long messages. There is no host process or remote repository access.
+
+## LoomOS K0
+
+[The K0 terminal](loomvm/guest.md) ships with `git` on the per-session `/home` overlay and `html`. In the game bridge, `MpmRegistry.guest(factory, playerId)` also binds the registered packages and the factory volumes. The server checks the machine, boot disk, registry and required permissions when payment completes. A compiler worker receives only a copy of the index and generated sources. Live handlers stay on the server thread. The normal game terminal still uses the Java scripting service.
+
+K0 mounts read-only LS wrappers under `/os/lib/mpm`. Imports bind to full package names during compilation. `mpm.call("package.function", ...)` accepts zero to four text arguments and returns text. Use `text.decimal(n)` for numbers passed into K0 calls and `text.number(s)` to parse numeric results. Shell tools can accept more arguments. For native calls, keep mutation receipts at or below 40 UTF-8 bytes so that the preflight reservation covers the complete result. A missing package, denied call or handler error raises `E_MPM` in LS. The shell displays the specific diagnostic.

@@ -16,6 +16,7 @@ loom:/$ help
 help | pwd | ls [/path] | cat /path | echo text | run /path | ps | kill PID | send PID [text] | meminfo | cpuinfo | exit
 write /path text | append /path text | lsc /path.ls -o /bin/file.exl | check /path | js /path.js | sfm /path.sfm | stock | step
 env | name or run name searches PATH for name.exl | run /path/name[.exl] | .ls 2 CU/instr | .exl 1 CU/instr
+mpm index | mpm list | mpm info name | mpm import name | mpm tools | name.tool [args] | env list | env get NAME
 loom:/$ env
 PATH=/os/bin:/bin
 loom:/$ ls /bin
@@ -83,11 +84,31 @@ PID 4 和 5 运行当时的源码。改写源码后，PID 5 返回 7。PID 6 至
 | 场景 | CPU | 设备 | 2 CU/t | 256 CU/t |
 | --- | ---: | ---: | ---: | ---: |
 | 通电到首次可交互 | 164 CU | 12 CU | 89 刻 | 5 刻 |
-| `run /bin/answer.lvm` 到返回 42 并回收分区 | 354 CU | 16 CU | 185 刻 | 5 刻 |
+| `run /bin/answer.lvm` 到返回 42 并回收分区 | 356 CU | 16 CU | 186 刻 | 5 刻 |
+
+### MPM 工具和库
+
+K0 独立终端内置 `git` 和 `html`。`mpm index` 按包名排序，`mpm list` 显示简介，`mpm info @1` 列出参数、CU 和权限，`mpm tools` 列出工具。用 `mpm import 包名` 生成不依赖编号的导入语句。`env list` 和 `env get NAME` 可查内置变量。K0 不持久化自定义变量。
+
+~~~text
+mpm index
+mpm import html
+$HTML__HEADING 'A & B'
+write /home/h.ls import "/os/lib/mpm/html.mpm" as h; print h.heading("A & B"); return 42;
+git.init /home
+git.commit /home/h.ls "First report"
+run /home/h.ls
+lsc /home/h.ls -o /bin/report.exl
+report
+~~~
+
+三次标题输出都是 `<h1>A &amp; B</h1>`。程序在后台时可输入 `step` 继续。独立终端的 `/home` 是本次会话的临时卷，退出时会丢弃提交和编辑。默认 2 KiB 主板只给首个进程 256 B 私有空间。拼接整页或读取长记录时，可给 `runLoomTerminal` 加 `-PloomRam=17408`，模拟 1 KiB 板载和一张 16 KiB 内存卡。参数单位为字节，允许 2048 至 1049600。该选项只改变普通终端 RAM。
+
+接入游戏时由工厂生成[可用包目录](../mpm-api.md)，设备按本厂 IP 寻址。当前通过 NeoForge GameTest 验证 K0 桥接，正式终端继续使用原有 Java 服务。设备包不会出现在未绑定工厂的独立终端中。
 
 ### 命令查找
 
-在终端中执行 `lsc /home/hello.ls -o /bin/greet.exl`，随后输入 `greet` 就能运行。`env` 显示固定的 `PATH=/os/bin:/bin`。直接输入命令时先匹配内置命令，再依次查找 `/os/bin/greet.exl` 和 `/bin/greet.exl`。`run greet` 跳过内置命令查找。命中损坏镜像会报错，避免悄悄改用另一份同名程序。
+在终端中执行 `lsc /home/hello.ls -o /bin/greet.exl`，随后输入 `greet` 就能运行。`env` 显示固定的 `PATH=/os/bin:/bin`。直接输入命令时先匹配内置命令和 MPM 工具，再依次查找 `/os/bin/greet.exl` 和 `/bin/greet.exl`。`run greet` 跳过内置命令和 MPM 工具。命中损坏镜像会报错，避免悄悄改用另一份同名程序。
 
 - 命令名可含字母、汉字、数字、短横线和下划线，可带小写 `.exl`。当前不接受位置参数，需要交互时用 `send` 发送标准输入。
 - `run /bin/greet` 优先使用指定的现有路径。末段没有扩展名且路径不存在时才补 `.exl`。旧 `.lvm` 和源码需写明后缀。`/data`、`/home` 和当前目录不会被自动搜索。
@@ -136,6 +157,7 @@ PID 4 和 5 运行当时的源码。改写源码后，PID 5 返回 7。PID 6 至
 | `SVC 4` 暂存 | 与读操作相同。首次从偏移 0 开始，同一 PID 只能顺序写一个路径 | 已接收的字节数 |
 | `SVC 5` 提交 | r1 指向同一路径。校验 UTF-8、容量、旧版本和可执行文件的 U 角色 | 0 |
 | `SVC 6` 放弃 | r1 指向同一路径，释放未提交的内容 | 0 |
+| `SVC 7` 调用 MPM | r1 函数全名，r2…r5 最多四个参数，r6 参数个数。名称和参数均为 LS 字符串指针。r7 指向空闲堆顶，r8 为可用空间上界 | 新字符串指针，空串为 0。−4 表示内存不足，−7 表示调用出错 |
 
 文件调用在 r1 返回负数时，−1 表示参数或路径有误，−2 表示找不到普通文件，−3 表示目标只读，−4 表示偏移或写事务不符，−5 表示容量不足，−6 表示编码或镜像无效，−7 表示目标已被其他任务替换。写入、提交失败或任务终止会清除该任务的暂存数据。读取只能看见已经提交的版本。LS 的 `fs` 封装还会先校验字节块边界。
 

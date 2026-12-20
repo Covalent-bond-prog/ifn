@@ -1,6 +1,7 @@
 package com.covalent.ifn.registry;
 
 import com.covalent.ifn.IfnMod;
+import com.covalent.ifn.block.DfsControllerBlockEntity;
 import com.covalent.ifn.block.FactoryCableBlockEntity;
 import com.covalent.ifn.block.DhcpBlockEntity;
 import com.covalent.ifn.block.FactoryControllerPanelBlockEntity;
@@ -36,6 +37,10 @@ public final class IfnBlockEntities {
 
     public static final Supplier<BlockEntityType<com.covalent.ifn.block.DnsServerBlockEntity>> NETWORK_DNS =
             BLOCK_ENTITIES.register("network_dns", () -> BlockEntityType.Builder.of(com.covalent.ifn.block.DnsServerBlockEntity::new,IfnBlocks.NETWORK_DNS.get()).build(null));
+
+    public static final Supplier<BlockEntityType<DfsControllerBlockEntity>> DFS_CONTROLLER =
+            BLOCK_ENTITIES.register("dfs_controller", () -> BlockEntityType.Builder
+                    .of(DfsControllerBlockEntity::new, IfnBlocks.DFS_CONTROLLER.get()).build(null));
 
     public static final Supplier<BlockEntityType<DhcpBlockEntity>> NETWORK_DHCP =
             BLOCK_ENTITIES.register("network_dhcp", () -> BlockEntityType.Builder

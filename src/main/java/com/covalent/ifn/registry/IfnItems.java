@@ -83,6 +83,7 @@ public final class IfnItems {
     public static final Supplier<Item> WIRELESS_CARD = track(ITEMS.register("wireless_network_card", com.covalent.ifn.item.WirelessCard::new));
     public static final Supplier<Item> NETWORK_SWITCH = blockItem("network_switch", IfnBlocks.NETWORK_SWITCH);
     public static final Supplier<Item> NETWORK_DNS = blockItem("network_dns", IfnBlocks.NETWORK_DNS);
+    public static final Supplier<Item> DFS_CONTROLLER = blockItem("dfs_controller", IfnBlocks.DFS_CONTROLLER);
     public static final Supplier<Item> NETWORK_DHCP = blockItem("network_dhcp", IfnBlocks.NETWORK_DHCP);
 
     public static final Supplier<Item> FACTORY_DISK_HOUSING = simple("factory_disk_housing");

@@ -100,6 +100,11 @@ public final class LoomGameTests {
                 times.length, times[times.length/2]/1e6, times[times.length*95/100-1]/1e6, times[times.length-1]/1e6, jobs[jobs.length*95/100-1]/1e6);
     }
 
+    @GameTest(template="loom_lab", batch="mpm", timeoutTicks=500)
+    public static void packages(GameTestHelper test) throws IOException {
+        MpmChecks.verify(test);
+    }
+
     @GameTest(template="loom_lab", timeoutTicks=800)
     public static void factories(GameTestHelper test) {
         var machines = new ArrayList<LoomMachine>();

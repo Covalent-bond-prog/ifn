@@ -141,7 +141,19 @@ index.free();
 | `vm` | 命名块按名称内容查找，重名报 `E_ALLOC`。U32 读写使用小端、4 字节对齐，写入低 32 位。字节写入限 0…255。越过已分配范围报 `E_OOB` |
 | `fs` | `read(path,offset,p,n)`、`write(path,offset,p,n)` 每次最多传 120 B。`commit(path)` 原子发布，`abort(path)` 取消写入。程序必须检查返回值，错误码见[文件调用](guest.md#用户态系统调用) |
 
-K0 尚未覆盖闭包、动态增删对象字段和真实工厂设备脚本。正式游戏的 [脚本服务](../../src/main/java/com/covalent/ifn/loom/ScriptJobs.java) 已提供 `std/env`、`std/net`、`std/sequence`、`std/transfer` 和 [MPM v1](../mpm-api.md) 附属库。K0 暂时只支持上面的基础库和 LS 模块，尚未接入这些工业接口和 MPM。正式游戏 `/os/bin` 下的 MPM 工具描述文件也不能作为 L100 镜像启动。
+### 调用 MPM
+
+`run`、`lsc` 和自举编译器支持相同的只读 `.mpm` 模块。`import "@2" as h;` 按编译时的目录解析，生成的包装函数使用稳定包名。保存脚本时建议直接使用完整路径。下例可在[独立终端](guest.md#mpm-工具和库)运行。
+
+~~~ls
+import "/os/lib/mpm/html.mpm" as html;
+print html.heading("A & B");
+return 42;
+~~~
+
+`html.heading("A & B")` 等价于 `mpm.call("html.heading", "A & B")`。K0 的原生调用支持 0 至 4 个字符串参数，结果也是字符串。传入整数用 `text.decimal(n)`，读取十进制整数用 `text.number(s)`。可用 `try/catch` 处理 `E_MPM` 和 `E_NO_MEMORY`。Shell 保留更具体的设备错误信息。编译后的镜像仍需在执行时找到目标包并通过权限检查。
+
+正式游戏的[脚本服务](../../src/main/java/com/covalent/ifn/loom/ScriptJobs.java) 提供 `std/env`、`std/net`、`std/sequence`、`std/transfer` 和 [MPM v1](../mpm-api.md) 附属库。前四个模块、闭包和动态增删对象字段尚未移植到 K0。正式终端的 MPM 描述文件也不能作为 L100 镜像启动。
 
 #### L100 运行时
 

@@ -21,6 +21,7 @@ BACKENDS = {"java": JAVA + ["Main"], "rust": [RUST]}
 def build(bridge):
     OUT.mkdir(parents=True, exist_ok=True)
     sources = sorted((HERE / "java").glob("*.java"))
+    sources.extend(sorted((cases.ROOT / "src/loomMpm/java").rglob("*.java")))
     if bridge:
         sources.append(HERE / "bridge/Bridge.java")
     subprocess.run(["javac", "--release", "21", "-encoding", "UTF-8", "-d", OUT, *sources], check=True)

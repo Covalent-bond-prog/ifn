@@ -13,6 +13,8 @@ launch_at:
     ADDI r10, r0, -1
     JAL r14, transact
     LBU r6, r0, 512
+    ADDI r7, r0, 3
+    BEQ r6, r7, mpm_result
     BNE r6, r0, launch_error
     JAL r14, begin_line
     LD r1, r0, 520
@@ -22,6 +24,11 @@ launch_at:
 burst:
     ADDI r12, r0, -9
     JAL r0, schedule
+mpm_result:
+    ADDI r5, r0, 10
+    ADDI r7, r0, 392
+    ADDI r8, r0, 2
+    JAL r0, first_page
 launch_error:
     ADDI r4, r2, -1
     ADDI r3, r0, 513
@@ -228,7 +235,7 @@ stdout:
 
 file_svc:
     ADDI r6, r2, -3
-    ADDI r7, r0, 4
+    ADDI r7, r0, 5
     SLTU r6, r6, r7
     BEQ r6, r0, schedule
     ADDI r1, r3, 0

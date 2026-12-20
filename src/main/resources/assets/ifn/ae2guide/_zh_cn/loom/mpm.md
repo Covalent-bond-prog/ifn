@@ -18,6 +18,52 @@ MPM 全称 **MOD Package Manager**，即“模组包管理器”。名字和 npm
 
 `env` 列出变量，`env get NAME` 读取一个值，root 可用 `env set NAME value` 和 `env unset NAME` 修改启动盘上的自定义变量。变量区分大小写。`$MPM index` 使用系统自带的工具变量。`import "@1" as reactor;` 适合按当前索引临时调用。
 
+## 用 HTML 生成交班报表
+
+`html` 生成可保存的网页文本。先把[文件存储控制器](../factory/dfs.md)接上本厂线缆，用 `devices` 查地址。把示例里的 IP 换成控制器的地址，以 root 身份运行下面的脚本。
+
+<ifn:CodeBlock label="LoomScript">
+
+```ls
+import "/os/lib/mpm/html.mpm" as html;
+import "/os/lib/mpm/dfs.mpm" as dfs;
+let ip = "192.168.0.7";
+let body = html.heading("A & B") + html.paragraph("OK");
+dfs.write(ip, "/shift.html", html.page("Shift", body));
+print dfs.read(ip, "/shift.html");
+```
+
+</ifn:CodeBlock>
+
+标题会把 `&` 转成 `&amp;`。`paragraph`、`header` 和 `cell` 也会自动转义文本。把单元格拼成 `row`，再把行拼成 `table`。`page` 只接受支持的片段，不执行脚本，也不会启动浏览器。HTML 结果最多 8 KiB，写进单个 DFS 文件时最多 4 KiB。
+
+## 给脚本保存版本
+
+在 `/jobs` 中保存一份 `demo.ls` 后，以 root 身份执行以下命令。每个目录只需初始化一次。
+
+<ifn:CodeBlock label="LoomShell">
+
+```text
+git.init /jobs
+git.commit /jobs/demo.ls "交班前备份"
+git.status /jobs/demo.ls
+git.log /jobs
+git.show /jobs/demo.ls HEAD
+```
+
+</ifn:CodeBlock>
+
+再次修改并提交后，`git.show /jobs/demo.ls HEAD~1` 查看上次提交的内容。`git.restore /jobs/demo.ls HEAD~1` 恢复文件，遇到尚未保存过的改动会拒绝覆盖。每次只提交一个文件，目录里的 `.loomgit` 占用所在磁盘的空间，最多 32 次提交或 16 KiB。`git.export /jobs` 返回 Git fast-import 文本。较长的内容应通过脚本处理，终端会截短显示。当前只管理本地版本。
+
+## 读取其他模组的设备
+
+下面是只读查询。装有对应模组时，用 `mpm info 包名` 查看完整列表。先用 `devices` 查到实际地址，再替换示例中的 IP。每次查询耗费 4 CU。
+
+- 模块化路由器可以用 `modular_routers.count 192.168.0.8` 读取缓冲区数量，`modules` 查看模块数，`interval` 查看运行周期。
+- 神化刷怪笼可以用 `apoth_spawner.entity 192.168.0.9` 查看下次生成的生物，`apoth_spawner.stat 192.168.0.9 spawn_count` 查询生成数量。
+- 敌对神经网络可以用 `hostile_neural.runtime 192.168.0.10` 读取模拟室剩余刻数或战利品制造器已运行刻数。`hostile_neural.item 192.168.0.10 0` 读取第一个可见槽。
+- 热力膨胀的实验适配可以用 `thermal.energy 192.168.0.11 north` 读取北面的能量，或用 `thermal.amount 192.168.0.11 north 0` 读取第一个储罐。只查询指定面开放的端口。
+
 <ifn:WithMod id="mekanismgenerators">
 
 ## 内置的 Mekanism 裂变反应堆控制包
@@ -41,7 +87,7 @@ mek_fission.temperature $REACTOR
 
 <ifn:CodeBlock label="LoomScript">
 
-```js
+```ls
 import "std/env" as env;
 import "/os/lib/mpm/mek_fission.mpm" as reactor;
 let ip = env.get("REACTOR");

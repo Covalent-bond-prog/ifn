@@ -35,6 +35,9 @@ public final class IfnBlocks {
             () -> new com.covalent.ifn.block.FactoryRouterBlock(128));
     public static final Supplier<Block> FACTORY_DHCP = BLOCKS.register("factory_dhcp",
             com.covalent.ifn.block.FactoryDhcpBlock::new);
+    public static final Supplier<Block> DFS_CONTROLLER = BLOCKS.register("dfs_controller",
+            () -> new com.covalent.ifn.block.DfsControllerBlock(BlockBehaviour.Properties.of()
+                    .strength(3.5F, 8.0F).sound(SoundType.METAL)));
     public static final Supplier<Block> ENERGY_INPUT_HATCH = energyHatch("energy_input_hatch", 1_024, true);
     public static final Supplier<Block> ENERGY_INPUT_HATCH_L4 = energyHatch("energy_input_hatch_l4", 10_240, true);
     public static final Supplier<Block> ENERGY_INPUT_HATCH_L6 = energyHatch("energy_input_hatch_l6", 102_400, true);

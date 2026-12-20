@@ -14,12 +14,15 @@ public final class GuestTerminal {
     int ticks, cpu, devices;
 
     GuestTerminal(GuestDisk disk, int grant) {
+        this(disk, grant, disk.development() ? Machine.DEVELOPMENT_RAM : 2048);
+    }
+
+    GuestTerminal(GuestDisk disk, int grant, int ram) {
         if (grant < 1 || grant > 256) throw new IllegalArgumentException("Grant must be 1..256");
         this.grant = grant;
         maxTicks = disk.development() ? 200_000 : 50_000;
         maxOutput = disk.development() ? 131_072 : 32_768;
         L100Image kernel = disk.kernel();
-        int ram = disk.development() ? Machine.DEVELOPMENT_RAM : 2048;
         machine = new Machine(kernel.code(), ram, 1, 640, kernel.entry(), disk);
     }
 
@@ -103,7 +106,8 @@ public final class GuestTerminal {
 
     public static void main(String[] args) throws IOException {
         Path external = args.length > 2 ? Path.of(args[2]) : null;
-        var terminal = new GuestTerminal(GuestDisk.mountTerminal(Path.of(args[0]), external), Integer.parseInt(args[1]));
+        int ram = Integer.getInteger("loomRam", 2048);
+        var terminal = new GuestTerminal(GuestDisk.mountTerminal(Path.of(args[0]), external), Integer.parseInt(args[1]), ram);
         terminal.run(System.in, new PrintWriter(System.out, true, StandardCharsets.UTF_8));
     }
 }

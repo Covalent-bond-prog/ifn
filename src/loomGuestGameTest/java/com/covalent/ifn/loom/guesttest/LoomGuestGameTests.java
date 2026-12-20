@@ -6,6 +6,9 @@ import com.covalent.ifn.loom.LoomFault;
 import com.covalent.ifn.loom.LoomGameFactory;
 import com.covalent.ifn.loom.LoomMachine;
 import com.covalent.ifn.loom.LoomVolume;
+import com.covalent.ifn.loom.MpmRegistry;
+import com.covalent.ifn.net.DeviceAddress;
+import com.covalent.ifn.registry.IfnBlocks;
 import com.covalent.ifn.registry.IfnItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -56,8 +59,9 @@ public final class LoomGuestGameTests {
 
     private record Compilation(String image, long cu) {}
 
-    private static Compilation compile(String kernel, String compiler, Map<String, String> files, int ram) {
-        try (var session = new ToolchainMachine(kernel, files, Map.of(), 256, ram)) {
+    private static Compilation compile(String kernel, String compiler, Map<String, String> files, int ram,
+                                       GuestMpm modules) {
+        try (var session = new ToolchainMachine(kernel, files, Map.of(), 256, ram, modules)) {
             var result = session.run(compiler, 100_000_000);
             if (result.exit() != 0 || !result.output().isEmpty())
                 throw new IllegalStateException("Guest compiler failed " + result);
@@ -68,13 +72,18 @@ public final class LoomGuestGameTests {
     }
 
     private static CompletableFuture<Compilation> compileAsync(String kernel, String source, int ram) throws IOException {
+        return compileAsync(kernel, source, ram, GuestMpm.LOCAL.compilerView());
+    }
+
+    private static CompletableFuture<Compilation> compileAsync(String kernel, String source, int ram,
+                                                               GuestMpm modules) throws IOException {
         String compiler = resource("/lsc-3.exl");
         var files = new HashMap<String, String>();
         for (String name : List.of("/memory.asm", "/strings.asm", "/collections.asm", "/codec.asm"))
             files.put(name, resource(name));
         files.put("/input.ls", source);
         var snapshot = Map.copyOf(files);
-        return CompletableFuture.supplyAsync(() -> compile(kernel, compiler, snapshot, ram),
+        return CompletableFuture.supplyAsync(() -> compile(kernel, compiler, snapshot, ram, modules),
                 Thread.ofVirtual().name("ifn-guest-compiler")::start);
     }
 
@@ -187,6 +196,87 @@ public final class LoomGuestGameTests {
                     task.join().cu(), task.join().image().length(), ticks, cu);
             test.succeed();
         }
+    }
+
+    @GameTest(template = "loom_lab", batch = "guest_mpm", timeoutTicks = 9000)
+    public static void packages(GameTestHelper test) throws IOException {
+        var factory = LoomGameFactory.build(test, test.absolutePos(new BlockPos(1, 2, 1)));
+        factory.memorySlot().cardInventory().setItemDirect(0, IfnItems.MEMORY_CARD_16K.get().getDefaultInstance());
+        var level = test.getLevel();
+        var cable = factory.router().getBlockPos().offset(0, 0, 2);
+        var pos = cable.south();
+        level.setBlockAndUpdate(pos, IfnBlocks.DFS_CONTROLLER.get().defaultBlockState());
+        level.setBlockAndUpdate(cable, IfnBlocks.FACTORY_CABLE.get().defaultBlockState());
+        factory.panel().invalidateBus();
+        String ip = DeviceAddress.text(factory.panel().bus().memberAt(pos).address());
+        UUID owner = UUID.randomUUID();
+        LoomMachine.recordOwner(level, factory.panel().machine(), owner);
+        var registry = MpmRegistry.current();
+        var mpm = new GuestMpm(registry.guest(factory, owner));
+        var reader = new GuestMpm(registry.guest(factory, UUID.randomUUID()));
+        String kernel = resource(KERNEL);
+        String source = """
+                import "@%d" as disk;
+                import "/os/lib/mpm/html.mpm" as html;
+                let ip = "%s";
+                disk.write(ip, "/report", html.heading("A & B"));
+                print disk.read(ip, "/report");
+                return 42;
+                """.formatted(registry.index().indexOf("dfs") + 1, ip);
+        var task = compileAsync(kernel, source, Machine.DEVELOPMENT_RAM, mpm.compilerView());
+        test.onEachTick(new Runnable() {
+            private final String[] commands = {"mpm index", "dfs.write " + ip + " /report initial", "run /bin/report.ls",
+                    "lsc /bin/report.ls -o /bin/report.exl", "report", "compiled", "dfs.write " + ip + " /report stolen",
+                    "dfs.read " + ip + " /report"};
+            private final String report = "<h1>A &amp; B</h1>";
+            private final String[] expected = {"  dfs", "7", report, "OK", report, report, "E_PERM", report};
+            private final StringBuilder output = new StringBuilder();
+            private Machine machine;
+            private int phase, free;
+            private boolean booting;
+
+            private void start(GuestMpm catalog) {
+                var disk = new GuestDisk(Map.of(KERNEL, kernel, "/bin/report.ls", source,
+                        "/bin/compiled.exl", task.join().image()), null, false, catalog);
+                var k = disk.kernel();
+                machine = new Machine(k.code(), factory.memory(), factory.memorySlot().ioPerTick(),
+                        factory.usedMemory(), k.entry(), disk);
+                free = machine.freeBytes();
+                booting = true;
+            }
+
+            @Override public void run() {
+                if (test.getTick() % 20 == 0) LoomGameFactory.supplyPower(factory);
+                if (!task.isDone()) return;
+                if (machine == null) start(mpm);
+                advance(test, factory, machine);
+                while (!machine.log.isEmpty()) output.append(new String(machine.log.removeFirst(), StandardCharsets.UTF_8));
+                if (!idle(machine)) return;
+                test.assertTrue(machine.taskCount() == 0 && machine.freeBytes() == free, "MPM reservation leak");
+                if (!booting) {
+                    test.assertTrue(output.toString().contains(expected[phase]), commands[phase] + " returned " + output);
+                    if (phase == 2 || phase == 4 || phase == 5)
+                        test.assertTrue(LoomGuest.word(machine, LoomGuest.RESULT) == 42, "MPM program exit");
+                    if (phase == 3) machine.disableLanguageServices();
+                    phase++;
+                    if (phase == 6) {
+                        machine.stop();
+                        start(reader);
+                        output.setLength(0);
+                        return;
+                    }
+                    if (phase == commands.length) {
+                        machine.stop();
+                        System.out.println("IFN_GUEST_MPM_OK shell, source, seed EXL, self-hosted EXL, DFS permissions " + registry.index());
+                        test.succeed();
+                        return;
+                    }
+                }
+                booting = false;
+                output.setLength(0);
+                machine.input(commands[phase]);
+            }
+        });
     }
 
     @GameTest(template = "loom_lab", batch = "guest_billing", timeoutTicks = 2400)

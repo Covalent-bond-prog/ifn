@@ -22,6 +22,7 @@ final class Machine {
     private final GuestSfm.Stock stock;
     private long nextWake = Long.MAX_VALUE;
     private byte[] line;
+    private byte[] mpmOutput = new byte[0];
 
     private static final class Task {
         final long handle;
@@ -207,6 +208,7 @@ final class Machine {
         }
         tasks.clear();
         queue.clear();
+        mpmOutput = new byte[0];
         line = null;
         frameEnded = false;
         active = null;
@@ -470,6 +472,7 @@ final class Machine {
 
     private static final class Request {
         final int device, operation;
+        GuestMpm.Call mpm;
         byte[] payload;
         long version, owner;
         int due = 4;
@@ -489,10 +492,14 @@ final class Machine {
     private int submitUserFile(long[] r) {
         Task task = tasks.get(r[1]);
         if (task == null || task.state != SYSCALL || task.reply != -1) return STALE;
-        if (r[2] < 3 || r[2] > 6 || r[2] != task.cpu.detail) return INVALID;
+        if (r[2] < 3 || r[2] > 7 || r[2] != task.cpu.detail) return INVALID;
         if (queue.size() == 8 || nextTicket == 0) return AGAIN;
         var request = new Request(3, (int) r[2], new byte[0]);
         request.owner = task.handle;
+        if (request.operation == 7) {
+            request.mpm = disk.mpm.user(task.cpu);
+            request.due = request.mpm.cost();
+        }
         if (request.operation == 5) request.due = disk.commitCost(task.handle);
         task.state = WAIT_FILE;
         queue.put(nextTicket, request);
@@ -504,7 +511,8 @@ final class Machine {
         Task task = tasks.get(request.owner);
         if (task == null || task.state != WAIT_FILE) return;
         try {
-            task.reply = transfer(task, request.operation);
+            task.reply = request.mpm == null ? transfer(task, request.operation)
+                    : GuestMpm.complete(task.cpu, disk, request.mpm);
         } catch (IllegalArgumentException error) {
             if (request.operation == 4 || request.operation == 5) disk.cancel(task.handle);
             task.reply = switch (error.getMessage()) {
@@ -542,7 +550,7 @@ final class Machine {
     }
 
     private int submit(long[] r) {
-        boolean file = disk != null && r[1] == 3 && r[2] >= 1 && r[2] <= 9;
+        boolean file = disk != null && r[1] == 3 && r[2] >= 1 && r[2] <= 10;
         boolean inventory = disk != null && r[1] == 4 && r[2] == 1;
         if (!file && !inventory && ((r[1] != 1 && r[1] != 2) || r[2] != 1)) return NO_DEVICE;
         if (!buffer(r[3], r[4]) || (r[1] == 2 || inventory) != (r[4] == 0) || (file && r[2] <= 2 && r[4] < 3))
@@ -552,7 +560,10 @@ final class Machine {
         if (r[1] == 1 && !validText(text, 0, text.length, false)) return INVALID;
         if (queue.size() == 8 || nextTicket == 0) return AGAIN;
         var request = new Request((int) r[1], (int) r[2], text);
-        if (file && r[2] >= 3) {
+        if (file && r[2] == 10 && r[4] != 2) return INVALID;
+        if (file && r[2] == 3) request.mpm = disk.mpm.shell(text);
+        if (request.mpm != null) request.due = request.mpm.cost();
+        else if (file && r[2] >= 3 && r[2] <= 9) {
             checkLanguageAccess(request);
             request.version = disk.version();
             request.due = disk.cost(request.operation, text);
@@ -577,6 +588,19 @@ final class Machine {
                     request.payload = new byte[0];
                 } else if (request.owner != 0) {
                     completeUserFile(request);
+                } else if (request.mpm != null) {
+                    try {
+                        mpmOutput = request.mpm.execute(disk).getBytes(StandardCharsets.UTF_8);
+                    } catch (java.io.IOException error) {
+                        String code = error.getMessage();
+                        mpmOutput = (code != null && code.length() <= 256 && (code.startsWith("E_")
+                                || code.equals("ENOSPC") || code.equals("NO VOLUME B:") || code.startsWith("IFN-"))
+                                ? code : "E_MPM_CALL").getBytes(StandardCharsets.UTF_8);
+                    }
+                    request.payload = new byte[]{3};
+                } else if (request.device == 3 && request.operation == 10) {
+                    request.payload = GuestDisk.page(mpmOutput, request.payload);
+                    if (request.payload[0] != 1) mpmOutput = new byte[0];
                 } else if (request.device == 3) {
                     request.payload = request.operation >= 3 ? fileTask(request)
                             : disk.page(request.operation, request.payload);

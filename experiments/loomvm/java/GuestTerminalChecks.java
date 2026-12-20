@@ -52,7 +52,8 @@ final class GuestTerminalChecks {
             command(t, "echo 工厂 🧶", "工厂 🧶");
             command(t, "help", "help | pwd | ls [/path] | cat /path | echo text | run /path | ps | kill PID | send PID [text] | meminfo | cpuinfo | exit\n"
                     + "write /path text | append /path text | lsc /path.ls -o /bin/file.exl | check /path | js /path.js | sfm /path.sfm | stock | step\n"
-                    + "env | name or run name searches PATH for name.exl | run /path/name[.exl] | .ls 2 CU/instr | .exl 1 CU/instr");
+                    + "env | name or run name searches PATH for name.exl | run /path/name[.exl] | .ls 2 CU/instr | .exl 1 CU/instr\n"
+                    + "mpm index | mpm list | mpm info name | mpm import name | mpm tools | name.tool [args] | env list | env get NAME");
             command(t, "cat /etc", "E_ISDIR");
             command(t, "ls /etc/motd", "E_NOTDIR");
             command(t, "ls /data", "E_NOENT");

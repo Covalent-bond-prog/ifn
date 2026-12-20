@@ -12,7 +12,7 @@ import java.util.stream.Stream;
 final class LoomCode {
     private static final Pattern GLOBAL = Pattern.compile("@([0-9]+)");
     private static final Pattern LITERAL = Pattern.compile("~([0-9]+)");
-    static final List<String> ERRORS = List.of("", "E_OOB", "E_RANGE", "E_ADDRESS", "E_NO_MEMORY", "E_DIV_ZERO", "E_ALLOC");
+    static final List<String> ERRORS = List.of("", "E_OOB", "E_RANGE", "E_ADDRESS", "E_NO_MEMORY", "E_DIV_ZERO", "E_ALLOC", "E_MPM");
     private final Map<String, Integer> strings = new LinkedHashMap<>();
     private final Set<String> entries = new HashSet<>();
     private int labels, buffer, size;

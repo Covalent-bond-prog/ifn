@@ -334,6 +334,7 @@ fn setup() {
     vm.writeU32(primitive+4*lex.intern("text"),9);
     vm.writeU32(primitive+4*lex.intern("vec"),10);
     vm.writeU32(primitive+4*lex.intern("map"),11);
+    vm.writeU32(primitive+4*lex.intern("mpm"),12);
     return 0;
 }
 
@@ -359,6 +360,13 @@ fn install(group) {
         include(8,"/data/codec.asm");
     }
     if (group == 10) { include(4,"/data/collections.asm"); }
+    if (group == 12) {
+        register(12,"call","mpm_call0",3,3);
+        register(12,"call","mpm_call1",33,3);
+        register(12,"call","mpm_call2",333,3);
+        register(12,"call","mpm_call3",3333,3);
+        register(12,"call","mpm_call4",33333,3);
+    }
     if (group == 7) {
         register(7,"alloc","vm_alloc",1,1);
         register(7,"alloc","vm_named",31,1);
@@ -421,7 +429,7 @@ fn library(label) {
 }
 
 fn builtin(owner, method, sig) {
-    if (owner == 7 || owner == 8 || owner == 9) { install(owner); }
+    if (owner == 7 || owner == 8 || owner == 9 || owner == 12) { install(owner); }
     else { install(10); }
     let p = vm.readU32(members+method*4);
     while (p != 0) {
@@ -1335,8 +1343,11 @@ fn dependency() {
     if (word("as") != 0) { alias = binding(); }
     if (alias == 0 || vm.readU8(reserved+alias) != 0) { return fail(); }
     semi();
+    if (text.code(path,0) == 64) { path = "/os/lib/mpm/" + path + ".mpm"; }
     if (text.code(path,0) != 47) { path = text.concat(folder,path); }
-    if (text.compare(text.slice(path,-3,path.length),".ls") != 0) { path = text.concat(path,".ls"); }
+    if (text.compare(text.slice(path,0,12),"/os/lib/mpm/") != 0 || text.compare(text.slice(path,-4,path.length),".mpm") != 0) {
+        if (text.compare(text.slice(path,-3,path.length),".ls") != 0) { path = text.concat(path,".ls"); }
+    }
     let p = bind(unit,alias,8);
     vm.writeU32(p,11);
     vm.writeU32(p+4,module(path));
@@ -1398,6 +1409,7 @@ fn compile() {
         fatal(4,"E_NO_MEMORY\n");
         fatal(5,"E_DIV_ZERO\n");
         fatal(6,"E_ALLOC\n");
+        fatal(7,"E_MPM\n");
         imm(1,-1);
         asm.emit(48,0,0,0);
     }

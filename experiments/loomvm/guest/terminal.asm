@@ -76,6 +76,9 @@ help:
     JAL r14, text_out
     JAL r14, linefeed
     TEXT 512, "env | name or run name searches PATH for name.exl | run /path/name[.exl] | .ls 2 CU/instr | .exl 1 CU/instr"
+    JAL r14, text_out
+    JAL r14, linefeed
+    TEXT 512, "mpm index | mpm list | mpm info name | mpm import name | mpm tools | name.tool [args] | env list | env get NAME"
     JAL r0, print
 pwd:
     ADDI r6, r0, 'd'

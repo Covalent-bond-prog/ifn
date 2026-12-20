@@ -14,12 +14,17 @@ final class ToolchainMachine implements AutoCloseable {
     }
 
     ToolchainMachine(String kernelImage, Map<String, String> data, Map<String, String> boot, int grant, int ram) {
+        this(kernelImage, data, boot, grant, ram, GuestMpm.LOCAL);
+    }
+
+    ToolchainMachine(String kernelImage, Map<String, String> data, Map<String, String> boot, int grant, int ram,
+                     GuestMpm mpm) {
         if (grant < 1 || grant > 256) throw new IllegalArgumentException("Grant must be 1..256");
         this.grant = grant;
         var files = new HashMap<String, String>();
         if (boot != null) files.putAll(boot);
         files.put("/os/kernel.lvm", kernelImage);
-        var disk = GuestDisk.development(files, data);
+        var disk = new GuestDisk(files, data, true, mpm);
         var kernel = disk.kernel();
         machine = new Machine(kernel.code(), ram, 1, 640, kernel.entry(), disk);
         initialFree = machine.freeBytes();

@@ -351,6 +351,37 @@ fs_invalid:
     ADDI r1,r0,-1
     JAL r0,vm_success
 
+mpm_call0:
+    ADDI r6,r0,0
+    JAL r0,mpm_invoke
+mpm_call1:
+    ADDI r6,r0,1
+    JAL r0,mpm_invoke
+mpm_call2:
+    ADDI r6,r0,2
+    JAL r0,mpm_invoke
+mpm_call3:
+    ADDI r6,r0,3
+    JAL r0,mpm_invoke
+mpm_call4:
+    ADDI r6,r0,4
+mpm_invoke:
+    ADDI r7,r12,0
+    ADDI r8,r15,0
+    SVC 7
+    BEQ r1,r0,vm_success
+    SLT r6,r1,r0
+    BNE r6,r0,mpm_error
+    LWU r6,r1,-8
+    ADD r12,r1,r6
+    ADDI r12,r12,8
+    ADDI r6,r0,-8
+    AND r12,r12,r6
+    JAL r0,vm_success
+mpm_error:
+    SUB r11,r0,r1
+    JAL r0,vm_error
+
 text_size:
     BEQ r1,r0,vm_success
     LWU r1,r1,-8
