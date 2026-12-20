@@ -18,11 +18,15 @@ final class Cpu {
     int pc, spent, detail;
 
     Cpu(byte[] raw, boolean kernel) {
-        this(decode(raw), kernel);
+        this(decode(raw), kernel, kernel ? 512 : 256, 0);
+    }
+
+    Cpu(byte[] raw, boolean kernel, int dataBytes, int entry) {
+        this(decode(raw), kernel, dataBytes, entry);
     }
 
     Cpu(Cpu image) {
-        this(image.code, image.kernel);
+        this(image.code, image.kernel, image.ram.length, 0);
     }
 
     private static int[] decode(byte[] raw) {
@@ -33,12 +37,17 @@ final class Cpu {
         return code;
     }
 
-    private Cpu(int[] code, boolean kernel) {
+    private Cpu(int[] code, boolean kernel, int dataBytes, int entry) {
+        if (entry < 0 || (entry & 3) != 0 || entry >= code.length * 4)
+            throw new IllegalArgumentException("Invalid entry PC");
+        if (kernel ? dataBytes != 512 : dataBytes < 256 || dataBytes > 65536 - 128)
+            throw new IllegalArgumentException("Invalid data window");
         this.kernel = kernel;
         this.code = code;
+        pc = entry;
         base = kernel ? 128 : 640;
-        ram = new byte[kernel ? 512 : 256];
-        r[15] = kernel ? 384 : base + ram.length;
+        ram = new byte[dataBytes];
+        r[15] = kernel ? 384 : (base + ram.length) & ~7;
     }
 
     long digest() {

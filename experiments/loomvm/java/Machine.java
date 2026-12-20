@@ -12,25 +12,127 @@ final class Machine {
     private static final int SVC = 1, YIELD = 2, QUANTUM = 3, IRQ = 4, FAULT = 5, UNAVAILABLE = 6;
     private static final int TIMER = 1, COMPLETION = 2, HARDWARE = 4, TASK = 8;
     private static final int OK = 0, BAD_CALL = 1, INVALID = 2, STALE = 3, AGAIN = 4, TOO_SMALL = 5, NO_DEVICE = 7;
-    private static final int RAM = 2048, IO = 1;
-    private static final byte[] BOARD = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN)
-            .putInt(RAM).putInt(IO).putInt(2).putInt(0).array();
+    private static final int SYSTEM = 640, CONTEXT = 128;
+
+    private static final class Task {
+        final long handle;
+        final Cpu cpu;
+        int state = READY;
+
+        Task(long handle, Cpu cpu) {
+            this.handle = handle;
+            this.cpu = cpu;
+        }
+
+        void clear() {
+            Arrays.fill(cpu.r, 0);
+            Arrays.fill(cpu.ram, (byte) 0);
+            cpu.pc = cpu.spent = cpu.detail = 0;
+        }
+    }
 
     final Cpu kernel;
-    Cpu user;
-    int state = READY, quantum, spent, irq, fault;
+    int quantum, spent, irq, fault;
     boolean sleep;
-    private long now, alarm = -1, nextTicket = 1, lastPaid;
+    private final int ram, io;
+    private final byte[] board;
+    private int free;
+    private boolean deviceTurn, stopped;
+    private long now, alarm = -1, nextTicket = 1, lastPaid, nextHandle = 1;
+    private final LinkedHashMap<Long, Task> tasks = new LinkedHashMap<>();
+    private Task active;
     private final LinkedHashMap<Long, Request> queue = new LinkedHashMap<>();
     final ArrayDeque<byte[]> log = new ArrayDeque<>();
 
-    Machine(byte[] k, byte[] u) {
-        kernel = new Cpu(k, true);
-        user = new Cpu(u, false);
+    Machine(byte[] kernelCode, int ram, int io, int reserved) {
+        this(kernelCode, ram, io, reserved, 0);
     }
 
-    int pending() {
-        return queue.size();
+    Machine(byte[] kernelCode, int ram, int io, int reserved, int entry) {
+        if (ram < 2048 || ram > 1049600) throw new IllegalArgumentException("IFN-1101: invalid physical RAM");
+        if (reserved < 0 || reserved > ram - SYSTEM) throw new IllegalArgumentException("IFN-1102: invalid reservation");
+        if (io < 0 || io > 1024) throw new IllegalArgumentException("Invalid card bandwidth");
+        kernel = new Cpu(kernelCode, true, 512, entry);
+        this.ram = ram;
+        this.io = io;
+        free = ram - SYSTEM - reserved;
+        board = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN)
+                .putInt(ram).putInt(io).putInt(2).putInt(0).array();
+    }
+
+    record Replay(int irq, int state, Cpu user, int pending) {}
+    private boolean replay;
+    private Replay faultView;
+
+    Machine(byte[] k, byte[] u) {
+        this(k, 2048, 1, 640);
+        replay = true;
+        admit(u);
+        irq = 0;
+    }
+
+    Replay replayView() {
+        return faultView != null ? faultView : new Replay(irq, userState(1), userCpu(1), pending());
+    }
+
+    int taskCount() { return tasks.size(); }
+    int pending() { return queue.size(); }
+    int freeBytes() { return free; }
+    long activeHandle() { return active == null ? 0 : active.handle; }
+
+    int userState(long handle) {
+        var task = tasks.get(handle);
+        return task == null ? 0 : task.state;
+    }
+
+    Cpu userCpu(long handle) {
+        var task = tasks.get(handle);
+        return task == null ? null : task.cpu;
+    }
+
+    long admit(byte[] code) {
+        return admit(code, 0);
+    }
+
+    long admit(byte[] code, int entry) {
+        if (stopped) throw new IllegalStateException("IFN-1203: kernel stopped");
+        if (tasks.size() >= 8 || nextHandle == 0) throw new IllegalStateException("IFN-1602: task limit");
+        if (free < 384) throw new IllegalStateException("IFN-1102: insufficient task RAM");
+        int partition = Math.clamp(free / 2, 384, 65536);
+        var cpu = new Cpu(code, false, partition - CONTEXT, entry);
+        long handle = nextHandle++;
+        tasks.put(handle, new Task(handle, cpu));
+        free -= partition;
+        irq |= TASK;
+        return handle;
+    }
+
+    void revoke(long handle) {
+        if (active != null && active.handle == handle) leaveUser(UNAVAILABLE, 1);
+        if (dropUser(handle)) irq |= TASK;
+    }
+
+    private boolean dropUser(long handle) {
+        Task task = tasks.remove(handle);
+        if (task == null) return false;
+        free += CONTEXT + task.cpu.ram.length;
+        task.clear();
+        return true;
+    }
+
+    void stop() {
+        if (stopped) return;
+        stopped = true;
+        if (replay) faultView = replayView();
+        for (Task task : tasks.values()) {
+            if (faultView == null || faultView.user() != task.cpu) task.clear();
+        }
+        tasks.clear();
+        queue.clear();
+        active = null;
+        quantum = irq = 0;
+        alarm = -1;
+        free = ram - SYSTEM;
     }
 
     void tick(int grant, int edges, int deviceGrant) {
@@ -38,31 +140,54 @@ final class Machine {
     }
 
     void tick(int grant, int edges, int deviceGrant, int revoke) {
-        if (revoke == 1 && user != null) {
-            if (quantum > 0) leaveUser(UNAVAILABLE, 1);
-            dropUser();
-            irq |= TASK;
-        }
+        if (revoke == 1) revoke(1);
+        advance(grant, edges, deviceGrant, false);
+    }
+
+    int tickBudget(int grant, int edges) {
+        if (grant < 0 || grant > 256) throw new IllegalArgumentException("Invalid CU grant");
+        return advance(grant, edges, 0, true);
+    }
+
+    private int advance(int grant, int edges, int deviceGrant, boolean shared) {
+        spent = 0;
+        if (stopped) return 0;
         irq |= edges & (TIMER | HARDWARE | TASK);
         if (now == alarm) {
             irq |= TIMER;
             alarm = -1;
         }
-        payDevices(deviceGrant);
+        if (shared && !queue.isEmpty() && nextPayee() != null) {
+            if (sleep && irq == 0) deviceGrant = grant;
+            else {
+                deviceGrant = grant / 2;
+                if ((grant & 1) != 0) {
+                    if (deviceTurn) deviceGrant++;
+                    deviceTurn = !deviceTurn;
+                }
+            }
+        }
+        int paid = payDevices(deviceGrant);
         if (irq != 0) {
             sleep = false;
-            if (quantum > 0) leaveUser(IRQ, irq);
+            if (active != null) leaveUser(IRQ, irq);
         }
-        spent = 0;
+        run(shared ? grant - paid : grant);
+        now++;
+        return spent + paid;
+    }
+
+    private void run(int grant) {
         while (!sleep && spent < grant) {
             int available = grant - spent;
-            if (quantum > 0) {
+            if (active != null) {
+                Cpu user = active.cpu;
                 int event = user.run(Math.min(available, quantum));
                 quantum -= user.spent;
                 spent += user.spent;
                 switch (event) {
                     case Cpu.SVC -> {
-                        state = SYSCALL;
+                        active.state = SYSCALL;
                         leaveUser(SVC, user.detail);
                     }
                     case Cpu.YIELD -> leaveUser(YIELD, 0);
@@ -70,7 +195,7 @@ final class Machine {
                         if (quantum == 0) leaveUser(QUANTUM, 0);
                     }
                     default -> {
-                        state = FAULTED;
+                        active.state = FAULTED;
                         leaveUser(FAULT, event);
                     }
                 }
@@ -84,21 +209,23 @@ final class Machine {
                     case Cpu.BUDGET -> {}
                     default -> {
                         fault = event;
+                        stop();
                         return;
                     }
                 }
             }
         }
-        now++;
     }
 
     private void enterUser() {
         long[] r = kernel.r;
-        if (r[1] != 1 || user == null || state == FAULTED) leaveUser(UNAVAILABLE, 1);
+        Task task = tasks.get(r[1]);
+        if (task == null || task.state == FAULTED) leaveUser(UNAVAILABLE, 1);
         else if (r[2] < 1 || r[2] > 256) leaveUser(UNAVAILABLE, 2);
         else {
-            if (state == SYSCALL) user.r[1] = r[3];
-            state = READY;
+            active = task;
+            if (task.state == SYSCALL) task.cpu.r[1] = r[3];
+            task.state = READY;
             quantum = (int) r[2];
             if (irq != 0) leaveUser(IRQ, irq);
         }
@@ -106,34 +233,34 @@ final class Machine {
 
     private void leaveUser(int reason, int detail) {
         long[] r = kernel.r;
-        r[3] = reason == UNAVAILABLE ? r[1] : 1;
-        r[4] = reason == UNAVAILABLE ? 0 : user.pc;
+        r[3] = active == null ? r[1] : active.handle;
+        r[4] = reason == UNAVAILABLE ? 0 : active.cpu.pc;
         r[1] = reason;
         r[2] = detail;
-        if (reason == SVC) System.arraycopy(user.r, 1, r, 5, 4);
+        if (reason == SVC) System.arraycopy(active.cpu.r, 1, r, 5, 4);
         else Arrays.fill(r, 5, 9, 0);
+        active = null;
         quantum = 0;
-    }
-
-    private void dropUser() {
-        Arrays.fill(user.r, 0);
-        Arrays.fill(user.ram, (byte) 0);
-        user = null;
-        state = 0;
     }
 
     private int host(int call) {
         long[] r = kernel.r;
         switch (call) {
             case 0 -> {
-                r[2] = RAM;
-                r[3] = IO;
+                r[2] = ram;
+                r[3] = io;
                 r[4] = now;
                 r[5] = irq;
             }
             case 1 -> {
-                r[2] = r[1] == 0 && user != null ? 1 : 0;
-                r[3] = r[2] == 1 ? state : 0;
+                r[2] = r[3] = 0;
+                for (Task task : tasks.values()) {
+                    if (Long.compareUnsigned(task.handle, r[1]) > 0) {
+                        r[2] = task.handle;
+                        r[3] = task.state;
+                        break;
+                    }
+                }
             }
             case 2 -> {
                 if (r[1] < 0 || r[1] > Integer.MAX_VALUE) return INVALID;
@@ -144,8 +271,7 @@ final class Machine {
                 irq &= COMPLETION;
             }
             case 4 -> {
-                if (r[1] != 1 || user == null) return STALE;
-                dropUser();
+                if (!dropUser(r[1])) return STALE;
             }
             case 5 -> { return submit(r); }
             case 6 -> { return collect(r); }
@@ -187,10 +313,12 @@ final class Machine {
         return OK;
     }
 
-    private void payDevices(int grant) {
-        while (grant-- > 0) {
+    private int payDevices(int grant) {
+        int paid = 0;
+        while (paid < grant) {
             var ticket = nextPayee();
-            if (ticket == null) return;
+            if (ticket == null) break;
+            paid++;
             lastPaid = ticket.getKey();
             Request request = ticket.getValue();
             if (--request.due == 0) {
@@ -201,6 +329,7 @@ final class Machine {
                 irq |= COMPLETION;
             }
         }
+        return paid;
     }
 
     private Map.Entry<Long, Request> nextPayee() {
@@ -218,12 +347,12 @@ final class Machine {
         if (request == null) return STALE;
         if (request.due != 0) return AGAIN;
         if (!buffer(r[2], r[3])) return INVALID;
-        int size = request.text == null ? BOARD.length : 0;
+        int size = request.text == null ? board.length : 0;
         if (size > r[3]) {
             r[2] = size;
             return TOO_SMALL;
         }
-        if (size != 0) System.arraycopy(BOARD, 0, kernel.ram, (int) r[2] - kernel.base, size);
+        if (size != 0) System.arraycopy(board, 0, kernel.ram, (int) r[2] - kernel.base, size);
         queue.remove(r[1]);
         r[2] = size;
         r[3] = OK;

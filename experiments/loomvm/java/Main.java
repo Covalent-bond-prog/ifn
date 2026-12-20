@@ -61,13 +61,14 @@ public final class Main {
             String[] inputs = tick.split("/");
             m.tick(Integer.parseInt(inputs[0]), Integer.parseInt(inputs[1]), Integer.parseInt(inputs[2]),
                     inputs.length == 4 ? Integer.parseInt(inputs[3]) : 0);
+            var view = m.replayView();
             if (!out.isEmpty()) out.append(' ');
             out.append(m.fault != 0 ? reason(m.fault) : m.quantum > 0 ? "U" : "K")
-                    .append(':').append(m.spent).append(':').append(m.irq).append(':').append(m.sleep ? 1 : 0)
-                    .append(':').append(m.quantum).append(':').append(m.state).append(':');
+                    .append(':').append(m.spent).append(':').append(view.irq()).append(':').append(m.sleep ? 1 : 0)
+                    .append(':').append(m.quantum).append(':').append(view.state()).append(':');
             context(out, m.kernel);
-            context(out.append(':'), m.user);
-            out.append(':').append(m.pending()).append(':');
+            context(out.append(':'), view.user());
+            out.append(':').append(view.pending()).append(':');
             if (m.log.isEmpty()) out.append('-');
             for (byte[] line : m.log) {
                 if (out.charAt(out.length() - 1) != ':') out.append(',');

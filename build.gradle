@@ -113,6 +113,33 @@ var checkLoomScript = tasks.register('checkLoomScript', JavaExec) {
 }
 tasks.named('check') { dependsOn checkLoomScript }
 
+sourceSets.create('loomGuest') {
+    java.srcDir 'experiments/loomvm/java'
+}
+def guestSources = layout.projectDirectory.dir('experiments/loomvm/guest')
+def guestDisk = layout.buildDirectory.dir('loomvm-disk')
+def assembleLoomKernel = tasks.register('assembleLoomKernel', JavaExec) {
+    dependsOn 'loomGuestClasses'
+    classpath = sourceSets.loomGuest.runtimeClasspath
+    mainClass = 'LoomGuest'
+    inputs.dir(guestSources)
+    outputs.files(guestDisk.map { it.file('os/kernel.lvm') }, guestDisk.map { it.file('bin/answer.lvm') })
+    args 'build', guestSources.asFile, guestDisk.get().asFile
+}
+tasks.register('runLoomKernel', JavaExec) {
+    dependsOn assembleLoomKernel
+    classpath = sourceSets.loomGuest.runtimeClasspath
+    mainClass = 'LoomGuest'
+    args 'demo', guestDisk.get().asFile, providers.gradleProperty('loomCu').getOrElse('2')
+}
+def checkLoomKernel = tasks.register('checkLoomKernel', JavaExec) {
+    dependsOn assembleLoomKernel
+    classpath = sourceSets.loomGuest.runtimeClasspath
+    mainClass = 'LoomGuestChecks'
+    args guestDisk.get().asFile
+}
+tasks.named('check') { dependsOn checkLoomKernel }
+
 var checkNanoCompletion = tasks.register('checkNanoCompletion', JavaExec) {
     dependsOn loomChecksClasses
     classpath = sourceSets.loomChecks.runtimeClasspath + sourceSets.main.compileClasspath
