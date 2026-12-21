@@ -16,6 +16,27 @@ item_ids:
 
 普通脚本的 `io`、`supply`、`craft` 和订单的 `pp.requires` 同样接受正的 64 位数量。搬运中的超时从最后一次成功搬动物品起算；`craft` 的超时包含 AE 合成规划与等待交付的总时长。大额订单在恢复或拆除路由器时，同一种缓冲物料超过 36 组会装进只读取出的 ME订单回收元件。将元件放入 ME 驱动器即可取回。
 
+## K0 标准库
+
+用 `ls /os/lib/std` 查看内置的 LS 模块。要查询 ME，可写 `import "std/ae2" as ae;`。JS 可以用 `mpm.call("std/time.tick")` 调用同一套服务，结果是文本。JS 支持 `sleep(200)` 和 `trim()`、`includes()`、`slice()` 等字符串方法。原生 LS 可以用 `for … of` 遍历 `bindAll` 返回的设备集合。
+
+| 模块 | 用法 |
+| --- | --- |
+| `std/ae2` | `count`、`has` 查询库存，`orders` 查看订单。使用 `craft(id,n)` 后反复调用 `poll()` 提交并跟踪交付。LS 语句 `craft "minecraft:glass" x 1 timeout 1200` 会自动完成这两步。 |
+| `std/device` | `bind` 返回唯一 IP，`bindAll` 每行返回一个 IP。用 `at`、`size`、`online`、`cap`、`count`、`free` 和 `capacity` 查询设备及端口。 |
+| `std/fs`、`std/time`、`std/env` | `read`、`exists`、`list`、`write` 管理文件，`tick` 和 `day` 读取世界时间，`get` 获取变量。 |
+| `std/process`、`std/net` | 本机用 `send(pid,text)`。具名邮箱用 `listen(name)` 和 `send(host,name,text)`。`receive()` 取一条消息，`sender()` 查看发送者。 |
+| `std/sequence`、`std/transfer` | 给序列机供料或取回产物，按下文方法搬运物品、流体、化学品和 FE。 |
+
+SFM 程序操作真实容器。用 `devices` 查询实际地址，替换示例中的两个 IP，并保存为 `/home/line.sfm`。
+
+~~~text
+EVERY 20 TICKS DO
+    INPUT RETAIN 3 minecraft:copper_ingot FROM "192.168.0.7" BOTTOM SIDE SLOTS 0
+    OUTPUT 1 TO "192.168.0.8" TOP SIDE
+END
+~~~
+
 ## 在 Shell 里查询
 
 每次 `print` 后写一次内建调用。例如输入 `print math.max(3, 8)`，得到 `8`。这些调用在交互终端执行。订单函数中可直接打印订单字段或文字；工序通过 import 使用下方两个库。

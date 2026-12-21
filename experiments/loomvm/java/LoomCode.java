@@ -124,9 +124,8 @@ final class LoomCode {
                 constants.line("SH r1,r0," + (p + i));
             }
         }
-        if (!development && start > 896) throw new IllegalArgumentException("E_LS locals limit");
         StringBuilder all = new StringBuilder();
-        if (development && start > 896)
+        if (start > 896)
             all.append("ADDI r13,r0,").append(start).append("\nSLTU r13,r15,r13\nBEQ r13,r0,entry_ok\nADDI r1,r0,-4\nSVC 0\nentry_ok:\n");
         all.append(constants);
         if (heap) all.append("ADDI r12,r0,").append(start).append('\n');

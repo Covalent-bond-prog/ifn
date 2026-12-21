@@ -70,6 +70,21 @@ final class ScriptIO {
         return s;
     }
 
+    long sequenceStep(LoomMachine m, ScriptJobs.Job.Device device, String op, String side, String id, long count)
+            throws IOException {
+        var s = assembler(m, device);
+        if (op.equals("faces")) return s.faces();
+        if (op.equals("physical")) {
+            var d = Direction.byName(side);
+            if (d == null) throw new IOException("E_SIDE");
+            return s.physical(d);
+        }
+        int face = SequenceRecipes.face(side);
+        if (face < 1 || face > s.faces()) throw new IOException("E_SEQUENCE_FACE");
+        var port = new SeqPort(s, face);
+        return transfer(m, op.equals("put") ? new Ends(me, port) : new Ends(port, me), item(id), count);
+    }
+
     Obj sequence() {
         return method ->
                 switch (method) {
@@ -126,7 +141,7 @@ final class ScriptIO {
         return move(id, count, timeout, m -> new Ends(op.equals("supply") ? me : source, dest));
     }
 
-    private record SubmittedCraft(
+    record SubmittedCraft(
             ICraftingLink link,
             appeng.me.cluster.implementations.CraftingCPUCluster cpu,
             AEItemKey output,
@@ -174,7 +189,7 @@ final class ScriptIO {
         }
     }
 
-    private static SubmittedCraft submit(
+    static SubmittedCraft submit(
             LoomMachine machine, LoomPlanner planner, AEItemKey target, long count)
             throws IOException {
         var grid = planner.grid();
@@ -296,7 +311,7 @@ final class ScriptIO {
         return stack;
     }
 
-    private int transfer(LoomMachine m, Ends ports, Item item, long remaining) throws IOException {
+    int transfer(LoomMachine m, Ends ports, Item item, long remaining) throws IOException {
         if (ports.source == null || ports.dest == null) throw new IOException("E_PORT");
         if (ports.source.equals(ports.dest)) throw new IOException("E_SAME_PORT");
         var memory = m.memorySlot();

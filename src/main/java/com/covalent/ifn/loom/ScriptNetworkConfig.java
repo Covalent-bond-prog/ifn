@@ -148,6 +148,7 @@ public final class ScriptNetworkConfig {
 
     public static FactoryRouterBlockEntity resolve(LoomMachine source, int target)
             throws IOException {
+        source.router().services().require("network");
         if ((target >>> 24)==127) return source.router();
         LoomMachine hop = source;
         Set<UUID> visited = new HashSet<>();
@@ -156,6 +157,7 @@ public final class ScriptNetworkConfig {
             Integer via = hop.router().scriptNetwork().gateway(target);
             int next = via == null ? target : via;
             var router = LoomLogin.find(hop.mainGrid(), next);
+            router.services().require("network");
             if (via == null || next == target) return router;
             hop = LoomMachine.at(router);
         }

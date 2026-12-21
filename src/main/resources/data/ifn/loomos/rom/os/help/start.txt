@@ -7,7 +7,27 @@ mpm index
 mpm list
 mpm tools
 env
+kernel
+check /os/lib/hello.ls
 run /os/lib/hello.ls
+lsc /os/lib/hello.ls -o /bin/hello.exl
+hello
+run /bin/hello
+legacy /home/old.ls
+js /home/report.js
+sfm /home/line.sfm
+ls /os/lib/std
+pause <job-id>
+resume <job-id>
+send <job-id> <text>
+service list
+service enable line /home/line.sfm
+service start line
+service restart line
+service stop line
+service disable line
+service start httpd
+request localhost httpd get /
 ps
 ps <job-id>
 kill <job-id>

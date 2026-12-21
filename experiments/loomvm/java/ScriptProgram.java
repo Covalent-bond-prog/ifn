@@ -8,7 +8,7 @@ import java.util.Set;
 final class ScriptProgram {
     enum Op {
         PUSH, LOAD, STORE, POP, DUP, NEG, NOT, ADD, SUB, MUL, DIV, REM, LT, GT, LE, GE, EQ, NE,
-        JUMP, JZ, JNZ, PRINT, INPUT, YIELD, EXIT, CALL, RETURN, MATH, NUMBER, STRING, LENGTH
+        JUMP, JZ, JNZ, PRINT, INPUT, YIELD, SLEEP, MPM, EXIT, CALL, RETURN, MATH, NUMBER, STRING, LENGTH, STRING_METHOD
     }
     record Ins(Op op, int arg, Object value) {}
     static final class Function {
@@ -21,7 +21,7 @@ final class ScriptProgram {
     private static final Set<String> RESERVED = Set.of("if", "else", "for", "while", "function", "fn", "return",
             "let", "const", "var", "true", "false", "break", "continue", "null", "undefined", "new", "class",
             "import", "this", "throw", "try", "catch", "finally", "console", "Math", "print", "yield", "exit", "readLine",
-            "Number", "String", "NaN", "Infinity");
+            "Number", "String", "NaN", "Infinity", "mpm", "sleep");
     private static final Map<String, Op> BINARY = Map.ofEntries(
             Map.entry("+", Op.ADD), Map.entry("-", Op.SUB), Map.entry("*", Op.MUL), Map.entry("/", Op.DIV),
             Map.entry("%", Op.REM), Map.entry("<", Op.LT), Map.entry(">", Op.GT), Map.entry("<=", Op.LE),
@@ -209,9 +209,12 @@ final class ScriptProgram {
             in.need("("); expr(); in.need(")"); emit(Op.EXIT, 1);
         } else if (in.take("yield")) {
             in.need("("); in.need(")"); emit(Op.YIELD);
+        } else if (in.take("sleep")) {
+            if (arguments() != 1) throw in.bad("sleep argument count");
+            emit(Op.SLEEP);
         } else if (in.take("console")) {
             in.need("."); in.need("log"); emit(Op.PRINT, arguments());
-        } else if (functions.containsKey(in.text())) {
+        } else if (in.text().equals("mpm") || functions.containsKey(in.text())) {
             expr(); emit(Op.POP);
         } else assignment();
     }
@@ -240,7 +243,19 @@ final class ScriptProgram {
     private void expr(int min) {
         in.enter();
         primary();
-        if (in.take(".")) { in.need("length"); emit(Op.LENGTH); }
+        while (in.take(".")) {
+            if (in.take("length")) { emit(Op.LENGTH); continue; }
+            String method = in.identifier();
+            int count = arguments();
+            boolean valid = switch (method) {
+                case "trim", "toLowerCase", "toUpperCase" -> count == 0;
+                case "startsWith", "endsWith", "includes", "indexOf" -> count == 1;
+                case "slice" -> count == 1 || count == 2;
+                default -> false;
+            };
+            if (!valid) throw in.bad("unknown string method or argument count");
+            emit(Op.STRING_METHOD, count, method);
+        }
         while (priority(in.text()) >= min) {
             String op = in.pop();
             int level = priority(op);
@@ -255,6 +270,15 @@ final class ScriptProgram {
                 expr(level + 1);
                 emit(BINARY.get(op));
             }
+        }
+        if (min == 1 && in.take("?")) {
+            int no = emit(Op.JZ);
+            expr();
+            in.need(":");
+            int end = emit(Op.JUMP);
+            patch(no);
+            expr();
+            patch(end);
         }
         in.leave();
     }
@@ -278,7 +302,12 @@ final class ScriptProgram {
             if (arguments() != 1) throw in.bad("conversion argument count");
             emit(cast.equals("Number") ? Op.NUMBER : Op.STRING);
         } else if (in.take("readLine")) { in.need("("); in.need(")"); emit(Op.INPUT); }
-        else if (in.take("Math")) {
+        else if (in.take("mpm")) {
+            in.need("."); in.need("call");
+            int count = arguments();
+            if (count < 1 || count > 5) throw in.bad("mpm.call argument count");
+            emit(Op.MPM, count);
+        } else if (in.take("Math")) {
             in.need(".");
             String method = in.identifier();
             int arity = switch (method) {

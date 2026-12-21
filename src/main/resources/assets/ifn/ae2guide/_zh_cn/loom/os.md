@@ -14,6 +14,18 @@ LoomOS 运行在[集成工厂控制器](../factory/controller.md)上。你在本
 
 给能源输入仓接入 FE，驱动器 A 槽装入启动盘，内存插槽至少加装一张 1K 工厂内存卡。B 槽数据盘按需安装。右键成型控制器面板打开 LoomShell。第一次由所有者输入 `passwd`，再按提示单独输入新密码。用 `help` 查看命令。用 Tab 补全命令和已知路径，上方向键可取回上一条命令。
 
+## 编译与执行
+
+用 `kernel` 确认内核到了 `READY`。先输入 `check /os/lib/hello.ls`，再以 root 身份运行 `lsc /os/lib/hello.ls -o /bin/hello.exl`。用 `ps` 查看编译作业。完成后输入 `hello` 或 `run /bin/hello`，示例会输出 `12`。系统依次在 `/os/bin` 和 `/bin` 查找已安装的命令。自己的脚本可以存到 `/home`。
+
+K0 直接运行 LS 源码时每条用户指令收 2 CU，EXL 收 1 CU。加载、内核和设备另行收费。依赖动态对象或 RPC 回调的脚本可以用 `legacy`。`.js` 和 `.sfm` 文件用 `run` 或对应的 `js`、`sfm` 命令启动。用 `pause 3`、`resume 3` 控制 3 号作业，用 `send 3 hello` 回答它的输入请求。
+
+## 管理服务
+
+`service list` 显示运行状态和自启设置。所有者用 `service enable line /home/line.sfm` 注册自启脚本，输入 `service start line` 立即启动。`restart` 重启，`stop` 停止，`disable` 取消自启，`remove` 注销并保留文件。自启绑定工厂、启动盘和所有者。冷启动时从脚本开头执行。
+
+`network`、`storage` 和 `sshd` 默认启动。停止存储服务会让 B 盘和文件服务离线。要共享页面，先保存 `/home/index.html`，执行 `service start httpd`，再输入 `request localhost httpd get /`。需要共享仓库历史或节点文件时才启动 `gitd` 或 `dfsd`。这些只读服务使用游戏内网络。跨厂访问须在接收方执行 `firewall allow <调用工厂UUID> httpd 1 get`，撤销时用 `firewall deny` 和相同参数。
+
 ## 启动自检与最小维护模式
 
 两块面板共用一颗 Loom L100。它给本厂提供 **2 CU/t**，只供本厂的脚本、ME 订单和交互调用使用。外部算力按策略选取后叠加。断开算力池时仍能进行本地计算，依赖网络的操作需要等网络恢复。用 `cpuinfo` 看总量，用 `compute` 查来源与占用。

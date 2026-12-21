@@ -44,6 +44,8 @@ public final class LoomLogin {
         sessions.values().removeIf(s->s.machine.equals(m.panel().machine()));
     }
     public static void login(LoomMachine m,ServerPlayer p,long terminal,int ip,String password)throws IOException{
+        m.router().services().require("sshd");
+        m.status().requireReady();
         long now=p.server.getTickCount();
         if(now<nextAttempt.getOrDefault(p.getUUID(),0L))throw new IOException("E_AUTH_WAIT");
         nextAttempt.put(p.getUUID(),now+40);
@@ -86,6 +88,7 @@ public final class LoomLogin {
     public static void changeDirectory(UUID player,String directory){
         sessions.computeIfPresent(player,(id,s)->new Session(s.machine(),s.terminal(),s.address(),directory,s.page()));
     }
+    public static void disconnect(UUID machine) { sessions.values().removeIf(s -> s.machine.equals(machine)); }
     public static void exit(UUID id){sessions.remove(id);}
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){exit(e.getEntity().getUUID());nextAttempt.remove(e.getEntity().getUUID());}
     @SubscribeEvent public static void stop(ServerStoppedEvent e){sessions.clear();nextAttempt.clear();}

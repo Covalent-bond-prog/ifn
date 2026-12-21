@@ -29,6 +29,11 @@ public final class NanoCompletionChecks {
             check(matches.size() == 1 && matches.getFirst().value().equals("temperature")
                     && matches.getFirst().detail().equals("Kelvin"), "MPM import completion: " + lib);
         }
+        check(candidates("import \"std/device\" as d; d.bi").equals(List.of("bind", "bindAll")), "device library");
+        check(candidates("import \"std/fs\" as files; files.w").equals(List.of("write")), "files");
+        check(candidates("import \"std/time\" as clock; clock.d").equals(List.of("day")), "clock");
+        check(candidates("import \"std/process\" as ps; ps.p").equals(List.of("pid")), "process library");
+        check(candidates("import \"std/ae2\" as ae; ae.po").equals(List.of("poll")), "AE2");
         check(candidates("math.m").equals(List.of("min", "max")), "math namespace");
         check(
                 candidates("import \"std/transfer\" as tx; tx.c").equals(List.of("chemical")),

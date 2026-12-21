@@ -1,6 +1,6 @@
 # 在 LoomOS K0 编译和运行脚本
 
-在 1.0.1 分支根目录启动 [Java 实验终端](guest.md)。以下例子使用默认的 2 CU/t、2 KiB RAM 和一张 1K 卡。现有游戏终端、世界存档和 AE2 订单仍走原来的 Java 服务。
+在 1.0.1 分支根目录启动 [Java 实验终端](guest.md)。以下例子使用默认的 2 CU/t、2 KiB RAM 和一张 1K 卡。[游戏终端](production.md)将任务接入已形成的工厂，使用存档中的磁盘、真实设备和 AE2 订单服务。
 
 ~~~powershell
 .\gradlew.bat runLoomTerminal --console=plain -q
@@ -77,7 +77,7 @@ loom:/$ exit
 
 反复运行的程序建议先用 `lsc /home/hello.ls -o /bin/greet.exl` 编译一次。此后输入 `greet`、`run greet`、`run /bin/greet` 或 `run /bin/greet.exl` 即可启动，每条用户指令只收 1 CU。详见[命令查找顺序](guest.md#命令查找)。
 
-两条路径使用同一个 [Java 种子编译器](../../experiments/loomvm/java/LoomCompiler.java)，都由虚拟 CPU 执行 L100 机器码。镜像不包含 LS 源码或语法树。正式游戏终端仍由原版 [LoomScript](../../src/main/java/com/covalent/ifn/loom/LoomScript.java) 解释脚本。有关 LS 版编译器的验证结果，见[编译器自举](bootstrap.md)。
+两条路径使用同一个 [Java 种子编译器](../../experiments/loomvm/java/LoomCompiler.java)，都由虚拟 CPU 执行 L100 机器码。镜像不包含 LS 源码或语法树。游戏中的 `legacy` 命令保留 [LoomScript 兼容解释器](../../src/main/java/com/covalent/ifn/loom/LoomScript.java)。有关 LS 版编译器的验证结果，见[编译器自举](bootstrap.md)。
 
 #### 运行游戏 ROM 的示例
 
@@ -153,7 +153,7 @@ return 42;
 
 `html.heading("A & B")` 等价于 `mpm.call("html.heading", "A & B")`。K0 的原生调用支持 0 至 4 个字符串参数，结果也是字符串。传入整数用 `text.decimal(n)`，读取十进制整数用 `text.number(s)`。可用 `try/catch` 处理 `E_MPM` 和 `E_NO_MEMORY`。Shell 保留更具体的设备错误信息。编译后的镜像仍需在执行时找到目标包并通过权限检查。
 
-正式游戏的[脚本服务](../../src/main/java/com/covalent/ifn/loom/ScriptJobs.java) 提供 `std/env`、`std/net`、`std/sequence`、`std/transfer` 和 [MPM v1](../mpm-api.md) 附属库。前四个模块、闭包和动态增删对象字段尚未移植到 K0。正式终端的 MPM 描述文件也不能作为 L100 镜像启动。
+正式游戏的[脚本服务](../../src/main/java/com/covalent/ifn/loom/ScriptJobs.java) 提供[九个标准模块](production.md)和 [MPM v1](../mpm-api.md) 附属库。闭包式 RPC 和动态对象字段仍由兼容解释器处理。正式终端的 MPM 描述文件也不能作为 L100 镜像启动。
 
 #### L100 运行时
 
@@ -165,9 +165,9 @@ return 42;
 
 ### JS 子集
 
-JS 与 LS 共用词法扫描器。[JS 解析器](../../experiments/loomvm/java/ScriptProgram.java) 单独生成解释器指令，数字使用双精度，`7 / 2` 得到 `3.5`。支持字符串拼接和 `.length`、布尔值、`null`、`undefined`、`NaN`、`Infinity`、严格比较、分支、循环、顶层具名函数及递归。函数要先声明再调用，实参与形参数量须相同。提供 `Number`、`String`、`Math.floor/ceil/abs/sqrt/min/max/pow`、`console.log`、`readLine`、`yield` 和 `exit`。每次输出含换行最多 120 B。
+JS 与 LS 共用词法扫描器。[JS 解析器](../../experiments/loomvm/java/ScriptProgram.java) 单独生成解释器指令，数字使用双精度，`7 / 2` 得到 `3.5`。支持字符串拼接和 `.length`、布尔值、`null`、`undefined`、`NaN`、`Infinity`、严格比较、分支、循环、顶层具名函数及递归。函数要先声明再调用，实参与形参数量须相同。提供 `Number`、`String`、`Math.floor/ceil/abs/sqrt/min/max/pow`、`console.log`、`readLine`、`yield` 和 `exit`。每次输出含换行最多 120 B。`sleep(ticks)` 可等待 1 到 72000 刻。条件表达式 `test ? yes : no` 只执行选中的分支。字符串支持 `trim`、`slice`、`includes`、`startsWith`、`endsWith`、`indexOf` 和大小写转换。通过 `mpm.call` 可以调用已挂载的包和游戏内服务。
 
-当前未实现完整 ECMAScript。没有数组、对象、闭包、模块、异步 API、`eval`、Java 互操作、文件或网络访问。字符串转义、作用域和数值转换只覆盖常用形式。解释栈采用分区内的数据配额，最高 4 KiB。每个值计 8 B，字符串另计每个 UTF-16 代码单元 2 B，调用帧另计 16 B。这是客体计费，实际 Java 堆占用需要另测。
+当前未实现完整 ECMAScript。没有数组、对象、闭包、模块、异步 API、`eval`、Java 互操作、宿主文件或宿主网络访问。字符串转义、作用域和数值转换只覆盖常用形式。解释栈采用分区内的数据配额，最高 4 KiB。每个值计 8 B，字符串另计每个 UTF-16 代码单元 2 B，调用帧另计 16 B。这是客体计费，实际 Java 堆占用需要另测。
 
 ### SFM 兼容范围
 
@@ -188,7 +188,7 @@ END
 - `a`、`b`、`c` 各代表一个虚拟库存。每个库存可存铁锭和煤各 64 件。初始 `a` 有 64 枚铁锭和 16 块煤。物品可省略 `minecraft:`，不指定物品时依次尝试铁锭和煤。`stock` 查看当前数量。
 - `INPUT` 记录来源、总量上限和来源保留量。`OUTPUT` 按来源顺序尝试接收，`RETAIN` 限定目标库存上限。只扣实际接收量，多个输出共享本轮剩余输入额度。`FORGET` 和触发块结束均清空来源。`EACH` 对单库存标签与裸标签效果相同。
 - `EVERY` 支持正整数刻或秒，1 秒按 20 刻算。到期前任务进入 `TIMER`，落后时跳过错过的周期。每份程序最多 8 个触发块、每块最多 8 条输入，合计最多 256 条内部指令。条件支持 `IF 标签 HAS 比较 数量 [物品] THEN … [ELSE …] END`。
-- 尚未接入世界容器、AE2、流体、能量、红石、标签组、面或槽位选择。未知物品、标签和不支持的语句在启动前报错。定时器持续运行，直到 `kill` 或结束会话。
+- 正式工厂可操作游戏内物品容器和 ME。`TO EACH a, b` 依次处理多个目标。支持单面和单槽，如 `TOP SIDE SLOTS 0`。未知物品和非法语法在启动前报错，实际端口在操作时解析。流体、能量和化学品可用 LS 的 `std/transfer`。SFM 定时器持续运行到被终止或关机。
 
 ## 成本与验证
 
@@ -202,7 +202,7 @@ END
 
 `lsc` 和 `check` 仍按源码每 127 B 收 12 CU。内核、文件与控制台按原[设备规则](devices.md)结算。[对照测试](../../experiments/loomvm/java/GuestSourceChecks.java) 中，带循环和模块导入的程序直接运行需 462 个用户 CU，编译后需 231 个用户 CU。整机费用还取决于文件大小和系统调用次数，运行刻数也会受到调度影响。
 
-开头实验盘示例的 `lsc` 和随后 `run` 合计用 700 CPU CU 和 48 设备 CU，含命令处理和提示符。2 CU/t 下分别需要 159 和 216 个模拟刻，256 CU/t 下为 5 和 6 刻。`.\gradlew.bat checkLoomKernel` 运行[回归测试](../../experiments/loomvm/java/GuestLanguageChecks.java)。其中 64 台机器各运行一个 JS 长循环和一个 SFM 定时任务，分别核对 1 至 64 件目标库存。测试按顺序驱动各机器，未测游戏服 TPS。
+开头实验盘示例的 `lsc` 和随后 `run` 合计用 702 CPU CU 和 48 设备 CU，含命令处理和提示符。2 CU/t 下分别需要 159 和 217 个模拟刻，256 CU/t 下为 5 和 6 刻。`.\gradlew.bat checkLoomKernel` 运行[回归测试](../../experiments/loomvm/java/GuestLanguageChecks.java)。其中 64 台机器各运行一个 JS 长循环和一个 SFM 定时任务，分别核对 1 至 64 件目标库存。测试按顺序驱动各机器，未测游戏服 TPS。
 
 `.\gradlew.bat checkLoomParity` 用游戏解释器和 L100 镜像分别执行[同一批 LS 程序](../../src/loomParity/java/LoomParityChecks.java)，将两者的输出与预期值逐一对照。L100 测试给每个程序 256 B 数据区和每片 7 CU。另在 1、2 和 256 CU/t 下通过 K0 终端编译和运行游戏 ROM 示例，核对独立镜像在移除源码后仍能输出 `12`、返回 0 并回收 RAM。本版该程序的 L100 代码为 1,708 B，封装后为 2,300 B。
 

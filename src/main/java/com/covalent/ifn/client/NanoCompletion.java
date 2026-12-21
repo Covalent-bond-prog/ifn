@@ -65,7 +65,12 @@ final class NanoCompletion {
                     Map.entry("process", List.of("busy", "done")),
                     Map.entry("me", List.of("count", "has")),
                     Map.entry("vm", List.of("alloc", "address", "free", "readU8", "writeU8")),
-                    Map.entry("net", List.of("listen", "connect")),
+                    Map.entry("net", List.of("listen", "connect", "send", "receive", "sender", "request")),
+                    Map.entry("fs", List.of("read", "exists", "list", "write")),
+                    Map.entry("system_time", List.of("tick", "day")),
+                    Map.entry("system_process", List.of("pid", "list", "send", "receive", "sender")),
+                    Map.entry("system_device", List.of("bind", "bindAll", "name", "type", "count", "size", "at", "one", "online", "cap", "free", "capacity", "busy", "done")),
+                    Map.entry("ae2", List.of("count", "has", "orders", "craft", "poll")),
                     Map.entry("env", List.of("get")),
                     Map.entry("server", List.of("handle", "serve")),
                     Map.entry("session", List.of("request", "close")),
@@ -74,7 +79,8 @@ final class NanoCompletion {
                     Map.entry("pattern_provider", List.of("provide", "requires", "held", "Order")),
                     Map.entry("Order", List.of("id", "target", "input", "output")));
     private static final List<String> LIBS =
-            List.of("std/net", "std/env", "std/transfer", "std/sequence", "std/pattern_provider");
+            List.of("std/net", "std/env", "std/transfer", "std/sequence", "std/pattern_provider",
+                    "std/fs", "std/time", "std/process", "std/device", "std/ae2");
     private final LinkedHashMap<String, Def> symbols = new LinkedHashMap<>();
     private final Map<String, List<String>> classes = new HashMap<>();
     private final Map<String, Def> methods = new HashMap<>();
@@ -197,6 +203,7 @@ final class NanoCompletion {
                 String path = name.substring(1, name.length() - 1);
                 String type = path.substring(path.lastIndexOf('/') + 1);
                 String alias = t(i + 2).equals("as") ? t(i + 3) : type.split("\\.", 2)[0];
+                if (Set.of("std/process", "std/device", "std/time").contains(path)) type = "system_" + type;
                 scopes.peek().put(alias, new Def("library", type, "", "", ""));
                 continue;
             }

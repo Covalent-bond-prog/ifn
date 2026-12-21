@@ -100,12 +100,32 @@ public final class LoomGameTests {
                 times.length, times[times.length/2]/1e6, times[times.length*95/100-1]/1e6, times[times.length-1]/1e6, jobs[jobs.length*95/100-1]/1e6);
     }
 
+    @GameTest(template="loom_lab", batch="production_ae2", timeoutTicks=10300)
+    public static void crafting(GameTestHelper test) throws IOException {
+        ProductionChecks.crafting(test);
+    }
+
+    @GameTest(template="loom_lab", batch="production_industry", timeoutTicks=8800)
+    public static void industry(GameTestHelper test) throws IOException {
+        ProductionChecks.industry(test);
+    }
+
+    @GameTest(template="loom_lab", batch="production_services", timeoutTicks=4000)
+    public static void services(GameTestHelper test) throws IOException {
+        ProductionChecks.services(test);
+    }
+
+    @GameTest(template="loom_lab", batch="production_k0", timeoutTicks=6500)
+    public static void production(GameTestHelper test) throws IOException {
+        ProductionChecks.verify(test);
+    }
+
     @GameTest(template="loom_lab", batch="mpm", timeoutTicks=500)
     public static void packages(GameTestHelper test) throws IOException {
         MpmChecks.verify(test);
     }
 
-    @GameTest(template="loom_lab", timeoutTicks=800)
+    @GameTest(template="loom_lab", timeoutTicks=1400)
     public static void factories(GameTestHelper test) {
         var machines = new ArrayList<LoomMachine>();
         var player = UUID.randomUUID();
@@ -148,6 +168,23 @@ public final class LoomGameTests {
             sample(test,"64-wait-128-jobs");
             for (var m : machines) {
                 test.assertTrue(ScriptJobs.reservedBytes(m)>0, "Wait did not block");
+                ScriptJobs.reset(m);
+            }
+            try {
+                for (var m : machines) {
+                    m.mount("/").volume().save("/home/load.js", "console.log('LIVE'); while(true) { yield(); }");
+                    for (int j=0; j<2; j++) m.router().kernel().submit(m,"/home/load.js",null,player,()->false);
+                }
+            } catch (IOException ex) { throw new IllegalStateException(ex); }
+        });
+        test.runAtTickTime(1100, () -> {
+            sample(test,"64-K0-128-jobs");
+            for (var m : machines) {
+                try {
+                    String log = ScriptJobs.status(m,"",false,player,true);
+                    test.assertTrue(m.router().kernel().ready() && log.lines().count()==2
+                            && log.lines().allMatch(s -> s.contains("K0 RUN") && s.endsWith("LIVE")),"K0 starvation " + log);
+                } catch (IOException ex) { throw new IllegalStateException(ex); }
                 ScriptJobs.reset(m);
             }
             try { verifyRecovery(test,machines.getFirst(),player); }

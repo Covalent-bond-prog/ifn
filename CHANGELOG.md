@@ -10,6 +10,12 @@ LoomScript 的整数表达式复用 JVM 的原生整数运算，减少临时对�
 
 新增实验性 [ComputeProvider 接口](docs/compute-api.md)。附属模组可以通过已获池位的 AE2 节点向算力池提供 CU，同一台设备的每刻额度由所有工厂共享。
 
+成型工厂现在默认启动 LoomOS K0。输入 `kernel` 检查启动状态，`run /os/lib/hello.ls` 直接运行，或用 `lsc /os/lib/hello.ls -o /bin/hello.exl` 编译后输入 `hello`。原生 LS 源码按需编译，每条用户指令消耗 2 CU，EXL 消耗 1 CU。旧版动态脚本可用 `legacy`，已发布的 ME 工序沿用原有订单和缓冲区。详见[工厂使用手册](docs/loomvm/production.md)和[编译器自举记录](docs/loomvm/bootstrap.md)。
+
+九个标准库模块提供设备选择、资源搬运、序列机、AE2 合成、文件、环境变量、时间、进程和网络接口。`run` 也支持游戏内的 JS 和 SFM 子集。MPM 增加模块化路由器、神化刷怪笼、热力和敌对神经网络查询，以及 HTML、本地 Git 历史和单节点文件存储控制器原型。
+
+用 `service list` 查看服务，用 `service enable` 注册开机脚本。`httpd`、`gitd` 和 `dfsd` 默认关闭，启用后仅在游戏网络内提供只读访问。跨厂请求需要防火墙放行。普通进程在重启后结束，自启脚本从头运行。
+
 ## English
 
 This branch starts from 0.4.7 and preserves the save format. Each formed factory shares one Loom L100 (2 CU/t) and 1 KiB of onboard RAM across its panels. External capacity adds to the board under the existing policy. Each new panel consumes one AE2 1K Crafting Storage and each slot one 1K factory memory card. Existing machines gain the onboard hardware automatically.
@@ -19,6 +25,12 @@ Boot requires FE, a valid disk in A and at least one expansion card. Loss of pow
 LoomScript uses primitive integer arithmetic for eligible expressions and requests bounded CPU slices. Scheduling rotates across factories and locally between jobs. See [performance and regression tests](docs/loom-performance.md).
 
 The experimental [ComputeProvider API](docs/compute-api.md) lets add-ons supply CU through AE2 nodes admitted to the pool. All factories share each device’s per-tick budget.
+
+Formed factories now boot LoomOS K0. Check the boot state with `kernel`. Run `run /os/lib/hello.ls` or compile it with `lsc /os/lib/hello.ls -o /bin/hello.exl` and then type `hello`. Native LS compiles statements on demand at 2 CU per user instruction. EXL costs 1 CU per user instruction. Use `legacy` for older dynamic scripts. Published ME workflows retain their order and buffer handling. See the [factory guide](docs/loomvm/production.md) and [compiler bootstrap results](docs/loomvm/bootstrap.md).
+
+Nine standard modules cover devices, transfers, sequence machines, AE2 crafting, files, environment variables, time, processes and networking. `run` also accepts the in-game JS and SFM subsets. MPM adds queries for Modular Routers, Apothic Spawners, Thermal and Hostile Neural Networks, plus HTML, local Git history and a single-node file storage controller prototype.
+
+Use `service list` to inspect services and `service enable` to register startup scripts. The read-only `httpd`, `gitd` and `dfsd` services default to off and operate only inside the game. Requests from other factories require a firewall rule. Rebooting ends ordinary processes and restarts enabled scripts from the beginning.
 
 # IFN 0.4.7 · 泛洪攻击 / Flood Attack
 

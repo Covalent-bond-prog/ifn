@@ -1343,6 +1343,7 @@ fn dependency() {
     if (word("as") != 0) { alias = binding(); }
     if (alias == 0 || vm.readU8(reserved+alias) != 0) { return fail(); }
     semi();
+    if (text.compare(text.slice(path,0,4),"std/") == 0) { path = "/os/lib/" + path; }
     if (text.code(path,0) == 64) { path = "/os/lib/mpm/" + path + ".mpm"; }
     if (text.code(path,0) != 47) { path = text.concat(folder,path); }
     if (text.compare(text.slice(path,0,12),"/os/lib/mpm/") != 0 || text.compare(text.slice(path,-4,path.length),".mpm") != 0) {

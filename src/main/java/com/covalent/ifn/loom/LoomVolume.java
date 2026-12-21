@@ -86,6 +86,7 @@ public final class LoomVolume {
     public String read(String name) throws IOException {
         path(name);
         if (boot && MpmRegistry.current().files().containsKey(name)) return MpmRegistry.current().files().get(name);
+        if (boot && name.startsWith("/os/lib/std/")) return ROM.get(name);
         return files.getOrDefault(name, boot ? ROM.get(name) : null);
     }
 
@@ -115,11 +116,13 @@ public final class LoomVolume {
 
     public void save(String name, String content) throws IOException {
         path(name);
-        if (boot && (name.startsWith(MpmRegistry.BIN) || name.startsWith(MpmRegistry.LIB))) throw new IOException("E_ROFS");
+        boolean command = boot && name.startsWith(MpmRegistry.BIN) && name.endsWith(".exl")
+                && !MpmRegistry.current().files().containsKey(name);
+        if (boot && (name.startsWith(MpmRegistry.BIN) && !command || name.startsWith(MpmRegistry.LIB) || name.startsWith("/os/lib/std/"))) throw new IOException("E_ROFS");
         if (isDirectory(name)) throw new IOException("E_ISDIR");
         int slash = name.lastIndexOf('/');
         String parent = slash == 0 ? "/" : name.substring(0, slash);
-        if (!parent.equals("/") && !(boot && DIRS.contains(parent))) throw new IOException("E_NOENT");
+        if (!parent.equals("/") && !(boot && (DIRS.contains(parent) || command && parent.equals("/os/bin")))) throw new IOException("E_NOENT");
         if (content.getBytes(StandardCharsets.UTF_8).length > MAX_TEXT) throw new IOException("E_FILE_SIZE");
         var next = new TreeMap<>(files);
         if (boot && content.equals(ROM.get(name))) next.remove(name);

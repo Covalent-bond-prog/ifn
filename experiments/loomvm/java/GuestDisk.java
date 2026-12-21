@@ -16,6 +16,22 @@ import java.util.TreeSet;
 
 final class GuestDisk implements GitHistory.Files {
     final GuestMpm mpm;
+    private GitHistory.Files mounted;
+
+    static GuestDisk mounted(GuestMpm mpm, GitHistory.Files volume) {
+        var disk = new GuestDisk(false, mpm);
+        disk.mounted = volume;
+        mpm.descriptors().forEach((name, body) -> disk.files.put(name, body.getBytes(StandardCharsets.UTF_8)));
+        return disk;
+    }
+
+    private byte[] contents(String path) {
+        if (mounted == null || files.containsKey(path)) return files.get(path);
+        try {
+            String value = mounted.read(path);
+            return value == null ? null : value.getBytes(StandardCharsets.UTF_8);
+        } catch (IOException error) { throw new IllegalArgumentException(error.getMessage(), error); }
+    }
     static final List<String> DEMOS = List.of("hello.ls", "demo.js", "move.sfm");
     private static final List<String> COMMAND_PATH = List.of("/os/bin", "/bin");
     private static final Set<String> NEED_ARGUMENTS = Set.of("cat", "run", "kill", "send", "js", "sfm",
@@ -43,6 +59,8 @@ final class GuestDisk implements GitHistory.Files {
     GuestDisk session() { return new GuestDisk(this); }
     long version() { return version; }
     boolean development() { return development; }
+    boolean installed() { return mounted != null; }
+    GitHistory.Files volume() { return mounted == null ? this : mounted; }
 
     static GuestDisk development(Map<String, String> boot, Map<String, String> data) {
         return new GuestDisk(boot, data, true, GuestMpm.LOCAL);
@@ -199,7 +217,7 @@ final class GuestDisk implements GitHistory.Files {
     private byte[] lookup(int op, String path) {
         validate(path);
         path = mpm.resolve(path);
-        byte[] content = (op == 1 ? listings : files).get(path);
+        byte[] content = op == 1 ? listings.get(path) : contents(path);
         if (content == null) {
             if (files.containsKey(path)) throw new IllegalArgumentException("E_NOTDIR");
             if (listings.containsKey(path)) throw new IllegalArgumentException("E_ISDIR");
@@ -264,16 +282,25 @@ final class GuestDisk implements GitHistory.Files {
 
     private void checkTarget(String path, String parent) {
         validate(path);
+        if (mounted != null) {
+            if (path.startsWith("/os/") && !(path.startsWith("/os/bin/") && path.endsWith(".exl")))
+                throw new IllegalArgumentException("E_READONLY");
+            return;
+        }
         if (!path.startsWith(parent + "/") || path.lastIndexOf('/') != parent.length() || path.contains(" ")
                 || listings.containsKey(path) || files.containsKey(path) && !temporary.contains(path))
             throw new IllegalArgumentException("E_READONLY");
         if (!listings.containsKey(parent)) throw new IllegalArgumentException("E_NOENT");
     }
 
-    @Override public boolean directory(String path) { return path.equals("/home") && listings.containsKey(path); }
+    @Override public boolean directory(String path) throws IOException {
+        return mounted != null ? mounted.directory(path) : path.equals("/home") && listings.containsKey(path);
+    }
 
     @Override public String read(String path) {
-        return files.containsKey(path) ? source(path) : null;
+        validate(path);
+        byte[] content = contents(path);
+        return content == null ? null : utf8(content, 0);
     }
 
     @Override public void save(String path, String value) throws IOException {
@@ -285,6 +312,12 @@ final class GuestDisk implements GitHistory.Files {
 
     private void store(String path, byte[] content) {
         if (content.length > fileLimit) throw new IllegalArgumentException("E_FILE_SIZE");
+        if (mounted != null) {
+            try { mounted.save(path, utf8(content, 0)); }
+            catch (IOException error) { throw new IllegalArgumentException(error.getMessage(), error); }
+            version++;
+            return;
+        }
         boolean create = !temporary.contains(path);
         int size = temporaryBytes + content.length + (create ? validate(path) : -files.get(path).length);
         if (size > volumeLimit || create && temporary.size() >= countLimit) throw new IllegalArgumentException("E_VOLUME_SIZE");
@@ -352,7 +385,7 @@ final class GuestDisk implements GitHistory.Files {
         Stage stage = stages.get(owner);
         if (stage == null) {
             if (offset != 0) throw new IllegalArgumentException("E_OFFSET");
-            stage = new Stage(path, files.get(path));
+            stage = new Stage(path, contents(path));
             stages.put(owner, stage);
         }
         if (!stage.path.equals(path) || offset != stage.size) throw new IllegalArgumentException("E_OFFSET");
@@ -378,7 +411,8 @@ final class GuestDisk implements GitHistory.Files {
         if (stage == null || !stage.path.equals(path)) throw new IllegalArgumentException("E_OFFSET");
         cancel(owner);
         if (!commit) return;
-        if (stage.original != files.get(path)) throw new IllegalArgumentException("E_CHANGED");
+        if (mounted == null ? stage.original != files.get(path) : !java.util.Arrays.equals(stage.original, contents(path)))
+            throw new IllegalArgumentException("E_CHANGED");
         byte[] content = stage.snapshot();
         String text = utf8(content, 0);
         if (executable(path)) L100Image.decode(text, false, development);

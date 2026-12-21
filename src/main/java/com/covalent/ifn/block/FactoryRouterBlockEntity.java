@@ -44,6 +44,10 @@ public class FactoryRouterBlockEntity extends AENetworkedBlockEntity
     }
     private final com.covalent.ifn.loom.LoomProvider loom=new com.covalent.ifn.loom.LoomProvider(this);
     public com.covalent.ifn.loom.LoomProvider loom() { return loom; }
+    private final com.covalent.ifn.loom.LoomServices services = new com.covalent.ifn.loom.LoomServices(this);
+    public com.covalent.ifn.loom.LoomServices services() { return services; }
+    private final com.covalent.ifn.loom.k0.FactoryKernel kernel = new com.covalent.ifn.loom.k0.FactoryKernel(this);
+    public com.covalent.ifn.loom.k0.FactoryKernel kernel() { return kernel; }
     private final com.covalent.ifn.loom.LoomHardware hardware = new com.covalent.ifn.loom.LoomHardware();
     public com.covalent.ifn.loom.LoomHardware hardware() { return hardware; }
     private final com.covalent.ifn.loom.ScriptNetworkConfig scriptNetwork=new com.covalent.ifn.loom.ScriptNetworkConfig();
@@ -53,6 +57,7 @@ public class FactoryRouterBlockEntity extends AENetworkedBlockEntity
     public void saveAdditional(net.minecraft.nbt.CompoundTag tag,net.minecraft.core.HolderLookup.Provider registry) {
         super.saveAdditional(tag,registry);
         tag.put("loom",loom.save(registry));
+        tag.put("loomServices",services.save());
         tag.put("scriptNetwork",scriptNetwork.save());
         var settings=new net.minecraft.nbt.CompoundTag();
         config.writeToNBT(settings,registry);tag.put("terminalSettings",settings);
@@ -61,13 +66,14 @@ public class FactoryRouterBlockEntity extends AENetworkedBlockEntity
     public void loadTag(net.minecraft.nbt.CompoundTag tag,net.minecraft.core.HolderLookup.Provider registry) {
         super.loadTag(tag,registry);
         loom.load(tag.getCompound("loom"),registry);
+        services.load(tag.getCompound("loomServices"));
         scriptNetwork.load(tag.getCompound("scriptNetwork"));
         config.readFromNBT(tag.getCompound("terminalSettings"),registry);
     }
     @Override
-    public void onChunkUnloaded() { hardware.clear(); loom.detach(); super.onChunkUnloaded(); }
+    public void onChunkUnloaded() { kernel.shutdown(); hardware.clear(); loom.detach(); super.onChunkUnloaded(); }
     @Override
-    public void setRemoved() { hardware.clear(); loom.detach(); super.setRemoved(); }
+    public void setRemoved() { kernel.shutdown(); hardware.clear(); loom.detach(); super.setRemoved(); }
     @Override
     public void addAdditionalDrops(Level world,BlockPos pos,java.util.List<ItemStack> drops) {
         super.addAdditionalDrops(world,pos,drops); loom.drops(drops);

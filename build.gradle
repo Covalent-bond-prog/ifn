@@ -180,6 +180,7 @@ def checkLoomBootstrap = tasks.register('checkLoomBootstrap', JavaExec) {
     dependsOn assembleLoomKernel
     classpath = sourceSets.loomGuest.runtimeClasspath
     mainClass = 'LoomBootstrap'
+    inputs.dir('src/main/resources/data/ifn/loomos/rom/os/lib/std')
     args guestDisk.get().asFile, loomToolchain.asFile, loomBootstrap.get().asFile
     def program = providers.gradleProperty('loomCompile')
     if (program.isPresent()) args layout.projectDirectory.file(program.get()).asFile
@@ -192,22 +193,36 @@ def checkLoomBootstrapParity = tasks.register('checkLoomBootstrapParity', JavaEx
 }
 tasks.named('check') { dependsOn checkLoomBootstrapParity }
 
-if (providers.gradleProperty('loomGuestGameTest').isPresent()) {
-    def guestTestSources = tasks.register('prepareLoomGuestGameSources', Sync) {
+def vmSources = { String taskName, String namespace, boolean lab ->
+    tasks.register(taskName, Sync) {
+        inputs.property('namespace', namespace)
+        filteringCharset = 'UTF-8'
         from('experiments/loomvm/java') {
             include '*.java'
             exclude '*Checks.java', 'Main.java', 'LoomBootstrap.java', 'GuestTerminal.java'
+            if (!lab) exclude 'ToolchainMachine.java', 'LoomGuest.java'
             eachFile { file ->
                 boolean first = true
                 file.filter { String line ->
                     if (!first) return line
                     first = false
-                    return 'package com.covalent.ifn.loom.guesttest;\n' + line
+                    return "package com.covalent.ifn.loom.$namespace;\n" + line
                 }
             }
         }
-        into layout.buildDirectory.dir('generated/sources/loomGuestGameTest')
+        into layout.buildDirectory.dir("generated/sources/$namespace")
     }
+}
+sourceSets.main.java.srcDir vmSources('prepareLoomRuntime', 'k0', false)
+tasks.named('processResources') {
+    dependsOn assembleLoomKernel
+    into('loom-k0') {
+        from(guestDisk) { include 'os/kernel.lvm' }
+        from('experiments/loomvm') { include 'stdlib/*.asm' }
+    }
+}
+if (providers.gradleProperty('loomGuestGameTest').isPresent()) {
+    def guestTestSources = vmSources('prepareLoomGuestGameSources', 'guesttest', true)
     sourceSets.create('loomGuestGameTest') {
         java.srcDir guestTestSources
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
@@ -294,3 +309,33 @@ var checkBundledLanguages = tasks.register('checkBundledLanguages') {
     }
 }
 tasks.named('check') { dependsOn checkBundledLanguages }
+
+var checkBundledKernel = tasks.register('checkBundledKernel') {
+    dependsOn jar
+    def archive = tasks.named('jar').flatMap { it.archiveFile }
+    inputs.file(archive)
+    doLast {
+        new java.util.zip.ZipFile(archive.get().asFile).withCloseable { zip ->
+            def prefix = 'com/covalent/ifn/loom/k0/'
+            def entries = zip.entries()*.name as Set
+            def needed = ['loom-k0/os/kernel.lvm']
+            ['Machine','FactoryKernel','Cpu','LoomCompiler','GuestJs','GuestSfm','ProcessFiles'].each {
+                needed.add(prefix + it + '.class')
+            }
+            ['strings','memory','collections','codec'].each { needed.add('loom-k0/stdlib/' + it + '.asm') }
+            ['env','time','process','fs','net','ae2','device','transfer','sequence'].each {
+                needed.add('data/ifn/loomos/rom/os/lib/std/' + it + '.ls')
+            }
+            def missing = needed.findAll { !entries.contains(it) || zip.getEntry(it).size <= 0 }
+            if (missing) throw new GradleException('Missing K0 runtime files ' + missing)
+            def forbidden = entries.findAll { name ->
+                name.endsWith('.exl') || name.contains('/guesttest/') || name.endsWith('/loom_lab.nbt') ||
+                    (name.startsWith(prefix) && name.endsWith('.class') && (name.contains('Checks') ||
+                        name.substring(prefix.length()).split(/[$.]/)[0] in ['ToolchainMachine','LoomGuest','Main','GuestTerminal','LoomBootstrap']))
+            }
+            if (forbidden) throw new GradleException('Development files in the production JAR ' + forbidden)
+            logger.lifecycle('Verified K0 runtime, kernel image and nine factory libraries in the JAR')
+        }
+    }
+}
+tasks.named('check') { dependsOn checkBundledKernel }

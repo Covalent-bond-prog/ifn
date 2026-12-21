@@ -29,6 +29,9 @@ final class Machine {
         final Cpu cpu;
         final GuestInterpreter interpreter;
         final LoomSource source;
+        GuestDisk volume;
+        String failure;
+        boolean paused;
         int state = READY;
         long reply = -1;
 
@@ -51,11 +54,17 @@ final class Machine {
         }
     }
 
+    interface Observer {
+        void output(long handle, String text);
+        void exit(long handle, long result, String failure, int pc);
+    }
+    Observer observer;
     final Cpu kernel;
     private long userCu;
     int quantum, spent, irq, fault;
     boolean sleep, frameEnded;
-    private final int ram, io, reserved;
+    private int ram, io;
+    private final int reserved;
     private final byte[] board;
     private int free;
     private boolean deviceTurn, stopped;
@@ -102,6 +111,16 @@ final class Machine {
 
     Replay replayView() {
         return faultView != null ? faultView : new Replay(irq, userState(1), userCpu(1), pending());
+    }
+
+    void resize(int bytes, int bandwidth) {
+        if (bytes < 2048 || bytes > DEVELOPMENT_RAM || bandwidth < 1 || bandwidth > 1024)
+            throw new IllegalArgumentException("E_NO_MEMORY");
+        free += bytes - ram;
+        ram = bytes;
+        io = bandwidth;
+        ByteBuffer.wrap(board).order(ByteOrder.LITTLE_ENDIAN).putInt(ram).putInt(io);
+        irq |= HARDWARE;
     }
 
     int taskCount() { return tasks.size(); }
@@ -163,10 +182,63 @@ final class Machine {
 
     private long install(Cpu cpu, GuestInterpreter interpreter, LoomSource source) {
         long handle = nextHandle++;
-        tasks.put(handle, new Task(handle, cpu, interpreter, source));
+        Task task = new Task(handle, cpu, interpreter, source);
+        task.volume = disk;
+        tasks.put(handle, task);
         free -= CONTEXT + cpu.ram.length;
         irq |= TASK;
         return handle;
+    }
+
+    long launch(GuestDisk volume, String path, int bytes, GuestSfm.Inventory inventory) {
+        String error = admissionError();
+        if (error != null) throw new IllegalStateException(error);
+        if (bytes < 384 || bytes > Math.min(free, 65_536)) throw new IllegalArgumentException("E_NO_MEMORY");
+        int data = bytes - CONTEXT;
+        long handle;
+        if (path.endsWith(".ls")) {
+            var source = new LoomSource(LoomCompiler.prepare(volume, path), data, false);
+            handle = install(source.cpu, null, source);
+        } else if (path.endsWith(".js") || path.endsWith(".sfm")) {
+            String source = volume.source(path);
+            GuestInterpreter worker = path.endsWith(".js") ? new GuestJs(source, data) : new GuestSfm(source, inventory, now);
+            handle = install(new Cpu(data), worker);
+        } else {
+            var image = volume.program(path);
+            handle = install(new Cpu(image.code(), false, data, image.entry(), false), null);
+        }
+        tasks.get(handle).volume = volume;
+        return handle;
+    }
+
+    String state(long handle) {
+        Task task = tasks.get(handle);
+        if (task == null) return "STOP";
+        if (task.paused) return "PAUSED";
+        return switch (task.state) {
+            case WAIT_INPUT -> "WAIT_INPUT";
+            case WAIT_TIMER -> "WAIT_TIMER";
+            case WAIT_FILE -> "WAIT_IO";
+            default -> "RUN";
+        };
+    }
+
+    void pause(long handle, boolean paused) {
+        Task task = tasks.get(handle);
+        if (task == null) throw new IllegalArgumentException("E_JOB_ID");
+        task.paused = paused;
+        irq |= TASK;
+    }
+
+    void send(long handle, String text) {
+        Task task = tasks.get(handle);
+        if (task == null || task.state != WAIT_INPUT) throw new IllegalArgumentException("E_NOT_WAITING");
+        byte[] input = encodeLine(text);
+        if (input.length > task.cpu.r[2]) throw new IllegalArgumentException("E_INPUT");
+        System.arraycopy(input, 0, task.cpu.ram, (int) task.cpu.r[1] - task.cpu.base, input.length);
+        task.reply = input.length;
+        task.state = SYSCALL;
+        irq |= TASK;
     }
 
     private String admissionError() {
@@ -184,7 +256,7 @@ final class Machine {
     private boolean dropUser(long handle) {
         Task task = tasks.remove(handle);
         if (task == null) return false;
-        if (disk != null) disk.cancel(handle);
+        if (task.volume != null) task.volume.cancel(handle);
         if (task.state == WAIT_FILE) {
             for (Request request : queue.values()) {
                 if (request.owner == handle) {
@@ -203,7 +275,7 @@ final class Machine {
         stopped = true;
         if (replay) faultView = replayView();
         for (Task task : tasks.values()) {
-            if (disk != null) disk.cancel(task.handle);
+            if (task.volume != null) task.volume.cancel(task.handle);
             if (faultView == null || faultView.user() != task.cpu) task.clear();
         }
         tasks.clear();
@@ -276,7 +348,13 @@ final class Machine {
             if (active != null) {
                 Cpu user = active.cpu;
                 int fuel = Math.min(available, quantum);
-                int event = active.run(fuel, now);
+                int event;
+                try { event = active.run(fuel, now); }
+                catch (RuntimeException failure) {
+                    if (observer == null) throw failure;
+                    active.failure = java.util.Objects.toString(failure.getMessage(), "E_SCRIPT");
+                    event = Cpu.ILLEGAL;
+                }
                 quantum -= user.spent;
                 spent += user.spent;
                 userCu += user.spent;
@@ -296,6 +374,8 @@ final class Machine {
                         if (quantum == 0) leaveUser(QUANTUM, 0);
                     }
                     default -> {
+                        if (active.failure == null && active.interpreter instanceof GuestJs js) active.failure = js.failure();
+                        if (active.failure == null) active.failure = "E_TRAP " + event;
                         active.state = FAULTED;
                         leaveUser(FAULT, event);
                     }
@@ -324,7 +404,7 @@ final class Machine {
     private void enterUser() {
         long[] r = kernel.r;
         Task task = tasks.get(r[1]);
-        if (task == null || task.state != READY && task.state != SYSCALL) leaveUser(UNAVAILABLE, 1);
+        if (task == null || task.paused || task.state != READY && task.state != SYSCALL) leaveUser(UNAVAILABLE, 1);
         else if (r[2] < 1 || r[2] > 256) leaveUser(UNAVAILABLE, 2);
         else {
             active = task;
@@ -376,6 +456,8 @@ final class Machine {
                 irq &= COMPLETION | INPUT;
             }
             case 4 -> {
+                var task = tasks.get(r[1]);
+                if (task != null && observer != null) observer.exit(task.handle, task.cpu.r[1], task.failure, task.cpu.pc);
                 if (!dropUser(r[1])) return STALE;
             }
             case 5 -> { return submit(r); }
@@ -415,7 +497,7 @@ final class Machine {
         r[8] = ram;
         for (Task task : tasks.values()) {
             if (Long.compareUnsigned(task.handle, r[1]) <= 0) continue;
-            if (runnableOnly && task.state != READY && task.state != SYSCALL) continue;
+            if (runnableOnly && (task.paused || task.state != READY && task.state != SYSCALL)) continue;
             r[2] = task.handle;
             r[3] = task.reply;
             r[4] = task.state;
@@ -440,6 +522,7 @@ final class Machine {
         int from = (int) address - user.base;
         if (!validText(user.ram, from, (int) length, false)) return INVALID;
         System.arraycopy(user.ram, from, kernel.ram, 512 - kernel.base, (int) length);
+        if (observer != null) observer.output(task.handle, new String(user.ram, from, (int) length, StandardCharsets.UTF_8));
         task.reply = length;
         r[2] = length;
         return OK;
@@ -497,10 +580,11 @@ final class Machine {
         var request = new Request(3, (int) r[2], new byte[0]);
         request.owner = task.handle;
         if (request.operation == 7) {
-            request.mpm = disk.mpm.user(task.cpu);
+            request.mpm = task.interpreter instanceof GuestJs js ? js.request(task.volume.mpm)
+                    : task.volume.mpm.user(task.cpu);
             request.due = request.mpm.cost();
         }
-        if (request.operation == 5) request.due = disk.commitCost(task.handle);
+        if (request.operation == 5) request.due = task.volume.commitCost(task.handle);
         task.state = WAIT_FILE;
         queue.put(nextTicket, request);
         r[2] = nextTicket++;
@@ -511,10 +595,13 @@ final class Machine {
         Task task = tasks.get(request.owner);
         if (task == null || task.state != WAIT_FILE) return;
         try {
-            task.reply = request.mpm == null ? transfer(task, request.operation)
-                    : GuestMpm.complete(task.cpu, disk, request.mpm);
+            if (request.mpm != null && task.interpreter instanceof GuestJs js) {
+                js.complete(task.volume, request.mpm);
+                task.reply = 0;
+            } else task.reply = request.mpm == null ? transfer(task, request.operation)
+                    : GuestMpm.complete(task.cpu, task.volume, request.mpm);
         } catch (IllegalArgumentException error) {
-            if (request.operation == 4 || request.operation == 5) disk.cancel(task.handle);
+            if (request.operation == 4 || request.operation == 5) task.volume.cancel(task.handle);
             task.reply = switch (error.getMessage()) {
                 case "E_ARGUMENTS", "E_PATH" -> -1;
                 case "E_NOENT", "E_ISDIR" -> -2;
@@ -529,6 +616,7 @@ final class Machine {
     }
 
     private int transfer(Task task, int op) {
+        var disk = task.volume;
         Cpu user = task.cpu;
         long[] r = user.r;
         int end = user.base + user.ram.length;

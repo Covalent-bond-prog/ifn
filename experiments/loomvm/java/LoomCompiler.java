@@ -8,6 +8,7 @@ import java.util.Map;
 final class LoomCompiler implements LoomTree {
     private interface Type {}
     private enum Scalar implements Type { INT, BOOL, TEXT, ERROR, VEC, MAP, VOID }
+    private enum Endpoint implements Type { SET, DEVICE, PORT, PROCESS, ME }
     private static final Type INT = Scalar.INT, BOOL = Scalar.BOOL, TEXT = Scalar.TEXT, ERROR = Scalar.ERROR, VOID = Scalar.VOID;
     private static final Type VEC = Scalar.VEC, MAP = Scalar.MAP;
     private record Array(Type element) implements Type {}
@@ -57,6 +58,7 @@ final class LoomCompiler implements LoomTree {
         final Map<String, Shape> classes = new HashMap<>();
         final Map<String, Slot> globals = new HashMap<>();
         final Map<String, Unit> imports = new HashMap<>();
+        String path;
         boolean ready;
 
         void unique(String name) {
@@ -103,6 +105,7 @@ final class LoomCompiler implements LoomTree {
             throw new IllegalArgumentException("E_LS module limit");
         Block program = new LoomParser(source, code.development).program();
         Unit unit = new Unit(), parent = main.unit;
+        unit.path = path;
         modules.put(path, unit);
         main.unit = unit;
         main.scopes.push(unit.globals);
@@ -111,6 +114,7 @@ final class LoomCompiler implements LoomTree {
                 unit.unique(imp.name());
                 if (disk == null) throw LoomTree.error(imp.line(), "import needs guest volume");
                 String file = imp.path();
+                if (file.startsWith("std/")) file = "/os/lib/" + file;
                 if (file.startsWith("@")) file = "/os/lib/mpm/" + file + ".mpm";
                 if (!file.endsWith(".ls") && !(file.startsWith("/os/lib/mpm/") && file.endsWith(".mpm"))) file += ".ls";
                 if (!file.startsWith("/")) file = path.substring(0, path.lastIndexOf('/') + 1) + file;
@@ -227,12 +231,18 @@ final class LoomCompiler implements LoomTree {
         }
 
         private Slot resolve(Name name) {
+            Slot slot = lookup(name);
+            if (slot == null) throw LoomTree.error(name.line(), "unknown name");
+            return slot;
+        }
+
+        private Slot lookup(Name name) {
             for (var scope : scopes) {
                 Slot var = scope.get(name.id());
                 if (var != null) return var;
                 if (scope == unit.globals) break;
             }
-            throw LoomTree.error(name.line(), "unknown name");
+            return null;
         }
 
         private void store(Slot var, int r) { s.line("SD r" + r + "," + var.address); }
@@ -272,6 +282,8 @@ final class LoomCompiler implements LoomTree {
                     s.mark(end);
                 }
             } else if (stmt instanceof Each || stmt instanceof Loop) loop(stmt);
+            else if (stmt instanceof Wait w) waitUntil(w);
+            else if (stmt instanceof Industrial i) industrial(i);
             else if (stmt instanceof Attempt a) attempt(a);
             else if (stmt instanceof Action a) action(a);
             else throw new AssertionError(stmt);
@@ -296,27 +308,10 @@ final class LoomCompiler implements LoomTree {
                 s.mark(next.label);
                 if (loop.update() != null) expression(loop.update(), 1);
             } else if (stmt instanceof Each each) {
-                if (!(value(each.array(), 1) instanceof Array array))
-                    throw LoomTree.error(each.array().line(), "array required");
-                Slot cursor = slot(INT, false), end = slot(INT, false);
-                Slot item = declare(each.name(), array.element(), each.fixed());
-                s.line("LD r2,r1,0");
-                s.line("ADDI r1,r1,8");
-                store(cursor, 1);
-                s.constant(3, 3);
-                s.line("SHL r2,r2,r3");
-                s.line("ADD r2,r1,r2");
-                store(end, 2);
-                s.mark(test);
-                load(1, cursor);
-                load(2, end);
-                s.line("BEQ r1,r2," + stop.label);
-                s.line("LD r2,r1,0");
-                store(item, 2);
-                s.line("ADDI r1,r1,8");
-                store(cursor, 1);
-                scoped(each.body());
-                s.mark(next.label);
+                Type collection = value(each.array(), 1);
+                if (collection == Endpoint.SET) devices(each, test);
+                else if (collection instanceof Array array) array(each, test, array);
+                else throw LoomTree.error(each.array().line(), "array required");
             }
             s.jump(test);
             s.mark(stop.label);
@@ -324,6 +319,109 @@ final class LoomCompiler implements LoomTree {
             stop = outerStop;
             scopes.pop();
             slots = start;
+        }
+
+        private void devices(Each each, String test) {
+            Slot snapshot = slot(Endpoint.SET, true), cursor = slot(INT, false), end = slot(INT, true);
+            Slot device = declare(each.name(), Endpoint.DEVICE, each.fixed());
+            store(snapshot, 1);
+            endpointCall("size", List.of(), 1, INT, each.array().line());
+            store(end, 1);
+            store(cursor, 0);
+            s.mark(test);
+            load(1, cursor);
+            load(2, end);
+            s.line("BEQ r1,r2," + stop.label);
+            s.line("ADDI r2,r1,1");
+            store(cursor, 2);
+            invoke("str_decimal", 1, 1, true);
+            s.move(3, 1);
+            load(2, snapshot);
+            system("device.at", 2);
+            store(device, 1);
+            scoped(each.body());
+            s.mark(next.label);
+        }
+
+        private void array(Each each, String test, Array array) {
+            Slot cursor = slot(INT, false), end = slot(INT, false);
+            Slot item = declare(each.name(), array.element(), each.fixed());
+            s.line("LD r2,r1,0");
+            s.line("ADDI r1,r1,8");
+            store(cursor, 1);
+            s.constant(3, 3);
+            s.line("SHL r2,r2,r3");
+            s.line("ADD r2,r1,r2");
+            store(end, 2);
+            s.mark(test);
+            load(1, cursor);
+            load(2, end);
+            s.line("BEQ r1,r2," + stop.label);
+            s.line("LD r2,r1,0");
+            store(item, 2);
+            s.line("ADDI r1,r1,8");
+            store(cursor, 1);
+            scoped(each.body());
+            s.mark(next.label);
+        }
+
+        private void system(String operation, int arity) {
+            s.line("ADDI r1,r0," + code.string("std/" + operation));
+            invoke("mpm_call" + arity, 1, arity + 1, true);
+        }
+
+        private void waitUntil(Wait w) {
+            if (!installed()) throw LoomTree.error(w.line(), "wait requires factory");
+            require(value(w.timeout(), 2), INT, w.line());
+            invoke("str_decimal", 2, 1, true);
+            system("time.deadline", 1);
+            Slot deadline = slot(TEXT, true);
+            store(deadline, 1);
+            String retry = code.label(), done = code.label();
+            s.mark(retry);
+            value(w.test(), 1);
+            s.line("BNE r1,r0," + done);
+            load(2, deadline);
+            system("time.check", 1);
+            s.line("YIELD");
+            s.jump(retry);
+            s.mark(done);
+            slots--;
+        }
+
+        private void port(Expr expr, int register) {
+            Type type = value(expr, register);
+            if (type != Endpoint.ME && type != Endpoint.PORT && type != TEXT)
+                throw LoomTree.error(expr.line(), "port required");
+        }
+
+        private void industrial(Industrial action) {
+            if (!installed()) throw LoomTree.error(action.line(), "operation requires factory");
+            boolean move = action.from() != null;
+            if (move) {
+                port(action.from(), 2);
+                port(action.to(), 3);
+            }
+            int n = move ? 4 : 2;
+            require(value(action.item(), n), TEXT, action.line());
+            require(value(action.quantity(), n + 1), INT, action.line());
+            require(value(action.timeout(), n + 2), INT, action.line());
+            Slot heap = slot(INT, true), timeout = slot(TEXT, true);
+            store(heap, 12);
+            invoke("str_decimal", n + 2, 1, true);
+            store(timeout, n + 2);
+            invoke("str_decimal", n + 1, 1, true);
+            system(move ? "io.move" : "io.craft", n);
+            String retry = code.label(), done = code.label();
+            s.mark(retry);
+            load(2, timeout);
+            system("io.poll", 1);
+            s.line("BNE r1,r0," + done);
+            s.line("YIELD");
+            s.jump(retry);
+            s.mark(done);
+            load(12, heap);
+            slots -= 2;
         }
 
         private void action(Action a) {
@@ -450,6 +548,10 @@ final class LoomCompiler implements LoomTree {
         }
 
         private Type lower(Expr e, int r, boolean printing) {
+            if (e instanceof Name name && name.id().equals("me") && lookup(name) == null && installed()) {
+                s.line("ADDI r" + r + ",r0," + code.string("me"));
+                return Endpoint.ME;
+            }
             if (e instanceof Literal l) {
                 if (l.value() instanceof String text) {
                     s.line("ADDI r" + r + ",r0," + code.string(text));
@@ -528,6 +630,7 @@ final class LoomCompiler implements LoomTree {
                 if (f.base() instanceof Literal l && l.value() instanceof String str) s.constant(r, str.length());
                 else {
                     Type type = value(f.base(), r);
+                    if (type == Endpoint.SET) return endpointCall("size", List.of(), r, INT, f.line());
                     if (type instanceof Array) s.line("LD r" + r + ",r" + r + ",0");
                     else if (type == VEC || type == MAP)
                         invoke(type == VEC ? "vec_length" : "map_length", r, 1, true);
@@ -543,6 +646,21 @@ final class LoomCompiler implements LoomTree {
                     }
                 }
                 return INT;
+            }
+            if (e instanceof Field f && imported(f) == null) {
+                Type receiver = value(f.base(), r);
+                if (receiver == Endpoint.DEVICE) {
+                    if (f.name().equals("process")) return Endpoint.PROCESS;
+                    if (f.name().equals("input") || f.name().equals("output")) {
+                        if (r >= 9) throw LoomTree.error(f.line(), "expression limit");
+                        s.line("ADDI r" + (r + 1) + ",r0," + code.string(f.name().equals("input") ? "/up" : "/down"));
+                        invoke("str_concat", r, 2, true);
+                        return Endpoint.PORT;
+                    }
+                }
+                var field = member(receiver, f, r);
+                load(r, field);
+                return field.type;
             }
             Slot target = reference(e, r);
             load(r, target);
@@ -755,6 +873,95 @@ final class LoomCompiler implements LoomTree {
             s.line("SLTU r" + r + ",r" + r + ",r13");
         }
 
+        private boolean installed() { return disk != null && disk.installed(); }
+
+        private Type endpointCall(String method, List<Expr> arguments, int r, Type result, int line) {
+            if (r + arguments.size() + 1 > 9) throw LoomTree.error(line, "expression limit");
+            s.move(r + 1, r);
+            s.line("ADDI r" + r + ",r0," + code.string("std/device." + method));
+            int cursor = r + 2;
+            for (var arg : arguments) {
+                Type actual = value(arg, cursor);
+                if (actual == INT) invoke("str_decimal", cursor, 1, true);
+                else require(actual, TEXT, line);
+                cursor++;
+            }
+            boolean scalar = result == INT || result == BOOL;
+            Slot heap = scalar ? slot(INT, true) : null;
+            if (scalar) store(heap, 12);
+            invoke("mpm_call" + (arguments.size() + 1), r, arguments.size() + 2, true);
+            if (scalar) {
+                invoke("str_number", r, 1, true);
+                load(12, heap);
+                slots--;
+            }
+            return result;
+        }
+
+        private Type endpoint(Endpoint receiver, String method, Call call, int r) {
+            Type result = switch (receiver) {
+                case SET -> switch (method) {
+                    case "one", "at" -> Endpoint.DEVICE;
+                    case "count" -> INT;
+                    case "empty" -> BOOL;
+                    default -> null;
+                };
+                case DEVICE -> switch (method) {
+                    case "ip", "name", "type" -> TEXT;
+                    case "online", "cap" -> BOOL;
+                    default -> null;
+                };
+                case PROCESS -> method.equals("busy") || method.equals("done") ? BOOL : null;
+                case PORT -> switch (method) {
+                    case "side", "slot" -> Endpoint.PORT;
+                    case "count", "capacity", "free" -> INT;
+                    default -> null;
+                };
+                case ME -> method.equals("count") ? INT : method.equals("has") ? BOOL : null;
+            };
+            if (result == null) throw LoomTree.error(call.line(), "unknown device method");
+            if (receiver == Endpoint.SET && method.equals("count")) method = "size";
+            int arity = switch (method) {
+                case "has" -> 2;
+                case "at", "cap", "side", "slot", "count" -> 1;
+                default -> 0;
+            };
+            if (arity != call.arguments().size()) throw LoomTree.error(call.line(), "argument count");
+            return endpointCall(method, call.arguments(), r, result, call.line());
+        }
+
+        private Type intrinsic(String name, Call call, int r) {
+            int count = switch (name) {
+                case "time.tick", "time.day", "time.date" -> 0;
+                case "math.min", "math.max" -> 2;
+                case "math.abs", "log.tail", "item.classOf", "item.tags", "resource.kind" -> 1;
+                default -> throw LoomTree.error(call.line(), "unknown function");
+            };
+            if (call.arguments().size() != count) throw LoomTree.error(call.line(), "argument count");
+            if (r + count > 9) throw LoomTree.error(call.line(), "expression limit");
+            boolean math = name.startsWith("math.");
+            Type input = math || name.equals("log.tail") ? INT : TEXT;
+            for (int i = 0; i < count; i++) require(value(call.arguments().get(i),r+i+1),input,call.line());
+            boolean numeric = math || name.equals("time.tick") || name.equals("time.day");
+            Slot heap = numeric ? slot(INT, true) : null;
+            if (numeric) store(heap, 12);
+            if (input == INT && count == 2) {
+                Slot right = slot(INT, true);
+                store(right, r + 2);
+                invoke("str_decimal", r + 1, 1, true);
+                load(r + 2, right);
+                slots--;
+                invoke("str_decimal", r + 2, 1, true);
+            } else if (input == INT) invoke("str_decimal", r + 1, 1, true);
+            s.line("ADDI r" + r + ",r0," + code.string("std/" + name));
+            invoke("mpm_call" + count, r, count + 1, true);
+            if (!numeric) return TEXT;
+            invoke("str_number", r, 1, true);
+            load(12, heap);
+            slots--;
+            return INT;
+        }
+
         private Type call(Call c, int r) {
             Routine target;
             var args = new ArrayList<Type>();
@@ -773,6 +980,9 @@ final class LoomCompiler implements LoomTree {
             } else if (c.target() instanceof Field f && imported(f) != null) {
                 target = imported(f).functions.get(f.name());
             } else if (c.target() instanceof Field f) {
+                if (installed() && f.base() instanceof Name name && lookup(name) == null
+                        && List.of("math","time","log","resource","item").contains(name.id()))
+                    return intrinsic(name.id() + "." + f.name(), c, r);
                 if (f.base() instanceof Name name && name.id().equals("vm")) return memory(c, f.name(), r);
                 if (f.base() instanceof Name name && name.id().equals("fs")) return file(c, f.name(), r);
                 if (f.base() instanceof Name name && name.id().equals("mpm") && f.name().equals("call")) {
@@ -788,15 +998,41 @@ final class LoomCompiler implements LoomTree {
                     if (n.id().equals("map")) return builtin(c, "map_new", r, MAP, INT);
                 }
                 Type receiver = value(f.base(), r);
+                if (receiver instanceof Endpoint endpoint) return endpoint(endpoint, f.name(), c, r);
                 if (receiver == VEC || receiver == MAP) return collection(c, receiver, f.name(), r);
                 if (!(receiver instanceof Shape shape) || f.name().equals("constructor"))
                     throw LoomTree.error(c.line(), "invalid receiver");
                 target = shape.methods.get(f.name());
                 args.add(receiver);
-            } else if (c.target() instanceof Name name) target = unit.functions.get(name.id());
+            } else if (c.target() instanceof Name name) {
+                target = unit.functions.get(name.id());
+                if (target == null && installed() && (name.id().equals("bind") || name.id().equals("bindAll"))) {
+                    if (c.arguments().isEmpty() && name.id().equals("bindAll"))
+                        s.line("ADDI r" + r + ",r0," + code.string("*"));
+                    else if (c.arguments().size() == 1) require(value(c.arguments().getFirst(),r),TEXT,c.line());
+                    else throw LoomTree.error(c.line(), "argument count");
+                    return endpointCall("bindAll", List.of(), r, Endpoint.SET, c.line());
+                }
+            }
             else throw LoomTree.error(c.line(), "call target");
             if (target == null) throw LoomTree.error(c.line(), "unknown name");
-            for (Expr arg : c.arguments()) args.add(value(arg, r + args.size()));
+            boolean sequence = target.module.path.equals("/os/lib/std/sequence.ls");
+            boolean industrial = sequence || target.module.path.equals("/os/lib/std/transfer.ls");
+            for (Expr arg : c.arguments()) {
+                int reg = r + args.size();
+                Type type = value(arg, reg);
+                if (industrial && type instanceof Endpoint) type = TEXT;
+                if (sequence && args.size() == 1 && type == INT) {
+                    invoke("str_decimal", reg, 1, true);
+                    type = TEXT;
+                }
+                args.add(type);
+            }
+            if (sequence && args.size() == 3 && target.fn.params().size() == 4) {
+                if (r + 3 > 9) throw LoomTree.error(c.line(), "expression limit");
+                s.constant(r + 3, 1);
+                args.add(INT);
+            }
             Type result = target.specialize(args, c.line());
             invoke(target.entry, r, args.size(), false);
             return result;

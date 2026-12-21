@@ -57,32 +57,85 @@ public final class ScriptJobs {
         return bytes;
     }
 
-    public static int start(
-            LoomMachine m, String path, String source, UUID player, boolean privileged)
-            throws IOException {
+    private static Job reserve(LoomMachine m, String path, UUID player, boolean privileged) throws IOException {
         var group = on(m);
         m.status().requireReady();
         var active =
                 group.jobs.values().stream()
-                        .filter(j -> j.machine.equals(m.panel().machine()) && !j.finished)
+                        .filter(j -> j.machine.equals(m.panel().machine()) && !j.finished && !j.stopped)
                         .toList();
         if (active.size() >= 8
-                || group.jobs.values().stream().filter(j -> !j.finished).count() >= 128)
+                || group.jobs.values().stream().filter(j -> !j.finished && !j.stopped).count() >= 128)
             throw new IOException("E_JOB_LIMIT");
         int remaining = m.memory() - m.usedMemory();
         if (remaining < 384) throw new IOException("E_NO_MEMORY");
-        LoomScript code;
-        try {
-            code = new LoomScript(source);
-        } catch (Fault e) {
-            throw new IOException(e.getMessage());
-        }
         int bytes = Math.min(65536, Math.max(384, remaining / 2));
         var job = new Job(group, group.nextId++, m, path, player, privileged, bytes);
         group.jobs.put(job.id, job);
-        job.worker = Thread.ofVirtual().name("IFN-LS-" + job.id).start(() -> job.run(code));
+        return job;
+    }
+
+    public static int start(LoomMachine m, String path, String source, UUID player, boolean privileged) throws IOException {
+        var job = reserve(m, path, player, privileged);
+        try { job.legacy(source); }
+        catch (RuntimeException e) {
+            job.group.jobs.remove(job.id);
+            throw new IOException(e.getMessage(), e);
+        }
         return job.id;
     }
+
+    public static Job submit(LoomMachine m, String path, UUID player, java.util.function.BooleanSupplier delegated)
+            throws IOException {
+        boolean owner = m.canWrite(player);
+        var job = reserve(m, path, player, owner || delegated.getAsBoolean());
+        if (!owner) job.delegated = delegated;
+        job.managed = true;
+        job.nativeJob = true;
+        job.state = "K0 LOAD";
+        return job;
+    }
+
+    public static void shutdown(LoomMachine host) {
+        var group = servers.get(host.router().getLevel().getServer());
+        if (group == null) return;
+        group.kernels.remove(host.router());
+        for (Job job : group.jobs.values()) if (job.router == host.router() && !job.finished) {
+            job.cancelPlan();
+            job.stop("E_FACTORY_CHANGED");
+            group.rpc.remove(job);
+        }
+    }
+
+    static boolean live(LoomMachine m, int id) {
+        var job = on(m).jobs.get(id);
+        return job != null && !job.stopped && !job.finished && job.machine.equals(m.panel().machine());
+    }
+
+    public static String control(LoomMachine m, String command, String arg, UUID user, boolean admin) throws IOException {
+        int split = arg.indexOf(' ');
+        int id;
+        try { id = Integer.parseInt(split < 0 ? arg : arg.substring(0, split)); }
+        catch (NumberFormatException e) { throw new IOException("E_JOB_ID"); }
+        var job = on(m).jobs.get(id);
+        if (job == null || job.finished || job.stopped || !job.machine.equals(m.panel().machine()))
+            throw new IOException("E_JOB_ID");
+        if (!admin && !user.equals(job.owner)) throw new IOException("E_PERM");
+        if (command.equals("send")) {
+            if (!job.nativeJob || split < 0) throw new IOException("send <pid> <text>");
+            job.router.kernel().send(id, arg.substring(split + 1));
+        } else {
+            if (split >= 0) throw new IOException("E_JOB_ID");
+            boolean pause = command.equals("pause");
+            if (job.nativeJob) job.router.kernel().pause(id, pause);
+            job.paused = pause;
+            job.state = pause ? "PAUSED" : "RUN";
+        }
+        return job.state + " " + id;
+    }
+
+    private final Set<FactoryRouterBlockEntity> kernels = new LinkedHashSet<>();
+    public static void schedule(LoomMachine host) { on(host).kernels.add(host.router()); }
 
     public static String status(LoomMachine m, String arg, boolean stop, UUID user, boolean admin)
             throws IOException {
@@ -113,10 +166,12 @@ public final class ScriptJobs {
     }
 
     public static void reset(LoomMachine m) {
+        m.router().kernel().shutdown();
         var group = on(m);
         group.rpc.forgetMachine(m.panel().machine(), m.router().getLevel().getServer().getTickCount());
         group.jobs.values().removeIf(job -> {
             if (!job.machine.equals(m.panel().machine())) return false;
+            job.cancelPlan();
             job.stop("E_FACTORY_RESET");
             group.rpc.remove(job);
             return true;
@@ -126,7 +181,7 @@ public final class ScriptJobs {
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post event) {
         var group = servers.get(event.getServer());
-        if (group == null || group.jobs.isEmpty()) return;
+        if (group == null || group.jobs.isEmpty() && group.kernels.isEmpty()) return;
         int now = event.getServer().getTickCount();
         group.rpc.tick(now);
         var history = new HashMap<UUID, Integer>();
@@ -135,33 +190,45 @@ public final class ScriptJobs {
         for (var j : ordered)
             if (j.finished) {
                 if (!j.detached) {
+                    j.cancelPlan();
+                    j.router.services().forget(j);
                     group.rpc.remove(j);
                     j.detached = true;
                 }
                 if (history.merge(j.machine, 1, Integer::sum) > 8
                         || (long) now - j.lastSeen > 12000) group.jobs.remove(j.id);
             }
-
         var queues = new LinkedHashMap<UUID, MachineQueue>();
         for (var job : group.jobs.values()) if (!job.finished && !job.stopped) {
             var queue = queues.computeIfAbsent(job.machine, ignored -> new MachineQueue());
             if (job.prepare(now, queue.reserved)) {
                 queue.reserved += job.capacity;
-                queue.workers.add(job);
+                if (!job.nativeJob && !job.paused) queue.workers.add(job);
             }
         }
+        for (var router : group.kernels) {
+            if (!router.isRemoved()) {
+                var key = router.kernel().identity();
+                if (key != null) queues.computeIfAbsent(key, ignored -> new MachineQueue()).router = router;
+            }
+        }
+        group.kernels.clear();
         if (queues.isEmpty()) return;
         var factories = new ArrayList<>(queues.values());
         Collections.rotate(factories, Math.floorMod(now, factories.size()));
         for (var queue : factories) {
             var workers = queue.workers;
-            if (workers.isEmpty()) continue;
-            Collections.rotate(workers, Math.floorMod(now, workers.size()));
-            for (var job : workers) if (!job.finished && !job.stopped) job.runSlice();
+            if (queue.router != null && (now & 1) == 0) queue.router.kernel().tick();
+            if (!workers.isEmpty()) {
+                Collections.rotate(workers, Math.floorMod(now, workers.size()));
+                for (var job : workers) if (!job.finished && !job.stopped) job.runSlice();
+            }
+            if (queue.router != null && (now & 1) != 0) queue.router.kernel().tick();
         }
     }
 
     private static final class MachineQueue {
+        FactoryRouterBlockEntity router;
         final List<Job> workers = new ArrayList<>(2);
         int reserved;
     }
@@ -169,10 +236,38 @@ public final class ScriptJobs {
     @SubscribeEvent
     public static void stop(ServerStoppedEvent event) {
         var group = servers.remove(event.getServer());
-        if (group != null) group.jobs.values().forEach(j -> j.stop("E_SHUTDOWN"));
+        if (group != null) group.jobs.values().forEach(j -> { j.cancelPlan(); j.stop("E_SHUTDOWN"); });
     }
 
-    static final class Job implements LoomScript.Runtime {
+    public static final class Job implements LoomScript.Runtime {
+        FactoryCalls.Craft craft;
+        void cancelPlan() {
+            if (craft != null && !craft.plan.result().isDone()) craft.plan.result().cancel(true);
+            craft = null;
+        }
+        private final com.covalent.ifn.loom.k0.ProcessFiles files;
+        private Map<String,com.covalent.ifn.loom.mpm.MpmCatalog.Export> system;
+        private boolean nativeJob, paused, managed;
+        private java.util.function.BooleanSupplier delegated;
+        public int pid() { return id; }
+        public com.covalent.ifn.loom.k0.ProcessFiles files() { return files; }
+        public int bytes() { return capacity; }
+        public boolean root(LoomMachine m) throws IOException {
+            return privileged && (!managed || (delegated == null ? m.canWrite(owner) : delegated.getAsBoolean()));
+        }
+        public void state(String value) { state = value; }
+        public void end(String result) {
+            cancelPlan();
+            state = result;
+            finished = true;
+            prepared = null;
+        }
+        public void legacy(String source) {
+            var code = new LoomScript(source);
+            nativeJob = false;
+            state = "RUN";
+            worker = Thread.ofVirtual().name("IFN-LS-" + id).start(() -> run(code));
+        }
         final ScriptJobs group;
         final int id, capacity;
         final UUID machine, owner, disk;
@@ -183,6 +278,32 @@ public final class ScriptJobs {
         volatile boolean finished, stopped;
         volatile String state = "RUN";
         private final Deque<String> output = new ArrayDeque<>();
+        private record Message(String from, String body, int size) {}
+        private final ArrayDeque<Message> messages = new ArrayDeque<>();
+        private int messageBytes;
+        private String sender = "";
+        String offer(String from, String text) throws IOException {
+            int size = 16 + from.length() + text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            if (messages.size() >= 16 || size > Math.min(capacity / 2, 4096) - messageBytes) throw new IOException("E_BUSY");
+            messages.addLast(new Message(from, text, size));
+            messageBytes += size;
+            return "OK";
+        }
+        String receive() {
+            var message = messages.pollFirst();
+            if (message == null) { sender = ""; return ""; }
+            sender = message.from;
+            messageBytes -= message.size;
+            return message.body;
+        }
+        String sender() { return sender; }
+        String send(int pid, String body) throws IOException {
+            var recipient = group.jobs.get(pid);
+            if (recipient == null || recipient.stopped || recipient.finished || !recipient.machine.equals(machine))
+                throw new IOException("E_JOB_ID");
+            if (!privileged && !recipient.owner.equals(owner)) throw new IOException("E_PERM");
+            return recipient.offer(Integer.toString(id), body);
+        }
         final Map<String, Native> handlers = new HashMap<>();
         final BlockingQueue<ScriptRpc.Request> inbox = new ArrayBlockingQueue<>(16);
         final ScriptMemory memory;
@@ -216,6 +337,7 @@ public final class ScriptJobs {
             this.capacity = capacity;
             disk = FactoryDiskItem.id(m.drive().getInternalInventory().getStackInSlot(0));
             memory = new ScriptMemory(capacity, () -> allocated);
+            files = new com.covalent.ifn.loom.k0.ProcessFiles(m,this);
         }
 
         void run(LoomScript code) {
@@ -322,6 +444,23 @@ public final class ScriptJobs {
             if (name.equals("std/net")) return group.rpc.library(this);
             if (name.equals("std/sequence")) return io.sequence();
             if (name.equals("std/transfer")) return new ScriptTransfer(this, io.me);
+            if (Set.of("std/process", "std/time", "std/fs", "std/ae2", "std/device").contains(name)) {
+                if (system == null) system = world(m -> FactoryCalls.bind(m,this,files));
+                return (Obj) method -> {
+                    var f = system.get(name + "." + method);
+                    if (f == null) throw fault("E_METHOD " + method);
+                    return fn(f.arity(), args -> {
+                        var values = args.stream().map(LoomScript::display).toList();
+                        String result = world(f.cost(), m -> f.handler().invoke(files,values));
+                        return switch (method) {
+                            case "pid", "day", "tick", "count", "size", "capacity", "free" -> Long.parseLong(result);
+                            case "online", "cap", "busy", "done", "empty" -> result.equals("1");
+                            case "exists", "has" -> Boolean.parseBoolean(result);
+                            default -> result;
+                        };
+                    });
+                };
+            }
             if (name.startsWith("@")) {
                 try {
                     return library(MpmRegistry.LIB + MpmRegistry.expandIndex(packageIndex, name) + ".mpm");
@@ -334,7 +473,7 @@ public final class ScriptJobs {
                         if (!(a instanceof String || a instanceof Number || a instanceof Boolean)) throw fault("E_ARGUMENT");
                         values.add(LoomScript.display(a));
                     }
-                    return world(f.cost(), m -> MpmRegistry.invoke(f, privileged, MpmRegistry.context(m), values));
+                    return world(f.cost(), m -> MpmRegistry.invoke(f, root(m), MpmRegistry.context(m), values));
                 }));
             }
             if (!name.startsWith("/")) throw fault("E_LIBRARY " + name);
@@ -373,6 +512,13 @@ public final class ScriptJobs {
             }
         }
 
+        String tail(int n) throws IOException {
+            if (n < 0 || n > 32) throw new IOException("E_RANGE");
+            synchronized (output) {
+                return String.join("\n", output.stream().skip(Math.max(0, output.size()-n)).toList());
+            }
+        }
+
         String log() {
             synchronized (output) {
                 return String.join("\n", output);
@@ -390,7 +536,10 @@ public final class ScriptJobs {
             stopped = true;
             state = "STOP";
             print(why);
-            worker.interrupt();
+            if (nativeJob) {
+                router.kernel().cancel(id);
+                finished = true;
+            } else worker.interrupt();
         }
 
         <T> T await(CompletableFuture<T> f) {
@@ -433,7 +582,9 @@ public final class ScriptJobs {
                     throw new IOException("E_FACTORY_CHANGED");
                 if (hw.memory() < MEMORY_BASE_USED + router.hardware().shellBytes() + router.loom().reservedBytes(m) + reserved + capacity)
                     throw new IOException("E_NO_MEMORY");
-                prepared = m;
+                if (privileged && managed && (delegated != null || !nativeJob && task != null) && !root(m))
+                    throw new IOException("E_PERM");
+                if (!nativeJob) prepared = m;
                 return true;
             } catch (IOException | RuntimeException ex) {
                 stop(LoomFault.tagged(ex.getMessage()));
@@ -448,7 +599,6 @@ public final class ScriptJobs {
             var request = refill;
             if (m == null || t == null && request == null) return;
             try {
-
                 int demand = request != null ? quantum : t.cost - paid;
                 paid += LoomBudget.spend(router.getLevel().getServer(), m.compute().selected(), demand);
                 if (request != null ? paid == 0 : paid < t.cost) {
@@ -480,45 +630,45 @@ public final class ScriptJobs {
         }
 
         private DeviceSet select(String selector) {
-            DeviceSet devices =
-                    world(
-                            m -> {
-                                DeviceSet matches = new DeviceSet();
-                                Integer named = selector.startsWith("dns:") ? com.covalent.ifn.block.DnsServerBlockEntity.resolve(m.mainGrid(),selector.substring(4)) : null;
-                                var bus = m.panel().bus();
-                                var level = router.getLevel();
-                                for (var entry : bus.members()) {
-                                    var pos = entry.pos();
-                                    if (!entry.needsAddress()
-                                            || !bus.locallyAddressable(pos)
-                                            || !level.isLoaded(pos)) continue;
-                                    String ip = DeviceAddress.text(entry.address());
-                                    String type =
-                                            BuiltInRegistries.BLOCK
-                                                    .getKey(level.getBlockState(pos).getBlock())
-                                                    .toString();
-                                    if (selector.equals("*")
-                                            || selector.equals("type:" + type)
-                                            || selector.equals("name:" + entry.name())
-                                            || named != null && named == entry.address()
-                                            || selector.equals("ip:" + ip)
-                                            || selector.equals("pos:" + pos.getX() + "," + pos.getY() + "," + pos.getZ())
-                                            || selector.startsWith("cap:")
-                                                    && capability(pos, selector.substring(4))) {
-                                        matches.entries.add(
-                                                new Device(
-                                                        this,
-                                                        pos,
-                                                        entry.address(),
-                                                        entry.name(),
-                                                        type));
-                                    }
-                                }
-                                matches.entries.sort((x, y) -> Integer.compareUnsigned(x.ip, y.ip));
-                                return matches;
-                            });
+            DeviceSet devices = world(m -> select(m, selector));
             allocate(8 * devices.size() + 8);
             return devices;
+        }
+
+        DeviceSet select(LoomMachine m, String selector) throws IOException {
+            DeviceSet matches = new DeviceSet();
+            Integer named = selector.startsWith("dns:") ? com.covalent.ifn.block.DnsServerBlockEntity.resolve(m.mainGrid(),selector.substring(4)) : null;
+            var bus = m.panel().bus();
+            var level = router.getLevel();
+            for (var entry : bus.members()) {
+                var pos = entry.pos();
+                if (!entry.needsAddress()
+                        || !bus.locallyAddressable(pos)
+                        || !level.isLoaded(pos)) continue;
+                String ip = DeviceAddress.text(entry.address());
+                String type =
+                        BuiltInRegistries.BLOCK
+                                .getKey(level.getBlockState(pos).getBlock())
+                                .toString();
+                if (selector.equals("*")
+                        || selector.equals("type:" + type)
+                        || selector.equals("name:" + entry.name())
+                        || named != null && named == entry.address()
+                        || selector.equals("ip:" + ip)
+                        || selector.equals("pos:" + pos.getX() + "," + pos.getY() + "," + pos.getZ())
+                        || selector.startsWith("cap:")
+                                && capability(pos, selector.substring(4))) {
+                    matches.entries.add(
+                            new Device(
+                                    this,
+                                    pos,
+                                    entry.address(),
+                                    entry.name(),
+                                    type));
+                }
+            }
+            matches.entries.sort((x, y) -> Integer.compareUnsigned(x.ip, y.ip));
+            return matches;
         }
 
         static final class DeviceSet extends AbstractList<Device> implements Obj {
@@ -552,7 +702,7 @@ public final class ScriptJobs {
             }
         }
 
-        private boolean capability(BlockPos pos, String cap) {
+        boolean capability(BlockPos pos, String cap) {
             var level = router.getLevel();
             if (cap.equals("process"))
                 return level.getBlockEntity(pos)

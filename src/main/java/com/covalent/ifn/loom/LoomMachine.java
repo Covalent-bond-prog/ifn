@@ -82,6 +82,7 @@ public record LoomMachine(FactoryControllerPanelBlockEntity panel, FactoryRouter
     public Mount mount(String name) throws IOException {
         LoomVolume.path(name);
         boolean data = name.equals("/data") || name.startsWith("/data/");
+        if (data) router.services().require("storage");
         var stack = drive.getInternalInventory().getStackInSlot(data ? 1 : 0);
         if (!(stack.getItem() instanceof FactoryDiskItem disk) || FactoryDiskItem.id(stack)==null)
             throw new IOException(data ? "NO VOLUME B:" : "NO VOLUME A:");

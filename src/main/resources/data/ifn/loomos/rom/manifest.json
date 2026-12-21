@@ -6,8 +6,11 @@
     "/os/lib",
     "/os/help",
     "/data",
+    "/bin",
+    "/home",
     "/tmp",
-    "/jobs"
+    "/jobs",
+    "/os/lib/std"
   ],
   "files": [
     "/os/kernel",
@@ -22,6 +25,15 @@
     "/os/lib/sequence.loom",
     "/os/lib/hello.ls",
     "/os/lib/stock-service.ls",
-    "/os/lib/stock-client.ls"
+    "/os/lib/stock-client.ls",
+    "/os/lib/std/env.ls",
+    "/os/lib/std/time.ls",
+    "/os/lib/std/fs.ls",
+    "/os/lib/std/process.ls",
+    "/os/lib/std/net.ls",
+    "/os/lib/std/device.ls",
+    "/os/lib/std/ae2.ls",
+    "/os/lib/std/sequence.ls",
+    "/os/lib/std/transfer.ls"
   ]
 }

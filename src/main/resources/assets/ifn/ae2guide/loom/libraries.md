@@ -16,6 +16,27 @@ Load your own library with `import "/data/tools.ls" as tools;` and call its top-
 
 The ordinary `io`, `supply`, and `craft` statements and order declarations using `pp.requires` also accept positive signed 64-bit quantities. Moving an item restarts the transfer timeout. The `craft` timeout covers planning and delivery together. On recovery or router removal, buffered items exceeding 36 stacks of one kind per buffer are packed in an extract-only ME Order Recovery Cell. Put it in an ME Drive to retrieve them.
 
+## K0 standard libraries
+
+Use `ls /os/lib/std` to see installed LS modules. Import a module by name, for example `import "std/ae2" as ae;`. In JS, use `mpm.call("std/time.tick")` to read the same service as text. JS supports `sleep(200)` and string filtering with `trim()`, `includes()` and `slice()`. A native LS file can also use `bindAll` with a `for … of` loop.
+
+| Module | Calls |
+| --- | --- |
+| `std/ae2` | `count`, `has`, `orders`. Call `poll()` after `craft(id, n)` to submit the plan and follow delivery. The LS statement `craft "minecraft:glass" x 1 timeout 1200` handles both steps. |
+| `std/device` | `bind` returns a single IP. `bindAll` returns one IP per line. Use `at`, `size`, `online`, `cap`, `count`, `free` and `capacity` to inspect a selection. |
+| `std/fs`, `std/time`, `std/env` | `read`, `exists`, `list`, `write` for files, `tick` and `day` for world time, `get` for variables. |
+| `std/process`, `std/net` | Send local text with `send(pid, text)`. Use `listen(name)` and `send(host, name, text)` for named mailboxes. `receive()` pops one message and `sender()` identifies its author. |
+| `std/sequence`, `std/transfer` | Supply an assembler or collect its output. Transfer items, fluids, chemicals and FE with the functions below. |
+
+SFM programs use real containers. Replace the two example IPs with addresses from `devices` and save the file as `/home/line.sfm`.
+
+~~~text
+EVERY 20 TICKS DO
+    INPUT RETAIN 3 minecraft:copper_ingot FROM "192.168.0.7" BOTTOM SIDE SLOTS 0
+    OUTPUT 1 TO "192.168.0.8" TOP SIDE
+END
+~~~
+
 ## Queries in the shell
 
 Enter one built-in call per `print`. For example, `print math.max(3, 8)` returns `8`. These calls run interactively. Order callbacks can print fields and text and import the libraries below.

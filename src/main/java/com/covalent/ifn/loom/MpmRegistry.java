@@ -60,7 +60,7 @@ public final class MpmRegistry {
 
     MpmRegistry(List<MpmPackage> definitions) {
         environment.put("MPM", BIN + "mpm");
-        environment.put("PATH", "/os/bin");
+        environment.put("PATH", "/os/bin:/bin");
         files.put(BIN + "mpm", "mpm index | mpm list | mpm info <package|@n> | mpm import <package|@n> | mpm tools");
         for (var pkg : definitions) {
             if (packages.putIfAbsent(pkg.id(), pkg) != null)
@@ -173,6 +173,10 @@ public final class MpmRegistry {
     }
 
     public MpmCatalog guest(LoomMachine machine, UUID player) throws IOException {
+        return guest(machine, player, () -> false);
+    }
+
+    public MpmCatalog guest(LoomMachine machine, UUID player, java.util.function.BooleanSupplier delegated) throws IOException {
         var status = machine.status();
         status.requireReady();
         var boot = status.disk();
@@ -187,7 +191,7 @@ public final class MpmRegistry {
             now.requireReady();
             if (!live.equals(machine) || !Objects.equals(identity, live.panel().machine())
                     || !Objects.equals(boot, now.disk())) throw new IOException("E_FACTORY_CHANGED");
-            if (rootRequired && !live.canWrite(player)) throw new IOException("E_PERM");
+            if (rootRequired && !delegated.getAsBoolean() && !live.canWrite(player)) throw new IOException("E_PERM");
         };
         var libraries = new ArrayList<MpmCatalog.Library>();
         for (var pkg : packages.values()) {
@@ -195,7 +199,8 @@ public final class MpmRegistry {
             for (var f : pkg.functions()) {
                 functions.add(new MpmCatalog.Export(f.name(), localized(viewer, f.help()), f.arity(), f.cost(),
                         f.rootOnly(), f.shellTool(), (disk, args) -> {
-                            if (pkg.id().equals("git") && !args.isEmpty() && (args.getFirst().equals("/home")
+                            if (pkg.id().equals("git") && !args.isEmpty() && (disk instanceof com.covalent.ifn.loom.k0.ProcessFiles
+                                    || args.getFirst().equals("/home")
                                     || args.getFirst().startsWith("/home/"))) return GitHistory.run(disk, f.name(), args);
                             return LoomScript.display(invokeAuthorized(f, context(machine), args));
                         }));

@@ -15,6 +15,7 @@ public final class LoomBootstrap {
     private static final int GRANT = 256;
     private static final long LIMIT = 20_000_000_000L;
     private final String kernel, source;
+    private final Map<String, String> standard = new TreeMap<>();
     private final Map<String, String> dependencies = new TreeMap<>();
     private final Path directory, metrics;
 
@@ -23,6 +24,10 @@ public final class LoomBootstrap {
         kernel = Files.readString(disk.resolve("os/kernel.lvm"), StandardCharsets.US_ASCII);
         L100Image.decode(kernel, true);
         source = Files.readString(toolchain.resolve("lsc.ls"));
+        var lib = toolchain.resolve("../../../src/main/resources/data/ifn/loomos/rom/os/lib/std").normalize();
+        if (Files.isDirectory(lib)) try (var modules = Files.newDirectoryStream(lib, "*.ls")) {
+            for (Path module : modules) standard.put("/os/lib/std/" + module.getFileName(), Files.readString(module));
+        }
         try (var paths = Files.list(toolchain)) {
             for (Path file : paths.sorted().toList()) {
                 String name = file.getFileName().toString();
@@ -89,7 +94,7 @@ public final class LoomBootstrap {
 
     private String generate(String phase, String executable, Map<String, String> data, int grant) throws IOException {
         long start = System.nanoTime();
-        try (var m = new ToolchainMachine(kernel, data, Map.of(), grant)) {
+        try (var m = new ToolchainMachine(kernel, data, standard, grant)) {
             var result = m.run(executable, LIMIT);
             String image = result.exit() == 0 ? m.file(OUTPUT) : null;
             record(phase, grant, result, image, start);
@@ -231,6 +236,20 @@ public final class LoomBootstrap {
             execute(detached, first, 42);
             execute(detached, second, 48);
             execute(detached, report, 42);
+        }
+        if (!standard.isEmpty()) {
+            String program = compile("system-bindings",compiler,"""
+                    import "std/time" as clock;
+                    import "std/fs" as files;
+                    if (files.read("/home/value") == "READY") { return clock.tick(); }
+                    return -1;
+                    """, GRANT);
+            var api = new GuestMpm(new com.covalent.ifn.loom.mpm.MpmCatalog(List.of()));
+            api.bindSystem(Map.of(
+                    "std/time.tick", new com.covalent.ifn.loom.mpm.MpmCatalog.Export("tick","tick",0,4,false,false,(disk,args) -> "42"),
+                    "std/fs.read", new com.covalent.ifn.loom.mpm.MpmCatalog.Export("read","read",1,4,false,false,(disk,args) -> disk.read(args.getFirst()))));
+            try (var detached = new ToolchainMachine(kernel, Map.of(), Map.of("/home/value", "READY"), GRANT,
+                    Machine.DEVELOPMENT_RAM, api)) { execute(detached,program,42); }
         }
         String prepare = compile("rollback-helper", compiler, PREPARE, GRANT);
         require(prepare.length() > second.length(), "Volume test requires replacement growth");

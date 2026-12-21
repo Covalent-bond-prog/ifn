@@ -44,13 +44,13 @@ public enum LoomFault {
             case "E_DUP_VOLUME" -> DUPLICATE;
             case "E_COMPUTE_CONFIG" -> CONFIG;
             case "E_PERM", "E_LOGIN", "E_AUTH_WAIT", "E_PASSWORD", "WAIT_ROOT_SETUP" -> ACCESS;
-            case "E_SESSION" -> SESSION;
+            case "E_SESSION", "E_CHANGED" -> SESSION;
             case "E_COMMAND", "E_ARITY" -> COMMAND;
             case "E_PATH", "E_NOENT", "E_NOTDIR", "E_ISDIR", "E_FILE_CHANGED", "E_FILE_SIZE", "E_ROFS", "E_EDITOR_SIZE" -> FILE;
-            case "E_IP", "E_IP_CONFLICT", "E_NO_NETWORK" -> NETWORK;
+            case "E_IP", "E_IP_CONFLICT", "E_NO_NETWORK", "E_NO_SERVICE", "E_SERVICE_OFFLINE" -> NETWORK;
             case "E_NO_ROUTE", "E_ROUTE_LOOP", "E_HOP_LIMIT", "E_NO_SSH_SERVER" -> ROUTE;
             case "E_DEVICE", "E_NO_DEVICE", "E_DEVICE_OFFLINE", "E_NO_PORT", "E_SIDE" -> DEVICE;
-            case "E_JOB_ID", "E_ORDER", "E_LOOM_DATA", "E_ORDER_PC", "E_NO_MODULE" -> JOB;
+            case "E_JOB_ID", "E_NOT_WAITING", "E_ORDER", "E_LOOM_DATA", "E_ORDER_PC", "E_NO_MODULE" -> JOB;
             case "E_JOB_LIMIT", "E_MODULE_LIMIT", "E_SESSION_LIMIT", "E_BUSY" -> RESOURCE;
             default -> token.startsWith("E_") || detail.startsWith("LoomScript line") ? SCRIPT : UNKNOWN;
         };

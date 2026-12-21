@@ -94,7 +94,28 @@ final class LoomParser implements LoomTree {
         }
 
         Statement result;
-        if (in.text().equals("let") || in.text().equals("const")) {
+        if (in.take("wait")) {
+            in.need("(");
+            Expr test = expr();
+            in.need(",");
+            result = new Wait(line, test, expr());
+            in.need(")");
+        } else if (Set.of("io", "supply", "craft").contains(in.text()) && !in.ahead(1).equals(".")) {
+            String op = in.pop();
+            Expr from = null, to = null;
+            if (op.equals("io")) {
+                from = expr();
+                in.need("to");
+            } else if (op.equals("supply")) from = new Name(line, "me");
+            if (from != null) {
+                to = expr();
+                in.need("with");
+            }
+            Expr item = expr();
+            in.need("x");
+            Expr count = expr();
+            result = new Industrial(line, from, to, item, count, in.take("timeout") ? expr() : new Literal(line, 200L));
+        } else if (in.text().equals("let") || in.text().equals("const")) {
             boolean fixed = in.pop().equals("const");
             String id = name();
             in.need("=");

@@ -207,6 +207,12 @@ final class GuestLanguageChecks {
         }
         require(out.toString().equals("5\n0\ntrue\n-9223372036854775808\n9223372036854775807\n" + wide + "\n")
                 && cpu.r[1] == 4294967295L && cpu.detail == 0, "LS output " + out);
+        byte[] large = LoomCompiler.compile("const greeting='" + "a".repeat(280) + "'; print greeting; return 42;");
+        var small = new Cpu(large, false, 256, 0);
+        require(small.run(50) == Cpu.SVC && small.detail == 0 && small.r[1] == -4
+                && Arrays.equals(small.ram, new byte[256]), "Guard before any literal or output on small RAM");
+        var expanded = new Cpu(large, false, 2048, 0);
+        require(expanded.run(2000) == Cpu.SVC && expanded.detail == 1, "The same EXL runs in a larger partition");
         reject(() -> LoomCompiler.compile("const n=1; n++;"), "E_LS");
         reject(() -> LoomCompiler.compile("print 9223372036854775808;"), "E_LS");
         reject(() -> LoomCompiler.compile("print '" + "a".repeat(3100) + "';"), "E_LS image limit");
@@ -215,6 +221,14 @@ final class GuestLanguageChecks {
         reject(() -> new GuestJs(";".repeat(2500), 256), "E_JS");
         reject(() -> new GuestJs("console.log('unterminated);", 256), "E_JS");
         reject(() -> new GuestJs("const p=1; p=3;", 256), "E_JS");
+        reject(() -> new GuestJs("'bad'.slice(1,2,3);", 256), "E_JS");
+        var worker = new GuestJs("""
+                const command = '  LINE:OK '.trim().toLowerCase();
+                const ok = command.startsWith('line') && command.endsWith('ok') && command.includes(':');
+                exit(ok ? (command.slice(command.indexOf(':')+1).toUpperCase() === 'OK' ? 42 : 1) : readLine());
+                """, 512);
+        var jsCpu = new Cpu(512);
+        require(worker.run(jsCpu, 128, 0) == Cpu.SVC && jsCpu.detail == 0 && jsCpu.r[1] == 42, "JS text and conditional branches");
     }
 
     private static void runSource(GuestTerminal t, String expected) {
@@ -280,8 +294,12 @@ final class GuestLanguageChecks {
         require(sfm.run(cpu, 64, 101) == GuestInterpreter.TIMER && sfm.wakeAt == 120, "Missed period backlog");
         require(stock.report().equals("label iron_ingot coal\na 63 14\nb 0 1\nc 1 1"), "Multiple triggers");
         for (String invalid : new String[]{"every 0 ticks do end", "every 1 tick do input from x end",
-                "every 1 tick do output to b top side end", "every redstone pulse do end", "every tick do end trailing"})
+                "every 1 tick do output to b top side slots 65536 end", "every redstone pulse do end", "every tick do end trailing"})
             reject(() -> new GuestSfm(invalid, stock, 0), "E_SFM");
+        var split = new GuestSfm.Stock(4);
+        new GuestSfm("every tick do input from a bottom side output 1 coal to each b, c top side slots 0 end", split, 0)
+                .run(new Cpu(256), 64, 1);
+        require(split.count(1, 1) == 1 && split.count(2, 1) == 1, "SFM multiple outputs");
         var shared = new GuestSfm.Stock(1);
         String source = "every tick do input from a output to b end";
         var first = new GuestSfm(source, shared, 0);

@@ -27,19 +27,24 @@ import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
 @EventBusSubscriber(modid = "ifn")
 public final class ThermalChecks {
-    private static final String FIXTURE = "ifn_thermal_fixture";
+    public static final String FIXTURE = "ifn_thermal_fixture";
 
     private ThermalChecks() {}
 
     @SubscribeEvent
     public static void fixture(RegisterCapabilitiesEvent event) {
-        var energy = new EnergyStorage(500, 100, 100, 125);
-        var tank = new FluidTank(2000);
-        tank.setFluid(new FluidStack(Fluids.WATER, 750));
+        var energy = new java.util.WeakHashMap<BarrelBlockEntity, EnergyStorage>();
+        var tanks = new java.util.WeakHashMap<BarrelBlockEntity, FluidTank>();
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, BlockEntityType.BARREL,
-                (tile, side) -> side == Direction.UP && tile.getPersistentData().getBoolean(FIXTURE) ? energy : null);
+                (tile, side) -> side == Direction.UP && tile.getPersistentData().getBoolean(FIXTURE)
+                        ? energy.computeIfAbsent(tile, k -> new EnergyStorage(500, 100, 100, 125)) : null);
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, BlockEntityType.BARREL,
-                (tile, side) -> side == Direction.DOWN && tile.getPersistentData().getBoolean(FIXTURE) ? tank : null);
+                (tile, side) -> side == Direction.DOWN && tile.getPersistentData().getBoolean(FIXTURE)
+                        ? tanks.computeIfAbsent(tile, k -> {
+                            var tank = new FluidTank(2000);
+                            tank.setFluid(new FluidStack(Fluids.WATER, 750));
+                            return tank;
+                        }) : null);
     }
 
     public static void verify(GameTestHelper test, BlockPos pos) throws IOException {

@@ -58,6 +58,16 @@ public final class LoomBudget {
         return peak;
     }
 
+    public static int available(MinecraftServer server, List<LoomCompute.Source> sources, int limit) {
+        var used = SERVERS.computeIfAbsent(server, ignored -> new LoomBudget()).current(server.getTickCount());
+        int count = 0;
+        for (var source : sources) {
+            count += (int)Math.clamp(source.cuPerTick() - used.getOrDefault(source.hardware(), 0L), 0, limit - count);
+            if (count == limit) break;
+        }
+        return count;
+    }
+
     public static int spend(MinecraftServer server, List<LoomCompute.Source> sources, int request) {
         var budget = SERVERS.computeIfAbsent(server, ignored -> new LoomBudget());
         return budget.spend(server.getTickCount(), sources, request);

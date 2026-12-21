@@ -49,6 +49,8 @@ final class GuestMpmChecks {
             command(t, "run /home/h.ls", "PID 1\n<h1>A &amp; B</h1>\nexit 1 = 42");
             command(t, "lsc /home/h.ls -o /bin/h.exl", "OK");
             command(t, "h", "PID 2\n<h1>A &amp; B</h1>\nexit 2 = 42");
+            command(t, "write /home/m.js console.log(mpm.call('html.heading','A & B'));", "OK");
+            command(t, "js /home/m.js", "PID 3\n<h1>A &amp; B</h1>\nexit 3 = 0");
         }
         var terminal = new GuestTerminal(disk, 256, 17408);
         terminal.boot();

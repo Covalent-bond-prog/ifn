@@ -85,6 +85,13 @@ final class GuestMpm {
         index = List.copyOf(libraries.keySet());
     }
 
+    void bindSystem(Map<String, Export> system) {
+        for (var entry : system.entrySet()) {
+            if (!entry.getKey().startsWith("std/") || functions.putIfAbsent(entry.getKey(), entry.getValue()) != null)
+                throw new IllegalArgumentException("E_MPM_FUNCTION");
+        }
+    }
+
     private static boolean identifier(String name) { return name.matches("[a-z][a-z0-9]*(_[a-z0-9]+)*"); }
 
     Map<String, String> descriptors() { return Map.copyOf(descriptors); }
@@ -164,7 +171,7 @@ final class GuestMpm {
         Export f = functions.get(name);
         if (f == null || shell && !f.tool()) return error("E_MPM_FUNCTION");
         if (args.size() != f.arity()) return error("E_ARITY " + name);
-        return new Call(f.cost(), f.root() ? 56 : 0, disk -> f.handler().invoke(disk, args));
+        return new Call(f.cost(), f.root() ? 56 : 0, disk -> f.handler().invoke(disk.volume(), args));
     }
 
     Call shell(byte[] request) {
@@ -200,6 +207,11 @@ final class GuestMpm {
         String result = environment.get(key);
         if (result == null) throw new IOException("E_ENV_UNKNOWN");
         return result;
+    }
+
+    Call interpreted(String name, List<String> args) {
+        try { return call(expand(name), args, false); }
+        catch (IOException invalid) { return error(invalid.getMessage()); }
     }
 
     Call user(Cpu cpu) {

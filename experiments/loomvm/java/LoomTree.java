@@ -9,6 +9,8 @@ interface LoomTree {
     record Branch(Expr test, Statement yes, Statement no) implements Statement {}
     record Loop(Statement init, Expr test, Expr update, Statement body) implements Statement {}
     record Each(boolean fixed, String name, Expr array, Statement body) implements Statement {}
+    record Wait(int line, Expr test, Expr timeout) implements Statement {}
+    record Industrial(int line, Expr from, Expr to, Expr item, Expr quantity, Expr timeout) implements Statement {}
     record Attempt(Block body, String name, Block handler, Block cleanup) implements Statement {}
     record Action(int line, String op, Expr value) implements Statement {}
     record Function(String name, List<String> params, Block body) implements Statement {}

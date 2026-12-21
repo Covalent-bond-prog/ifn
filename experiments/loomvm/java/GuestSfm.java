@@ -2,7 +2,25 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class GuestSfm extends GuestInterpreter {
-    static final class Stock {
+    interface Inventory {
+        int label(String name);
+        default int port(String name, String side, int slot) {
+            return label(name + "/" + side + (slot < 0 ? "" : "/" + slot));
+        }
+        int item(String id);
+        int count(int label, int item);
+        int transfer(Port from, Port to, int limit, long now);
+    }
+    static final class Stock implements Inventory {
+        public int label(String name) { return name.length() == 1 ? "abc".indexOf(name) : -1; }
+        public int port(String name, String side, int slot) { return slot > 0 ? -1 : label(name); }
+        public int item(String id) {
+            return switch (id) {
+                case "minecraft:iron_ingot", "iron_ingot" -> 0;
+                case "minecraft:coal", "coal" -> 1;
+                default -> -1;
+            };
+        }
         private final int[][] items = {{64, 16}, {0, 0}, {0, 0}};
         private final int bandwidth;
         private long tick = -1;
@@ -15,10 +33,10 @@ final class GuestSfm extends GuestInterpreter {
                 text.append('\n').append((char) ('a' + i)).append(' ').append(items[i][0]).append(' ').append(items[i][1]);
             return text.toString();
         }
-        int count(int label, int item) {
+        public int count(int label, int item) {
             return item < 0 ? items[label][0] + items[label][1] : items[label][item];
         }
-        int transfer(Port from, Port to, int limit, long now) {
+        public int transfer(Port from, Port to, int limit, long now) {
             if (from.label == to.label) return 0;
             if (tick != now) { tick = now; available = bandwidth; }
             int moved = 0;
@@ -37,7 +55,7 @@ final class GuestSfm extends GuestInterpreter {
         }
     }
 
-    private record Port(int label, int item, int limit, int retain) {}
+    record Port(int label, int item, int limit, int retain) {}
     private enum Op { INPUT, OUTPUT, FORGET, TEST, JUMP, END }
     private record Instruction(Op op, Port port, String comparison, int target) {}
     private record Trigger(int entry, int period) {}
@@ -46,10 +64,10 @@ final class GuestSfm extends GuestInterpreter {
     private final long[] deadlines = new long[8];
     private final Port[] sources = new Port[8];
     private final int[] remaining = new int[8];
-    private final Stock stock;
+    private final Inventory stock;
     private int sourceCount, cursor, received, paid, active = -1;
 
-    GuestSfm(String source, Stock stock, long now) {
+    GuestSfm(String source, Inventory stock, long now) {
         this.stock = stock;
         new Parser(source).parse();
         for (int i = 0; i < triggers.size(); i++) deadlines[i] = now + triggers.get(i).period;
@@ -80,28 +98,44 @@ final class GuestSfm extends GuestInterpreter {
             if (!in.number() || in.text().length() > 6) throw in.bad("quantity range");
             return Integer.parseInt(in.pop());
         }
-        private int label() {
+        private int label(boolean input) {
             String name = in.quoted() ? in.string() : in.identifier();
-            if (name.length() != 1 || "abc".indexOf(name) < 0) throw in.bad("expected lab label a, b or c");
-            return name.charAt(0) - 'a';
+            String side = switch (in.key()) {
+                case "top", "up" -> "up";
+                case "bottom", "down" -> "down";
+                case "north", "south", "east", "west" -> in.key();
+                default -> null;
+            };
+            if (side != null) { in.pop(); in.need("side"); }
+            int slot = in.take("slots") || in.take("slot") ? quantity() : -1;
+            if (slot > 65535) throw in.bad("slot range");
+            int index;
+            if (side != null || slot >= 0) {
+                if (name.contains("/") || name.equalsIgnoreCase("me")) throw in.bad("invalid port");
+                index = stock.port(name, side != null ? side : input ? "down" : "up", slot);
+            } else index = stock.label(name);
+            if (index < 0) throw in.bad("unknown label");
+            return index;
         }
         private int item() {
             String id = in.quoted() ? in.string() : in.identifier();
             if (in.take(":")) id += ":" + in.identifier();
-            return switch (id) {
-                case "minecraft:iron_ingot", "iron_ingot" -> 0;
-                case "minecraft:coal", "coal" -> 1;
-                default -> throw in.bad("unknown lab item");
-            };
+            int index = stock.item(id);
+            if (index < 0) throw in.bad("unknown item");
+            return index;
         }
-        private Port port(boolean input) {
+        private void ports(boolean input) {
             int limit = in.number() ? quantity() : Integer.MAX_VALUE;
             int retain = in.take("retain") ? quantity() : input ? 0 : Integer.MAX_VALUE;
             String separator = input ? "from" : "to";
             int item = in.key().equals(separator) ? -1 : item();
             in.need(separator);
-            in.take("each");
-            return new Port(label(), item, limit, retain);
+            boolean each = in.take("each");
+            do {
+                if (input && ++inputs > sources.length) throw in.bad("input limit");
+                var endpoint = new Port(label(input), item, limit, retain);
+                add(input ? Op.INPUT : Op.OUTPUT, endpoint, null, 0);
+            } while (each && in.take(","));
         }
         private int add(Op op, Port port, String comparison, int target) {
             if (code.size() >= 256) throw in.bad("statement limit");
@@ -115,13 +149,11 @@ final class GuestSfm extends GuestInterpreter {
         private void block() {
             in.enter();
             while (!in.key().equals("end") && !in.key().equals("else")) {
-                if (in.take("input")) {
-                    if (++inputs > sources.length) throw in.bad("input limit");
-                    add(Op.INPUT, port(true), null, 0);
-                } else if (in.take("output")) add(Op.OUTPUT, port(false), null, 0);
+                if (in.take("input")) ports(true);
+                else if (in.take("output")) ports(false);
                 else if (in.take("forget")) add(Op.FORGET, null, null, 0);
                 else if (in.take("if")) {
-                    int label = label();
+                    int label = label(true);
                     in.need("has");
                     String comparison = switch (in.key()) {
                         case "gt", ">", "ge", ">=", "lt", "<", "le", "<=", "eq", "=" -> in.key();

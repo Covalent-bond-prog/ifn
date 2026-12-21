@@ -31,7 +31,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     private static final int GRAPHITE = 0xff24212a, HEADER = 0xff36303e, LIGHT = 0xfff1eaf5;
     private static final int MUTED = 0xffc6b8cc, ORANGE = 0xffff913b, PURPLE = 0xffb39cc6;
     private static final List<String> COMMAND_KEYS = List.of("devices", "compute", "orders", "dmesg", "ls /");
-    private static final List<String> SYSTEM_PATHS = List.of("/os","/os/bin","/os/lib/mpm","/os/etc/environment.json","/os/kernel","/os/etc/compute.json","/os/lib/hello.ls","/os/lib/stock-service.ls",
+    private static final List<String> SYSTEM_PATHS = List.of("/home","/bin","/os","/os/bin","/os/lib/std","/os/lib/mpm","/os/etc/environment.json","/os/kernel","/os/etc/compute.json","/os/lib/hello.ls","/os/lib/stock-service.ls",
             "/os/lib/stock-client.ls","/os/lib/glass.loom","/os/lib/sequence.loom","/os/rc.loom","/data","/jobs");
     private static final List<String> KEYWORDS=List.of("import","step","timeout","let","if","else","for",
             "return","print","io","supply","craft","wait","fn","class","constructor","function","new","this","const","while","break","continue","try","catch","finally","of","true","false","null","as","with","to","x");
@@ -605,7 +605,14 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
             if (verb.equals("err")) {
                 category = "fault";
                 for (var fault : com.covalent.ifn.loom.LoomFault.values()) choices.add(fault.code);
-            } else if (List.of("cd","ls","cat","nano","run","deps","unpublish").contains(verb) && local && menu.commands().contains(verb)) {
+            } else if (verb.equals("service") && local && menu.commands().contains(verb)
+                    && before.split("\\s+").length < 3) {
+                if (before.equalsIgnoreCase(verb)) choices.addAll(List.of("list","start","stop","restart","enable","disable","remove"));
+                else if (!before.equalsIgnoreCase("service list") && !before.equalsIgnoreCase("service remove")) choices.addAll(List.of("network","storage","sshd","httpd","gitd","dfsd"));
+            } else if (verb.equals("lsc") && local && menu.commands().contains(verb) && before.split("\\s+").length == 2) {
+                choices.add("-o");
+            } else if ((List.of("cd","ls","cat","nano","run","deps","unpublish","lsc","legacy","check","js","sfm").contains(verb)
+                    || before.startsWith("service enable ")) && local && menu.commands().contains(verb)) {
                 category = "path";
                 choices.addAll(SYSTEM_PATHS);
                 String base = menu.directory.equals("/") ? "/" : menu.directory + "/";

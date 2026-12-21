@@ -11,6 +11,25 @@ final class GuestJs extends GuestInterpreter {
     private int top, bytes;
     private Frame frame;
     private boolean reading;
+    private String service;
+    private List<String> arguments;
+    private String failure;
+
+    String failure() { return failure; }
+
+    GuestMpm.Call request(GuestMpm mpm) {
+        var call = mpm.interpreted(service, arguments);
+        arguments = null;
+        return call;
+    }
+
+    void complete(GuestDisk disk, GuestMpm.Call call) {
+        try {
+            if (capacity - bytes < call.reserve()) throw new java.io.IOException("E_NO_MEMORY");
+            push(call.execute(disk));
+        } catch (java.io.IOException error) { failure = java.util.Objects.toString(error.getMessage(), "E_MPM_CALL"); }
+        service = null;
+    }
 
     GuestJs(String source, int dataBytes) {
         var script = new ScriptProgram(source);
@@ -86,6 +105,31 @@ final class GuestJs extends GuestInterpreter {
             default -> throw new AssertionError(op);
         };
     }
+    private static int position(Object index, int size) {
+        int i = (int) number(index);
+        return i < 0 ? Math.max(0, size + i) : Math.min(i, size);
+    }
+    private boolean stringMethod(String method, int count) {
+        Object end = count > 1 ? pop() : UNDEFINED;
+        Object start = count > 0 ? pop() : UNDEFINED;
+        if (!(pop() instanceof String value)) return false;
+        push(switch (method) {
+            case "trim" -> value.strip();
+            case "toLowerCase" -> value.toLowerCase(java.util.Locale.ROOT);
+            case "toUpperCase" -> value.toUpperCase(java.util.Locale.ROOT);
+            case "includes" -> value.contains(display(start));
+            case "startsWith" -> value.startsWith(display(start));
+            case "endsWith" -> value.endsWith(display(start));
+            case "indexOf" -> (double) value.indexOf(display(start));
+            case "slice" -> {
+                int first = position(start, value.length());
+                int last = end == UNDEFINED ? value.length() : position(end, value.length());
+                yield value.substring(first, Math.max(first, last));
+            }
+            default -> throw new AssertionError(method);
+        });
+        return true;
+    }
     private void math(String method, int arity) {
         double b = arity == 2 ? number(pop()) : 0;
         double a = number(pop());
@@ -102,6 +146,8 @@ final class GuestJs extends GuestInterpreter {
     }
 
     @Override int step(Cpu cpu, long now) {
+        if (failure != null || service != null) return TYPE;
+        if (bytes > capacity) return MEMORY;
         if (reading) {
             if (cpu.r[1] < 0 || cpu.r[1] > Machine.LINE_BYTES) return TYPE;
             push(new String(cpu.ram, 0, (int) cpu.r[1], StandardCharsets.UTF_8));
@@ -120,6 +166,7 @@ final class GuestJs extends GuestInterpreter {
             case NOT -> push(!truth(pop()));
             case NUMBER -> push(number(pop()));
             case STRING -> push(display(pop()));
+            case STRING_METHOD -> { if (!stringMethod((String) ins.value(), arg)) return TYPE; }
             case LENGTH -> {
                 Object value = pop();
                 if (value == null || value == UNDEFINED) return TYPE;
@@ -149,6 +196,22 @@ final class GuestJs extends GuestInterpreter {
                 push(value);
             }
             case YIELD -> event = Cpu.YIELD;
+            case SLEEP -> {
+                double ticks = number(pop());
+                if (ticks != Math.rint(ticks) || ticks < 1 || ticks > 72000) return TYPE;
+                wakeAt = now + (long) ticks;
+                event = TIMER;
+            }
+            case MPM -> {
+                if (!(stack[top - arg] instanceof String name)) return TYPE;
+                service = name;
+                var values = new java.util.ArrayList<String>();
+                for (int i = top - arg + 1; i < top; i++) values.add(display(stack[i]));
+                arguments = List.copyOf(values);
+                for (int i = 0; i < arg; i++) pop();
+                cpu.detail = 7;
+                event = Cpu.SVC;
+            }
             case INPUT -> {
                 int free = Math.min(Machine.LINE_BYTES, (capacity - bytes - 8) / 2);
                 if (free <= 0) return MEMORY;

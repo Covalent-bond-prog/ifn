@@ -14,6 +14,18 @@ LoomOS runs on the [factory controller](../factory/controller.md). LoomShell is 
 
 Supply FE to the input hatch, insert the boot disk in A and install at least one 1K factory memory card. A data disk in B is optional. Right-click a formed controller panel. On first use the owner runs `passwd` and enters a new password at the separate prompt. Use `help` for commands, Tab to complete names and paths, and Up to recall the last command.
 
+## Run an executable
+
+Type `kernel` to check for `READY`. Try `check /os/lib/hello.ls`, then `lsc /os/lib/hello.ls -o /bin/hello.exl` as root. Check the returned job number with `ps`. When compilation finishes, type `hello` or `run /bin/hello`. The sample prints `12`. Installed commands are looked up in `/os/bin` then `/bin`. Use `/home` for your scripts.
+
+With K0, `run` on LS source costs 2 CU per user instruction. EXL costs 1 CU. Loading, kernel work and device calls have separate costs. Use `legacy` for scripts that depend on dynamic objects or callback RPC. Run `.js` and `.sfm` files with `run` or their `js` and `sfm` commands. Use `pause 3`, `resume 3` and `send 3 hello` to control job 3 and answer a waiting input request.
+
+## Manage services
+
+`service list` shows startup settings and current state. The owner can register a saved script with `service enable line /home/line.sfm` and start it immediately with `service start line`. Use `restart`, `stop`, `disable` or `remove` to restart, stop, turn off automatic startup or unregister it. Automatic startup requires the original factory, boot volume and owner. Services start from the beginning after a cold boot.
+
+`network`, `storage` and `sshd` start by default. Stopping storage takes disk B and file services offline. To share a page, save `/home/index.html`, run `service start httpd`, then `request localhost httpd get /`. Enable `gitd` or `dfsd` only when you intend to share repository history or files. These read-only services use the in-game network. For another factory, grant a specific method with `firewall allow <factory-uuid> httpd 1 get`. Revoke it with `firewall deny` and the same arguments.
+
 ## Boot checks and minimal maintenance mode
 
 Both panels share one Loom L100. It supplies **2 CU/t** exclusively to this factory's scripts, ME orders and interactive calls. The selected external source adds capacity. Local computation continues if the pool drops out. Network operations still require a connection. Use `cpuinfo` for totals and `compute` for sources and usage.
