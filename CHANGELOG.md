@@ -2,6 +2,8 @@
 
 ## 中文
 
+[车间革命](src/main/resources/assets/ifn/ae2guide/_zh_cn/factory/workshops.md)新增车间地板、七种墙体和四种总控。弱电室提供设备面板和三档扩建，最高 96×96×16。合成车间池化分子装配室，模拟车间按 CU 处理合成及经验证的单方块加工。附属可以[注册车间、材料和单方块配方](docs/workshop-api.md)，也可以[提供厂内网络和自定义网线](docs/network-api.md)。LS 新增 `bigint`、`ubigint`、`i128` 和 `u128`，大数量 I/O 分批执行。
+
 从 0.4.7 建立独立开发分支，保留现有存档格式。每座成型工厂共用一颗 Loom L100（2 CU/t）和 1 KiB 板载内存，外部算力池按原策略叠加。面板配方增加 AE2 1K 合成存储器，内存插槽配方增加一张 1K 工厂内存卡。已有工厂自动获得板载硬件。
 
 正常启动需要 FE、有效的 A 盘和至少一张扩展卡。供电不足时停机，缺盘或内存不足时进入最小维护模式。终端和眼镜显示 IFN 错误码。用 `err 1101`、`cpuinfo`、`meminfo` 和 `reboot` 诊断或重试。硬件不足时保留 ME 订单缓冲，独立作业受可用内存限制。
@@ -17,6 +19,8 @@ LoomScript 的整数表达式复用 JVM 的原生整数运算，减少临时对�
 用 `service list` 查看服务，用 `service enable` 注册开机脚本。`httpd`、`gitd` 和 `dfsd` 默认关闭，启用后仅在游戏网络内提供只读访问。跨厂请求需要防火墙放行。普通进程在重启后结束，自启脚本从头运行。
 
 ## English
+
+[Workshops](src/main/resources/assets/ifn/ae2guide/factory/workshops.md) add a floor, seven wall materials and four controllers. The network room lists devices and expands a factory to 96×96×16. Crafting workshops pool Molecular Assemblers. Simulated workshops spend CU on batches of crafting or verified single-block processing recipes. Add-ons can register [rooms, materials and machine adapters](docs/workshop-api.md) and [factory LAN providers and cables](docs/network-api.md). LS adds `bigint`, `ubigint`, `i128` and `u128` with batched I/O.
 
 This branch starts from 0.4.7 and preserves the save format. Each formed factory shares one Loom L100 (2 CU/t) and 1 KiB of onboard RAM across its panels. External capacity adds to the board under the existing policy. Each new panel consumes one AE2 1K Crafting Storage and each slot one 1K factory memory card. Existing machines gain the onboard hardware automatically.
 

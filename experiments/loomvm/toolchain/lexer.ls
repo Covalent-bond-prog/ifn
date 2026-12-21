@@ -167,12 +167,12 @@ fn next() {
         c = vm.readU8(end);
         while (c >= 48 && c <= 57) {
             let v = value*10 + c-48;
-            if (v < 0 || v/10 != value) { return bad(line); }
+            if (v < 0 || v/10 != value) { t = 4; }
             value = v;
             end += 1;
             c = vm.readU8(end);
         }
-        t = 1;
+        if (t == 0) { t = 1; }
     } else if (c == 34 || c == 39) {
         let quote = c;
         while (error == 0) {

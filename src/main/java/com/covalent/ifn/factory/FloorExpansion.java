@@ -30,7 +30,7 @@ import java.util.List;
 
 @EventBusSubscriber(modid = "ifn")
 public final class FloorExpansion {
-    public record Plan(List<BlockPos> cells, Direction face, BlockPos min, int side) {
+    public record Plan(List<BlockPos> cells, Direction face, BlockPos min, int side, int limit) {
         boolean contains(BlockPos pos) {
             return pos.getX() >= min.getX() && pos.getX() < min.getX() + side
                     && pos.getZ() >= min.getZ() && pos.getZ() < min.getZ() + side;
@@ -69,7 +69,7 @@ public final class FloorExpansion {
             if (!pos.equals(cells.getFirst())) cells.add(pos);
             if (i > 0) cells.add(corner.relative(face.getOpposite(), i));
         }
-        return new Plan(List.copyOf(cells), face, newMin, n + 1);
+        return new Plan(List.copyOf(cells), face, newMin, n + 1, floor.layout().sideLimit());
     }
 
     private static boolean onEdge(BlockPos p, BlockPos min, int n, Direction side) {
@@ -95,7 +95,7 @@ public final class FloorExpansion {
     }
 
     public static Component problem(Level level, Player player, InteractionHand hand, Plan plan) {
-        if (plan.side() > FactoryFloorScan.MAX_SIDE) return hint("limit", FactoryFloorScan.MAX_SIDE);
+        if (plan.side() > plan.limit()) return hint("limit", plan.limit());
         var state = IfnBlocks.FACTORY_FLOOR.get().defaultBlockState();
         var stack = player.getItemInHand(hand);
         for (var pos : plan.cells()) {
@@ -111,7 +111,7 @@ public final class FloorExpansion {
                 var next = pos.relative(dir);
                 if (plan.contains(next)) continue;
                 if (!level.isLoaded(next)) return hint("unavailable", next.toShortString());
-                if (level.getBlockState(next).is(IfnBlocks.FACTORY_FLOOR.get())) return hint("merge", next.toShortString());
+                if (FactoryFloorScan.floor(level, next)) return hint("merge", next.toShortString());
             }
         }
         if (!player.getAbilities().instabuild) {
@@ -132,7 +132,7 @@ public final class FloorExpansion {
         var hit = event.getHitVec();
         if (!player.isShiftKeyDown() || player.isSpectator() || event.getUseItem() == TriState.FALSE
                 || !event.getItemStack().is(IfnBlocks.FACTORY_FLOOR.get().asItem())
-                || !level.getBlockState(hit.getBlockPos()).is(IfnBlocks.FACTORY_FLOOR.get())) return;
+                || !FactoryFloorScan.floor(level, hit.getBlockPos())) return;
         var plan = plan(FactoryFloorScan.scan(level, hit.getBlockPos()), hit);
         if (plan == null) return;
         event.setCanceled(true);

@@ -21,6 +21,7 @@ public final class FactoryBusStorage implements MEStorage {
     @Override
     public void getAvailableStacks(KeyCounter out) {
         for (IChestOrDrive drive : drives) {
+            if (drive instanceof net.minecraft.world.level.block.entity.BlockEntity be && be.isRemoved()) continue;
             for (int slot = 0; slot < drive.getCellCount(); slot++) {
                 MEStorage cell = drive.getCellInventory(slot);
                 if (cell != null) {
@@ -36,6 +37,7 @@ public final class FactoryBusStorage implements MEStorage {
         long remaining = amount;
         long moved = 0L;
         for (IChestOrDrive drive : drives) {
+            if (drive instanceof net.minecraft.world.level.block.entity.BlockEntity be && be.isRemoved()) continue;
             for (int slot = 0; slot < drive.getCellCount() && remaining > 0; slot++) {
                 MEStorage cell = drive.getCellInventory(slot);
                 if (cell == null) {
@@ -60,6 +62,7 @@ public final class FactoryBusStorage implements MEStorage {
         long remaining = amount;
         long moved = 0L;
         for (IChestOrDrive drive : drives) {
+            if (drive instanceof net.minecraft.world.level.block.entity.BlockEntity be && be.isRemoved()) continue;
             for (int slot = 0; slot < drive.getCellCount() && remaining > 0; slot++) {
                 MEStorage cell = drive.getCellInventory(slot);
                 if (cell == null) {

@@ -118,8 +118,12 @@ final class LoomParser implements LoomTree {
         } else if (in.text().equals("let") || in.text().equals("const")) {
             boolean fixed = in.pop().equals("const");
             String id = name();
+            String type = in.take(":") ? in.identifier() : null;
             in.need("=");
-            if (fixed && top && arrow()) {
+            if (type != null) {
+                if (!WideInteger.type(type)) throw in.bad("unknown integer type");
+                result = new Declaration(fixed, id, new Call(line,false,new Field(line,new Name(line,"io"),type),List.of(wideValue(";"))));
+            } else if (fixed && top && arrow()) {
                 List<String> args = in.text().equals("(") ? params() : List.of(name());
                 in.need("=>");
                 if (in.text().equals("{")) {
@@ -241,7 +245,10 @@ final class LoomParser implements LoomTree {
                 value = new Index(line, value, expr());
                 in.need("]");
             } else if (in.take("(")) {
-                value = new Call(line, construct, value, elements(")"));
+                if (!construct && value instanceof Field f && f.base() instanceof Name n && n.id().equals("io") && WideInteger.type(f.name())) {
+                    value = new Call(line, false, value, List.of(wideValue(")")));
+                    in.need(")");
+                } else value = new Call(line, construct, value, elements(")"));
                 construct = false;
             } else if (in.text().equals("++") || in.text().equals("--")) value = new Unary(line, in.pop(), value);
             else break;
@@ -257,6 +264,17 @@ final class LoomParser implements LoomTree {
             in.need(end);
         }
         return items;
+    }
+
+    private Expr wideValue(String end) {
+        int sign = in.text().equals("-") ? 1 : 0;
+        String raw = sign == 0 ? in.text() : in.ahead(1);
+        if (raw.matches("[0-9]+") && (in.ahead(sign + 1).equals(end) || raw.length() > 18)) {
+            int line = in.line();
+            if (sign == 1) in.pop();
+            return new Literal(line, (sign == 1 ? "-" : "") + in.pop());
+        }
+        return expr();
     }
 
     private Expr atom() {

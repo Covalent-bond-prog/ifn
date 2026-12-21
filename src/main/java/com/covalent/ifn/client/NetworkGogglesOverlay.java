@@ -170,7 +170,7 @@ public final class NetworkGogglesOverlay {
         if (data.getBoolean("factoryStats")) {
             if (data.getBoolean("factoryRouter")) {
                 rows.add(Row.text("WAN IP", data.contains("ip") ? data.getString("ip") : label("unassigned")));
-                rows.add(Row.text(label("uplink_slots"), data.getInt("fbusSlotsUsed") + " / " + data.getInt("fbusRouterSlots")));
+                rows.add(Row.text(label("uplink_slots"), data.getInt("fbusSlotsUsed") + " / " + data.getLong("fbusRouterSlots")));
                 if (data.contains("deny")) rows.add(Row.text(label("uplink_issue"), denyText(data.getString("deny"))));
             } else {
                 factoryRows(data, rows, mc.player.isShiftKeyDown());
@@ -199,7 +199,7 @@ public final class NetworkGogglesOverlay {
                 if (data.getBoolean("factoryFormed") && data.contains("factorySide")) {
                     int side = data.getInt("factorySide");
                     rows.add(Row.muted(label("structure"), label("4_2_2_floor") + side + "×" + side
-                            + label("volume") + side + "×8×" + side));
+                            + label("volume") + side + "×" + data.getInt("factoryHeight") + "×" + side));
                 }
                 return new Panel(title, rows);
             }
@@ -313,7 +313,7 @@ public final class NetworkGogglesOverlay {
         int busChannelsUsed = data.getInt("fbusChannelsUsed");
         int busChannels = data.getInt("fbusChannels");
         int busSlotsUsed = data.getInt("fbusSlotsUsed");
-        int busRouterSlots = data.getInt("fbusRouterSlots");
+        long busRouterSlots = data.getLong("fbusRouterSlots");
         String bus = label("channels") + busChannelsUsed + "/" + busChannels + label("uplink")
                 + busSlotsUsed + "/" + busRouterSlots;
         if (data.getBoolean("fbusOverflow")) {
@@ -323,7 +323,7 @@ public final class NetworkGogglesOverlay {
 
         int side = data.getInt("fside");
         if (side > 0 && details) {
-            rows.add(Row.muted(label("structure"), label("4_2_2_floor") + side + "×" + side + label("volume") + side + "×8×" + side));
+            rows.add(Row.muted(label("structure"), label("4_2_2_floor") + side + "×" + side + label("volume") + side + "×" + data.getInt("factoryHeight") + "×" + side));
         }
     }
 
@@ -388,7 +388,7 @@ public final class NetworkGogglesOverlay {
         }
         int side = data.getInt("factorySide");
         rows.add(Row.text(label("factory_floor"), side + "×" + side + " @ " + data.getString("factoryMin")));
-        rows.add(Row.text(label("work_area"), side + "×8×" + side + "（" + (side * 8 * side) + label("blocks")));
+        rows.add(Row.text(label("work_area"), side + "×" + data.getInt("factoryHeight") + "×" + side + "（" + (side * data.getInt("factoryHeight") * side) + label("blocks")));
     }
 
     private static void genericRows(Minecraft mc, BlockPos pos, CompoundTag data, List<Row> rows) {

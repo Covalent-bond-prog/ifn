@@ -118,6 +118,21 @@ loom:/$ exit
 | 文本和终端 | 字符串可用作变量、参数和返回值，`.length` 按 UTF-16 代码单元计数。`print` 可输出标量和拼接表达式。`print readLine();` 等待一行并回显。`yield();` 让出时间片。顶层 `return n;` 或 `exit(n);` 指定退出值，默认 0 |
 | 内存与错误 | `vm.alloc(n)`、`vm.alloc(name,n)`、`vm.address(name)`、`vm.readU32(p)`、`vm.writeU32(p,v)`、`vm.readU8(p)`、`vm.writeU8(p,v)`、`vm.free(p)`。`try/catch/finally` 可处理 `E_OOB`、`E_RANGE`、`E_ADDRESS`、`E_NO_MEMORY`、`E_DIV_ZERO` 和 `E_ALLOC`。未捕获时输出错误名，分别以 −1 至 −6 退出。跨函数出错或用 `return`、`break`、`continue` 离开保护区时仍执行清理 |
 
+#### 宽整数
+
+~~~ls
+const high: u128 = 340282366920938463463374607431768211455;
+const next = io.ubigint(high) + 1;
+const debit: i128 = -17;
+print next;
+print io.bigint(debit) * 3;
+try { print high + 1; } catch (e) { print e; }
+~~~
+
+依次输出 2 的 128 次方、`-51` 和 `E_RANGE`。可以使用 `: bigint`、`: ubigint`、`: i128`、`: u128` 声明变量，也可以用 `io.类型(值)` 显式转换十进制文本或整数。`i128` 覆盖 −2¹²⁷ 至 2¹²⁷−1，`u128` 覆盖 0 至 2¹²⁸−1。`bigint` 带符号，`ubigint` 非负。每个输入与结果最多 1024 位十进制数字，正负号另计。实际还受任务内存限制。
+
+宽整数支持 `+ - * / %`、比较、打印和 `text.decimal`。整数除法向零取整。普通整数参与运算时先检查其是否落入宽类型允许的范围。两种宽类型混用前须先显式转换。超范围或无符号负数抛出 `E_RANGE`，除零抛出 `E_DIV_ZERO`。普通整数仍为 64 位。宽整数通过 LoomOS 的十进制调用传递，按参数长度收费。
+
 #### 模块和标准库
 
 `import "counter.ls" as c;` 按当前源文件所在的客体目录查找模块，省略 `.ls` 时自动补全。可用 `c.add(2)` 调用函数、用 `c.count` 读取全局变量。重用同一路径只初始化一次，循环导入会报错。旧命令行可以先用 `write` 在 `/home` 创建两个文件再运行。单文件挂载仍只暴露用户指定的一个文件。

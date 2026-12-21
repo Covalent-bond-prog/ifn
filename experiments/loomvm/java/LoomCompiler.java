@@ -7,7 +7,10 @@ import java.util.Map;
 
 final class LoomCompiler implements LoomTree {
     private interface Type {}
-    private enum Scalar implements Type { INT, BOOL, TEXT, ERROR, VEC, MAP, VOID }
+    private enum Scalar implements Type { INT, BOOL, TEXT, ERROR, VEC, MAP, VOID, BIGINT, UBIGINT, I128, U128 }
+    private static boolean wide(Type type) {
+        return type == Scalar.BIGINT || type == Scalar.UBIGINT || type == Scalar.I128 || type == Scalar.U128;
+    }
     private enum Endpoint implements Type { SET, DEVICE, PORT, PROCESS, ME }
     private static final Type INT = Scalar.INT, BOOL = Scalar.BOOL, TEXT = Scalar.TEXT, ERROR = Scalar.ERROR, VOID = Scalar.VOID;
     private static final Type VEC = Scalar.VEC, MAP = Scalar.MAP;
@@ -270,7 +273,7 @@ final class LoomCompiler implements LoomTree {
                 store(declare(d.name(), type, d.fixed()), 1);
             } else if (stmt instanceof Branch b) {
                 String no = code.label();
-                value(b.test(), 1);
+                truth(value(b.test(), 1),1,1);
                 s.line("BEQ r1,r0," + no);
                 scoped(b.yes());
                 if (b.no() == null) s.mark(no);
@@ -301,7 +304,7 @@ final class LoomCompiler implements LoomTree {
                 statement(loop.init());
                 s.mark(test);
                 if (loop.test() != null) {
-                    value(loop.test(), 1);
+                    truth(value(loop.test(), 1),1,1);
                     s.line("BEQ r1,r0," + stop.label);
                 }
                 scoped(loop.body());
@@ -379,7 +382,7 @@ final class LoomCompiler implements LoomTree {
             store(deadline, 1);
             String retry = code.label(), done = code.label();
             s.mark(retry);
-            value(w.test(), 1);
+            truth(value(w.test(), 1),1,1);
             s.line("BNE r1,r0," + done);
             load(2, deadline);
             system("time.check", 1);
@@ -404,13 +407,14 @@ final class LoomCompiler implements LoomTree {
             }
             int n = move ? 4 : 2;
             require(value(action.item(), n), TEXT, action.line());
-            require(value(action.quantity(), n + 1), INT, action.line());
+            Type amount = value(action.quantity(), n + 1);
+            if (!wide(amount)) require(amount, INT, action.line());
             require(value(action.timeout(), n + 2), INT, action.line());
             Slot heap = slot(INT, true), timeout = slot(TEXT, true);
             store(heap, 12);
             invoke("str_decimal", n + 2, 1, true);
             store(timeout, n + 2);
-            invoke("str_decimal", n + 1, 1, true);
+            if (amount == INT) invoke("str_decimal", n + 1, 1, true);
             system(move ? "io.move" : "io.craft", n);
             String retry = code.label(), done = code.label();
             s.mark(retry);
@@ -578,6 +582,7 @@ final class LoomCompiler implements LoomTree {
                 }
                 Type type = value(u.value(), r);
                 if (u.op().equals("!")) {
+                    truth(type,r,r);
                     invert(r);
                     return BOOL;
                 }
@@ -746,6 +751,9 @@ final class LoomCompiler implements LoomTree {
                 else if (ref.type == TEXT && op.equals("+=")) {
                     load(dst, ref);
                     concat(TEXT, value(b.right(), dst + 1), dst, b.line());
+                } else if (wide(ref.type)) {
+                    load(dst, ref);
+                    wideOp(op.substring(0,1),ref.type,value(b.right(),dst+1),dst,b.line());
                 } else {
                     require(ref.type, INT, b.line());
                     load(dst, ref);
@@ -759,7 +767,9 @@ final class LoomCompiler implements LoomTree {
             if (op.equals("||") || op.equals("&&")) {
                 Type left = value(b.left(), r);
                 String end = code.label();
-                s.line((op.equals("||") ? "BNE" : "BEQ") + " r" + r + ",r0," + end);
+                int test = wide(left) ? 13 : r;
+                truth(left,r,test);
+                s.line((op.equals("||") ? "BNE" : "BEQ") + " r" + test + ",r0," + end);
                 require(value(b.right(), r), left, b.line());
                 s.mark(end);
                 return left;
@@ -781,6 +791,7 @@ final class LoomCompiler implements LoomTree {
                 parts.addAll(right instanceof Pieces p ? p.parts : List.of(right));
                 return new Pieces(parts);
             }
+            if (wide(left) || wide(right)) return wideOp(op,left,right,r,b.line());
             if (left == TEXT || right == TEXT) {
                 if (!equality && !List.of("<", "<=", ">", ">=").contains(op))
                     throw LoomTree.error(b.line(), "incompatible types");
@@ -819,7 +830,7 @@ final class LoomCompiler implements LoomTree {
         }
 
         private void asText(Type type, int r, int line) {
-            if (type == TEXT) return;
+            if (type == TEXT || wide(type)) return;
             if (type == INT) {
                 invoke("str_decimal", r, 1, true);
                 return;
@@ -837,6 +848,39 @@ final class LoomCompiler implements LoomTree {
             }
             s.line("ADDI r" + r + ",r0," + code.string(names.getFirst()));
             s.mark(end);
+        }
+
+        private void truth(Type type, int r, int dst) {
+            if (!wide(type)) return;
+            s.line("LBU r"+dst+",r"+r+",0");
+            s.line("ADDI r"+dst+",r"+dst+",-48");
+        }
+
+        private Type wideOp(String op, Type left, Type right, int r, int line) {
+            Type kind = wide(left) ? left : right;
+            if (left != INT && left != kind || right != INT && right != kind) throw LoomTree.error(line,"explicit integer conversion required");
+            boolean compare = List.of("==","!=","===","!==","<",">","<=",">=").contains(op);
+            if (!compare && !List.of("+","-","*","/","%").contains(op)) throw LoomTree.error(line,"unsupported integer operator");
+            if (left == INT) {
+                Slot other = slot(TEXT,true);
+                store(other,r+1);
+                asText(INT,r,line);
+                load(r+1,other);
+                slots--;
+            } else if (right == INT) asText(INT,r+1,line);
+            var saved = save(r-1);
+            if (r == 1) { s.move(3,2); s.move(2,1); }
+            else { s.move(2,r); s.move(3,r+1); }
+            String name = "std/io."+kind.toString().toLowerCase(java.util.Locale.ROOT)+"."+(compare ? "cmp" : op);
+            s.line("ADDI r1,r0,"+code.string(name));
+            invoke("mpm_call2",1,3,true);
+            if (compare) invoke("str_number",1,1,true);
+            restore(saved,r);
+            if (!compare) return kind;
+            if (op.startsWith("=")) invert(r);
+            else if (op.startsWith("!")) s.line("SLTU r"+r+",r0,r"+r);
+            else { s.constant(r+1,0); return arithmetic(op,r); }
+            return BOOL;
         }
 
         private Type arithmetic(String op, int r) {
@@ -883,7 +927,7 @@ final class LoomCompiler implements LoomTree {
             for (var arg : arguments) {
                 Type actual = value(arg, cursor);
                 if (actual == INT) invoke("str_decimal", cursor, 1, true);
-                else require(actual, TEXT, line);
+                else if (!wide(actual) || !method.equals("has")) require(actual, TEXT, line);
                 cursor++;
             }
             boolean scalar = result == INT || result == BOOL;
@@ -980,6 +1024,16 @@ final class LoomCompiler implements LoomTree {
             } else if (c.target() instanceof Field f && imported(f) != null) {
                 target = imported(f).functions.get(f.name());
             } else if (c.target() instanceof Field f) {
+                if (f.base() instanceof Name ns && ns.id().equals("io") && lookup(ns) == null && WideInteger.type(f.name())) {
+                    if (c.arguments().size() != 1) throw LoomTree.error(c.line(), "argument count");
+                    Type arg = value(c.arguments().getFirst(),r);
+                    if (arg != INT && arg != TEXT && !wide(arg)) throw LoomTree.error(c.line(),"integer required");
+                    asText(arg,r,c.line());
+                    s.move(r+1,r);
+                    s.line("ADDI r"+r+",r0,"+code.string("std/io."+f.name()));
+                    invoke("mpm_call1",r,2,true);
+                    return Scalar.valueOf(f.name().toUpperCase(java.util.Locale.ROOT));
+                }
                 if (installed() && f.base() instanceof Name name && lookup(name) == null
                         && List.of("math","time","log","resource","item").contains(name.id()))
                     return intrinsic(name.id() + "." + f.name(), c, r);
@@ -1086,6 +1140,12 @@ final class LoomCompiler implements LoomTree {
         }
 
         private Type text(Call c, String method, int r) {
+            if (method.equals("decimal") && c.arguments().size()==1) {
+                Type arg = value(c.arguments().getFirst(),r);
+                if (!wide(arg)) require(arg,INT,c.line());
+                asText(arg,r,c.line());
+                return TEXT;
+            }
             return switch (method) {
                 case "size" -> builtin(c, "text_size", r, INT, TEXT);
                 case "byteAt", "encode" -> builtin(c, "text_" + method, r, INT, TEXT, INT);
@@ -1096,7 +1156,7 @@ final class LoomCompiler implements LoomTree {
                 case "char" -> builtin(c, "str_char", r, TEXT, TEXT, INT);
                 case "code" -> builtin(c, "str_code", r, INT, TEXT, INT);
                 case "number" -> builtin(c, "str_number", r, INT, TEXT);
-                case "decimal", "fromCodePoint" -> builtin(c, "str_" + method, r, TEXT, INT);
+                case "fromCodePoint" -> builtin(c, "str_" + method, r, TEXT, INT);
                 default -> throw LoomTree.error(c.line(), "unknown text method");
             };
         }
@@ -1167,7 +1227,7 @@ final class LoomCompiler implements LoomTree {
                 code.display = true;
                 s.line("JAL r14,show");
                 if (newline) s.print("\n");
-            } else if (type == TEXT) {
+            } else if (type == TEXT || wide(type)) {
                 s.runtime("str_print");
                 if (newline) s.print("\n");
             } else throw LoomTree.error(line, "print requires scalar");

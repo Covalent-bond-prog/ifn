@@ -109,6 +109,24 @@ public final class DhcpService {
     }
 
     public Map<BlockPos, Integer> factoryLeases(List<BlockEntity> devices) {
+        return factoryLeases(devices, 0);
+    }
+
+    private int extension(long routes) {
+        return pools.size() == 1 && pools.getFirst().equals(new DhcpPool(FactoryNumbers.POOL_START, FactoryNumbers.POOL_END))
+                ? (int)Math.clamp(routes - 253, 0, 96 * 96 * 16) : 0;
+    }
+    private static int overflowAddress(int index) {
+        return 0xAC10_0002 + (index / 253) * 256 + index % 253;
+    }
+    private static boolean extended(int ip, int limit) {
+        int offset = ip - 0xAC10_0002;
+        return offset >= 0 && (offset & 255) < 253 && (offset >>> 8) * 253 + (offset & 255) < limit;
+    }
+    private static int gateway(int ip) {
+        return ip == 0 ? FactoryNumbers.ADDRESS_CONTROLLER : (ip & ~255) | 1;
+    }
+    public Map<BlockPos, Integer> factoryLeases(List<BlockEntity> devices, long routes) {
         var result = new LinkedHashMap<BlockPos, Integer>();
         if (!isFactoryModule() || getLevel() == null || getLevel().isClientSide) return result;
         var free = new java.util.LinkedHashSet<Integer>();
@@ -116,6 +134,8 @@ public final class DhcpService {
         for (int ip = FactoryNumbers.POOL_START; ip <= FactoryNumbers.POOL_END; ip++) {
             for (var range : ranges) if (range.contains(ip)) { free.add(ip); break; }
         }
+        int extra = extension(routes);
+        for (int i=0; i<Math.min(devices.size(),extra); i++) free.add(overflowAddress(i));
         free.removeAll(excluded);
         var macs = new HashSet<Long>();
         var previous = new LinkedHashMap<BlockEntity, DeviceAddress>();
@@ -142,6 +162,9 @@ public final class DhcpService {
                 result.put(device.getBlockPos(), fixed);
             }
         }
+        for (var old : previous.values()) if (extended(old.address(),extra)) free.add(old.address());
+        free.removeAll(excluded);
+        free.removeAll(result.values());
         free.removeAll(reserved.values());
         previous.forEach((device, old) -> {
             if (!result.containsKey(device.getBlockPos()) && free.remove(old.address()))
@@ -149,7 +172,7 @@ public final class DhcpService {
         });
         previous.forEach((device, old) -> {
             int ip = result.computeIfAbsent(device.getBlockPos(), pos -> free.isEmpty() ? 0 : free.removeFirst());
-            var address = new DeviceAddress(ip, FactoryNumbers.PREFIX, FactoryNumbers.ADDRESS_CONTROLLER, old.mac());
+            var address = new DeviceAddress(ip, FactoryNumbers.PREFIX, gateway(ip), old.mac());
             if (!address.equals(device.getData(IfnAttachments.FACTORY_LAN_ADDRESS))) {
                 device.setData(IfnAttachments.FACTORY_LAN_ADDRESS, address);
                 device.setChanged();
@@ -168,7 +191,7 @@ public final class DhcpService {
         int ip = held.getOrDefault(mac, 0);
         var old = device.getData(IfnAttachments.FACTORY_LAN_ADDRESS);
         if (ip == 0 && old.present() && !excluded.contains(old.address())
-                && pools.stream().anyMatch(pool -> pool.contains(old.address())) && !held.containsValue(old.address()) && !used.contains(old.address()))
+                && (extended(old.address(), extension(bus.routerSlots())) || pools.stream().anyMatch(pool -> pool.contains(old.address()))) && !held.containsValue(old.address()) && !used.contains(old.address()))
             ip = old.address();
         if (ip != 0 && used.contains(ip)) return false;
         if (ip == 0) {
@@ -180,10 +203,14 @@ public final class DhcpService {
                 if (ip != 0) break;
             }
         }
+        if (ip == 0) {
+            int limit = extension(bus.routerSlots());
+            for (int i=0; i<limit; i++) if (!used.contains(overflowAddress(i))) { ip=overflowAddress(i); break; }
+        }
         if (ip == 0) return false;
         device.removeData(IfnAttachments.FACTORY_STATIC_IP);
         device.setData(IfnAttachments.FACTORY_LAN_ADDRESS, new DeviceAddress(ip,
-                FactoryNumbers.PREFIX, FactoryNumbers.ADDRESS_CONTROLLER, mac));
+                FactoryNumbers.PREFIX, gateway(ip), mac));
         device.setChanged();
         return true;
     }

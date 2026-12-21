@@ -224,6 +224,25 @@ public final class LoomBootstrap {
     private void independent(String compiler) throws IOException {
         String first = compile("sample-42", compiler, "return 6 * 7;\n", GRANT);
         String second = compile("sample-48", compiler, "return 6 * 8;\n", GRANT);
+        String wideSource = """
+                const hi: u128 = 340282366920938463463374607431768211455;
+                const lo: i128 = -170141183460469231731687303715884105728;
+                if (hi / io.u128("18446744073709551616") != io.u128(18446744073709551615)) { return 1; }
+                if (lo >= 0 || text.decimal(lo + 1) != "-170141183460469231731687303715884105727") { return 2; }
+                let n = io.ubigint(hi);
+                n += 1;
+                if (n * 2 != 2 * n || n % 10 != 6 || n <= 10) { return 3; }
+                if (io.bigint("-5") - 4 != -9) { return 4; }
+                if (io.bigint(0)) { return 8; }
+                if (!hi) { return 8; }
+                let checks = 0;
+                try { let a = hi + 1; } catch (e) { if (e == "E_RANGE") { checks += 10; } }
+                try { let b = lo - 1; } catch (e) { if (e == "E_RANGE") { checks += 10; } }
+                try { let c = io.ubigint(-1); } catch (e) { if (e == "E_RANGE") { checks += 10; } }
+                try { let d = n / 0; } catch (e) { if (e == "E_DIV_ZERO") { checks += 12; } }
+                return checks;
+                """;
+        String wide = compile("wide-io",compiler,wideSource,GRANT);
         String report = compile("mpm-html", compiler, """
                 import "/os/lib/mpm/html.mpm" as html;
                 import "@1" as git;
@@ -236,16 +255,27 @@ public final class LoomBootstrap {
             execute(detached, first, 42);
             execute(detached, second, 48);
             execute(detached, report, 42);
+            execute(detached, wide, 42);
         }
         if (!standard.isEmpty()) {
             String program = compile("system-bindings",compiler,"""
                     import "std/time" as clock;
                     import "std/fs" as files;
+                    const n: u128 = 18446744073709551616;
+                    io "from" to "to" with "minecraft:sand" x n timeout 777;
                     if (files.read("/home/value") == "READY") { return clock.tick(); }
                     return -1;
                     """, GRANT);
             var api = new GuestMpm(new com.covalent.ifn.loom.mpm.MpmCatalog(List.of()));
             api.bindSystem(Map.of(
+                    "std/io.move", new com.covalent.ifn.loom.mpm.MpmCatalog.Export("move","move",4,8,true,false,(disk,args) -> {
+                        require(args.equals(List.of("from","to","minecraft:sand","18446744073709551616")),"wide move " + args);
+                        return "";
+                    }),
+                    "std/io.poll", new com.covalent.ifn.loom.mpm.MpmCatalog.Export("poll","poll",1,16,true,false,(disk,args) -> {
+                        require(args.equals(List.of("777")),"wide timeout");
+                        return "1";
+                    }),
                     "std/time.tick", new com.covalent.ifn.loom.mpm.MpmCatalog.Export("tick","tick",0,4,false,false,(disk,args) -> "42"),
                     "std/fs.read", new com.covalent.ifn.loom.mpm.MpmCatalog.Export("read","read",1,4,false,false,(disk,args) -> disk.read(args.getFirst()))));
             try (var detached = new ToolchainMachine(kernel, Map.of(), Map.of("/home/value", "READY"), GRANT,

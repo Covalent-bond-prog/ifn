@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AMA",
+    "MCM",
+    "AMA"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:slime_ball"
+    },
+    "M": {
+      "item": "ifn:pressure_wall"
+    },
+    "C": {
+      "item": "ifn:factory_casing"
+    }
+  },
+  "result": {
+    "id": "ifn:sealed_pressure_wall",
+    "count": 4
+  }
+}

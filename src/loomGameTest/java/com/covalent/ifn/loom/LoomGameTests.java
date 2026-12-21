@@ -100,12 +100,22 @@ public final class LoomGameTests {
                 times.length, times[times.length/2]/1e6, times[times.length*95/100-1]/1e6, times[times.length-1]/1e6, jobs[jobs.length*95/100-1]/1e6);
     }
 
+    @GameTest(template="workshop_lab", batch="large_workshop", timeoutTicks=300)
+    public static void largeWorkshop(GameTestHelper test) throws IOException {
+        WorkshopChecks.large(test);
+    }
+
+    @GameTest(template="loom_lab", batch="workshops", timeoutTicks=1600)
+    public static void workshops(GameTestHelper test) throws IOException {
+        WorkshopChecks.run(test);
+    }
+
     @GameTest(template="loom_lab", batch="production_ae2", timeoutTicks=10300)
     public static void crafting(GameTestHelper test) throws IOException {
         ProductionChecks.crafting(test);
     }
 
-    @GameTest(template="loom_lab", batch="production_industry", timeoutTicks=8800)
+    @GameTest(template="loom_lab", batch="production_industry", timeoutTicks=12000)
     public static void industry(GameTestHelper test) throws IOException {
         ProductionChecks.industry(test);
     }
@@ -192,5 +202,17 @@ public final class LoomGameTests {
             System.out.println("IFN_HARDWARE_OK");
             test.succeed();
         });
+    }
+
+    @net.neoforged.fml.common.EventBusSubscriber(modid="ifn",bus=net.neoforged.fml.common.EventBusSubscriber.Bus.MOD)
+    public static final class WorkshopTestAddon {
+        @net.neoforged.bus.api.SubscribeEvent
+        public static void registerWorkshops(com.covalent.ifn.api.workshop.RegisterWorkshopsEvent event) {
+            WorkshopChecks.register(event);
+        }
+        @net.neoforged.bus.api.SubscribeEvent
+        public static void registerNetworks(com.covalent.ifn.api.network.RegisterNetworksEvent event) {
+            WorkshopChecks.register(event);
+        }
     }
 }

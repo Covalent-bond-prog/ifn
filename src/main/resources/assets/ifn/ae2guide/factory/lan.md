@@ -40,6 +40,8 @@ Each factory has its own `192.168.0.0/24`. The controller uses `.1`, the drive `
 
 The controller supplies **1024 local channels**. L3/L6/L9/MAX factory routers provide **8/16/32/128** forwarding slots. Local scripts can bind healthy LAN endpoints. Parent-network access also needs an uplink.
 
+Switches in a [network room](workshops.md) expand routing capacity. Once the default pool fills up, the factory adds private /24 segments starting at `172.16.0.0/24` as routing capacity grows. Custom pools retain their configured limits. Add-on cables connect through open faces. A network provider can anchor a suspended run. Allow up to 20 ticks for topology updates.
+
 Give a Neo ECO computing subsystem its own [pool connector](../network/pool.md). Bind the connector to the main network's pool controller and run `compute` in the factory to check its contribution.
 
 Addressed members take forwarding slots. The controller itself is the gateway and uses no slot. When a machine has a LAN address but reports a missing uplink, check the router’s WAN connection and occupied forwarding slots. Enlarging the DHCP pool only makes more addresses available.

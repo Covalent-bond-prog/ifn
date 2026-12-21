@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AMA",
+    "MCM",
+    "AMA"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:copper_ingot"
+    },
+    "M": {
+      "item": "minecraft:iron_block"
+    },
+    "C": {
+      "item": "ifn:factory_casing"
+    }
+  },
+  "result": {
+    "id": "ifn:pressure_wall",
+    "count": 4
+  }
+}

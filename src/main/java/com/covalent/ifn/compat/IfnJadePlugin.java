@@ -120,7 +120,7 @@ public class IfnJadePlugin implements IWailaPlugin {
                 if (data.getBoolean("factoryStats")) {
                     tooltip.add(Component.translatable("ifn.jade.bus.devices", data.getInt("fbusDevices")));
                     tooltip.add(Component.translatable("ifn.jade.bus.channels", data.getInt("fbusChannelsUsed"), data.getInt("fbusChannels")));
-                    tooltip.add(Component.translatable("ifn.jade.bus.slots", data.getInt("fbusSlotsUsed"), data.getInt("fbusRouterSlots")));
+                    tooltip.add(Component.translatable("ifn.jade.bus.slots", data.getInt("fbusSlotsUsed"), data.getLong("fbusRouterSlots")));
                     if (data.getBoolean("fbusOverflow")) tooltip.add(Component.translatable("ifn.jade.bus.overflow"));
                     tooltip.add(Component.literal(Component.translatable("jade.ifn.floor").getString() + data.getInt("fside") + "×" + data.getInt("fside")));
                 }

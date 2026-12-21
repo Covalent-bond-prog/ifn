@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AMA",
+    "MCM",
+    "AMA"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:iron_ingot"
+    },
+    "M": {
+      "item": "ifn:factory_floor"
+    },
+    "C": {
+      "item": "ae2:engineering_processor"
+    }
+  },
+  "result": {
+    "id": "ifn:workshop_floor",
+    "count": 4
+  }
+}

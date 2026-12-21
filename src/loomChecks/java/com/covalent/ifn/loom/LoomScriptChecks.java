@@ -47,6 +47,13 @@ public final class LoomScriptChecks implements LoomScript.Runtime {
 
     public static void main(String[] args) throws Exception {
         var checks = new LoomScriptChecks();
+        checks.expect("""
+                const max: u128 = 340282366920938463463374607431768211455;
+                const extra = io.ubigint(max) + 1;
+                print extra; print io.bigint("-7") * 6;
+                try { print max + 1; } catch(e) { print e; }
+                io "feed" to "sink" with "test" x extra % 10;
+                """, "340282366920938463463374607431768211456", "-42", "E_RANGE", "io feed sink test 6 200");
         com.covalent.ifn.sequence.SequenceBatchChecks.run();
         checks.expect("""
                 let n=3; print (4*n+1) * 2; print 12 / (2*3); print (9%4) + (6-2);

@@ -192,7 +192,13 @@ final class ProductionChecks {
                 const outlet = bind("ip:%s").one().output;
                 const inlet = bind("ip:%s").one().input;
                 wait(outlet.count(copper) == 6, 500);
-                io outlet to inlet with copper x 3 timeout 500;
+                const max: u128 = 340282366920938463463374607431768211455;
+                const high = io.ubigint("18446744073709551616");
+                if (max / io.u128(high) != io.u128("18446744073709551615")) { return 5; }
+                try { let overflow = max + 1; return 6; } catch (e) { if (e != "E_RANGE") { return 7; } }
+                io outlet to inlet with copper x io.i128(3) timeout 500;
+                try { io outlet to inlet with copper x io.bigint("-10") timeout 10; return 8; }
+                catch (e) { if (e != "E_RANGE") { return 9; } }
                 try { wait(false, 1); } catch (e) { visits += 10; }
                 try { io outlet to inlet with copper x 1 timeout 0; } catch (e) { visits += 10; }
                 try { supply inlet with copper x 1 timeout 1; } catch (e) { visits += 10; }
@@ -201,6 +207,14 @@ final class ProductionChecks {
                 return math.min(math.max(visits, 5), math.abs(-60));
                 """.formatted(DeviceAddress.text(bus.memberAt(a).address()),DeviceAddress.text(bus.memberAt(b).address())));
         var kernel = host.router().kernel();
+        disk.save("/home/wide.ls", """
+                const outlet = bind("ip:%s").one().output;
+                const inlet = bind("ip:%s").one().input;
+                const amount = io.ubigint("340282366920938463463374607431768211456");
+                try { io outlet to inlet with "minecraft:copper_ingot" x amount timeout 50; }
+                catch (e) { return 42; }
+                return 0;
+                """.formatted(DeviceAddress.text(bus.memberAt(a).address()),DeviceAddress.text(bus.memberAt(b).address())));
         int compiler = kernel.submit(host,"/home/plant.ls","/bin/plant.exl",owner,()->false);
         int[] job = new int[1];
         at(test,300,() -> {
@@ -214,7 +228,13 @@ final class ProductionChecks {
             test.assertTrue(result.contains("DONE K0 exit=42") && source.getItem(0).isEmpty()
                     && source.getItem(1).getCount()==3 && dest.getItem(0).getCount()==3,
                     "Industrial EXL " + result + " barrel=" + dest.getItem(0).getCount() + " " + kernel.status());
-            System.out.println("IFN_INDUSTRIAL_EXL_OK " + kernel.status());
+            job[0]=kernel.submit(host,"/home/wide.ls",null,owner,()->false);
+        });
+        at(test,11300,() -> {
+            var result = ScriptJobs.status(host,Integer.toString(job[0]),false,owner,true);
+            test.assertTrue(result.contains("DONE K0 exit=42") && source.countItem(Items.COPPER_INGOT)==0
+                    && dest.countItem(Items.COPPER_INGOT)==6,"Wide transfer must move available stock then time out " + result);
+            System.out.println("IFN_INDUSTRIAL_EXL_OK wide=true " + kernel.status());
             test.succeed();
         });
     }

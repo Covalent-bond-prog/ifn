@@ -72,6 +72,7 @@ public final class FactoryPattern {
         for (Slot s : SLOTS) {
             int[] off = rot(s.x(), s.z(), rotation);
             BlockPos pos = origin.offset(off[0], s.y(), off[1]);
+            if (!level.isLoaded(pos)) return List.of("Unloaded factory part " + pos.toShortString());
             Block block = level.getBlockState(pos).getBlock();
 
             switch (s.kind()) {
@@ -130,7 +131,7 @@ public final class FactoryPattern {
             if (s.y() != 0) continue;
             int[] off = rot(s.x(), s.z(), rotation);
             BlockPos below = origin.offset(off[0], -1, off[1]);
-            if (level.getBlockState(below).getBlock() != IfnBlocks.FACTORY_FLOOR.get()) {
+            if (!FactoryFloorScan.floor(level, below)) {
                 problems.add(com.covalent.ifn.IfnText.text(viewer, "structure.ifn.floor_required") + below.toShortString()
                         + com.covalent.ifn.IfnText.text(viewer, "structure.ifn.found") + level.getBlockState(below).getBlock().getName().getString());
                 if (problems.size() >= 8) break;
@@ -154,6 +155,7 @@ public final class FactoryPattern {
             return;
         }
         BlockPos frontPos = pos.relative(outward);
+        if (!level.isLoaded(frontPos)) { problems.add("Unloaded front " + frontPos.toShortString()); return; }
         BlockState frontState = level.getBlockState(frontPos);
         if (!frontState.isAir()) {
             problems.add(frontPos.toShortString() + com.covalent.ifn.IfnText.text(viewer, "structure.ifn.is_blocked_by") + frontState.getBlock().getName().getString()

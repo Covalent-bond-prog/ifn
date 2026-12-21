@@ -18,6 +18,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 
 import java.io.IOException;
+import java.math.BigInteger;
 import java.util.*;
 
 final class ScriptIO {
@@ -48,7 +49,7 @@ final class ScriptIO {
                                                     });
                                     return switch (method) {
                                         case "count" -> count;
-                                        case "has" -> count >= integer(a.get(1));
+                                        case "has" -> BigInteger.valueOf(count).compareTo(quantity(a.get(1))) >= 0;
                                         default -> throw fault("E_METHOD " + method);
                                     };
                                 });
@@ -109,8 +110,8 @@ final class ScriptIO {
                                     a -> {
                                         check(a.size() == 3 || a.size() == 4, "E_ARITY");
                                         String id = string(a.get(2));
-                                        long n = a.size() == 4 ? integer(a.get(3)) : 1;
-                                        check(n > 0, "E_RANGE");
+                                        BigInteger n = a.size() == 4 ? quantity(a.get(3)) : BigInteger.ONE;
+                                        check(n.signum() > 0, "E_RANGE");
                                         int face = SequenceRecipes.face(display(a.get(1)));
                                         return move(
                                                 id,
@@ -135,9 +136,19 @@ final class ScriptIO {
 
     record Ends(Object source, Object dest) {}
 
-    Object run(String op, Object source, Object dest, String id, long count, long timeout) {
-        check(count > 0 && timeout > 0 && timeout <= 72000, "E_RANGE");
-        if (op.equals("craft")) return craft(id, count, timeout);
+    Object run(String op, Object source, Object dest, String id, BigInteger count, long timeout) {
+        check(count.signum() > 0 && timeout > 0 && timeout <= 72000, "E_RANGE");
+        if (op.equals("craft")) {
+            check(job.privileged, "E_PERM");
+            BigInteger remaining = count;
+            long limit = count.bitLength() > 31 ? job.world(m -> FactoryCalls.craftLimit(m.mainGrid())) : Integer.MAX_VALUE;
+            while (remaining.signum() > 0) {
+                long part = remaining.min(BigInteger.valueOf(limit)).longValueExact();
+                craft(id,part,timeout);
+                remaining = remaining.subtract(BigInteger.valueOf(part));
+            }
+            return count.bitLength()<=63 ? count.longValueExact() : count;
+        }
         return move(id, count, timeout, m -> new Ends(op.equals("supply") ? me : source, dest));
     }
 
@@ -223,25 +234,26 @@ final class ScriptIO {
         }
     }
 
-    private long move(String id, long count, long timeout, ScriptJobs.Action<Ends> endpoints) {
+    private Object move(String id, BigInteger count, long timeout, ScriptJobs.Action<Ends> endpoints) {
         check(job.privileged, "E_PERM");
-        long deadline = job.tick() + timeout, remaining = count;
-        while (remaining > 0) {
-            long want = remaining;
+        long deadline = job.tick() + timeout;
+        BigInteger remaining = count;
+        while (remaining.signum() > 0) {
+            long want = FactoryCalls.portion(remaining);
             int moved =
                     job.world(
                             m -> {
                                 var ports = endpoints.run(m);
                                 return transfer(m, ports, item(id), want);
                             });
-            remaining -= moved;
-            if (remaining > 0) {
+            remaining = remaining.subtract(BigInteger.valueOf(moved));
+            if (remaining.signum() > 0) {
                 long now = job.tick();
                 if (moved > 0) deadline = now + timeout;
-                else if (now >= deadline) throw fault("E_TIMEOUT moved=" + (count - remaining));
+                else if (now >= deadline) throw fault("E_TIMEOUT moved=" + count.subtract(remaining));
             }
         }
-        return count;
+        return count.bitLength()<=63 ? count.longValueExact() : count;
     }
 
     private IItemHandler handler(LoomMachine m, ScriptJobs.Job.Port p) throws IOException {

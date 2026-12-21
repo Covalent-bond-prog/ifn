@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "ifn:block/simulated_processing_controller",
+    "end": "ifn:block/workshop_floor"
+  }
+}

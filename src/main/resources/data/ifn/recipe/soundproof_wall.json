@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AMA",
+    "MCM",
+    "AMA"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:sculk"
+    },
+    "M": {
+      "item": "minecraft:black_wool"
+    },
+    "C": {
+      "item": "ifn:factory_casing"
+    }
+  },
+  "result": {
+    "id": "ifn:soundproof_wall",
+    "count": 4
+  }
+}

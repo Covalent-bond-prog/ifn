@@ -41,9 +41,15 @@ return 0;
 
 `bindAll("type:minecraft:barrel")` 按地址生成快照，支持 `for (const device of devices)`、`.count()`、`.length`、`.empty()` 和 `.at(0)`。每次设备访问都会复查当前总线。输入默认从上方，输出默认从下方。可追加 `.side("north").slot(0)`。`supply target with copper x 3` 从主 ME 取料，`craft copper x 3 timeout 2400` 启动一次计划、提交并等待交付。超时范围为 1 到 72000 游戏刻，默认 200。每次成功搬运会刷新无进展超时，合成超时覆盖规划和交付。
 
+### 大数量订单
+
+上面的 `io` 可以把 `x 3` 改成 `x amount`，并在语句前定义数量。例如先用 `const amount: u128 = 18446744073709551616;` 表示 2 的 64 次方。也可写成 `const amount = io.ubigint("18446744073709551616");`。支持的完整范围见[整数类型](languages.md#宽整数)。
+
+`io`、`supply` 和 `craft` 要求最终数量大于零。每次搬运只扣减实际成功的数量。超过有符号 32 位上限的合成订单按可用 CPU 存储量估算分批，每批仍由 AE2 验证。已交付的批次和已搬运的物品在超时后保留。大整数不会增加硬件带宽或仓库容量。先用小订单核对端口，再提交大订单。
+
 ### 标准库
 
-用 `import "std/ae2" as ae;` 导入。九个模块位于只读目录 `/os/lib/std`，不占 MPM 包编号。自举编译器可直接导入这些模块。`bind`、`io` 等工厂专用语法由游戏内的 Java 种子编译器提供。
+用 `import "std/ae2" as ae;` 导入。九个模块位于只读目录 `/os/lib/std`，不占 MPM 包编号。自举编译器可直接导入这些模块。游戏内 Java 种子编译器支持 `bind` 设备对象。自举编译器的 `io`、`supply` 和 `craft` 支持显式字符串端口和宽整数数量。
 
 | 模块 | 用法 |
 | --- | --- |

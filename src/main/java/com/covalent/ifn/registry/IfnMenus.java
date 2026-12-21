@@ -39,6 +39,8 @@ public final class IfnMenus {
     public static final Supplier<MenuType<com.covalent.ifn.menu.FactoryPatternAccessMenu>> FACTORY_PATTERN_ACCESS =
             MENUS.register("factory_pattern_access", () -> com.covalent.ifn.menu.FactoryPatternAccessMenu.TYPE);
 
+    public static final Supplier<MenuType<com.covalent.ifn.workshop.WorkshopMenu>> WORKSHOP =
+            MENUS.register("workshop", () -> com.covalent.ifn.workshop.WorkshopMenu.TYPE);
     public static final Supplier<MenuType<com.covalent.ifn.sequence.SequenceMenu>> SEQUENCE=MENUS.register("sequence",()->com.covalent.ifn.sequence.SequenceMenu.TYPE);
     private IfnMenus() {
     }

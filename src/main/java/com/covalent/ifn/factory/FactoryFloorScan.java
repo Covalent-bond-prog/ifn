@@ -1,73 +1,38 @@
 package com.covalent.ifn.factory;
 
-import com.covalent.ifn.registry.IfnBlocks;
+import com.covalent.ifn.workshop.WorkshopLayout;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 
-import java.util.ArrayDeque;
-import java.util.HashSet;
-import java.util.Set;
-
 public final class FactoryFloorScan {
-    public static final int MAX_SIDE = 32;
-    private static final int MAX_CELLS = MAX_SIDE * MAX_SIDE + 1;
-
-    public record Result(boolean ok, int side, BlockPos min, String problem) {
+    public static final int MAX_SIDE = 96;
+    public record Result(boolean ok, int side, BlockPos min, String problem, WorkshopLayout layout) {}
+    private static Result invalid(String reason) { return new Result(false, 0, null, reason, WorkshopLayout.EMPTY); }
+    public static boolean floor(Level level, BlockPos p) {
+        return level.isLoaded(p) && com.covalent.ifn.api.workshop.WorkshopRegistry.factoryFloor(level.getBlockState(p).getBlock());
     }
-
     public static Result scan(Level level, BlockPos start) {
-        if (level.getBlockState(start).getBlock() != IfnBlocks.FACTORY_FLOOR.get()) {
-            return new Result(false, 0, null, "not a factory floor block");
+        if (!floor(level,start)) return invalid("not a factory floor block");
+        var p = start.mutable();
+        int x = start.getX(), z = start.getZ(), y = start.getY();
+        while (floor(level,p.move(Direction.WEST))) if (start.getX() - --x >= MAX_SIDE) return invalid("width > 96");
+        p.set(start);
+        while (floor(level,p.move(Direction.NORTH))) if (start.getZ() - --z >= MAX_SIDE) return invalid("depth > 96");
+        int n = 0;
+        while (floor(level,p.set(x+n,y,z))) if (++n > MAX_SIDE) return invalid("width > 96");
+        if (x+n <= start.getX() || z+n <= start.getZ()) return invalid("not square");
+        for (int i=0; i<n; i++) {
+            if (!level.isLoaded(p.set(x+i,y,z-1)) || !level.isLoaded(p.set(x+i,y,z+n))
+                    || !level.isLoaded(p.set(x-1,y,z+i)) || !level.isLoaded(p.set(x+n,y,z+i))) return invalid("unloaded perimeter");
+            if (floor(level,p.set(x+i,y,z-1)) || floor(level,p.set(x+i,y,z+n))
+                    || floor(level,p.set(x-1,y,z+i)) || floor(level,p.set(x+n,y,z+i))) return invalid("not square");
+            for (int j=0; j<n; j++) if (!floor(level,p.set(x+i,y,z+j))) return invalid("missing floor at " + p.toShortString());
         }
-
-        Set<BlockPos> seen = new HashSet<>();
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        seen.add(start);
-        queue.add(start);
-
-        int minX = start.getX();
-        int maxX = start.getX();
-        int minZ = start.getZ();
-        int maxZ = start.getZ();
-
-        while (!queue.isEmpty()) {
-            BlockPos p = queue.poll();
-            minX = Math.min(minX, p.getX());
-            maxX = Math.max(maxX, p.getX());
-            minZ = Math.min(minZ, p.getZ());
-            maxZ = Math.max(maxZ, p.getZ());
-
-            if (seen.size() > MAX_CELLS) {
-                return new Result(false, 0, null, "too large (limit " + MAX_SIDE + "x" + MAX_SIDE + ")");
-            }
-
-            for (var direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
-                BlockPos next = p.relative(direction);
-                if (seen.contains(next)) {
-                    continue;
-                }
-                if (level.getBlockState(next).getBlock() == IfnBlocks.FACTORY_FLOOR.get()) {
-                    seen.add(next);
-                    queue.add(next);
-                }
-            }
-        }
-
-        int dx = maxX - minX + 1;
-        int dz = maxZ - minZ + 1;
-        if (dx != dz) {
-            return new Result(false, 0, null, "not square (" + dx + "x" + dz + ")");
-        }
-        if ((long) dx * dz != seen.size()) {
-            return new Result(false, 0, null,
-                    "not a solid square (" + seen.size() + " blocks in " + dx + "x" + dz + " box)");
-        }
-        if (dx > MAX_SIDE) {
-            return new Result(false, 0, null, "too large (" + dx + "x" + dz + ", limit " + MAX_SIDE + ")");
-        }
-        return new Result(true, dx, new BlockPos(minX, start.getY(), minZ), "");
+        var min = new BlockPos(x,y,z);
+        var layout = WorkshopLayout.scan(level,min,n);
+        if (n > layout.sideLimit()) return invalid(n + "x" + n + " > " + layout.sideLimit() + " (range cards: " + layout.cards() + ")");
+        return new Result(true, n, min, "", layout);
     }
-
-    private FactoryFloorScan() {
-    }
+    private FactoryFloorScan() {}
 }

@@ -111,6 +111,8 @@ public class FactoryCableBlock extends AEBaseEntityBlock<FactoryCableBlockEntity
         if (neighbor.getBlock() instanceof FactoryCableBlock) {
             return true;
         }
+        if (com.covalent.ifn.api.network.NetworkRegistry.registered(neighbor.getBlock()))
+            return com.covalent.ifn.api.network.NetworkRegistry.accepts(neighbor, direction.getOpposite());
         if (neighbor.hasProperty(FactoryPartBlock.FORMED)) return true;
         if (FactoryCableBlockEntity.isForbiddenNeighbor(neighbor)) {
             return false;
@@ -118,7 +120,7 @@ public class FactoryCableBlock extends AEBaseEntityBlock<FactoryCableBlockEntity
         if (neighbor.getBlock() instanceof FactoryPartBlock) {
             return true;
         }
-        if (neighbor.getBlock() instanceof FactoryFloorBlock) {
+        if (com.covalent.ifn.api.workshop.WorkshopRegistry.factoryFloor(neighbor.getBlock())) {
             return true;
         }
         if (level.getBlockEntity(neighborPos) instanceof IInWorldGridNodeHost) {

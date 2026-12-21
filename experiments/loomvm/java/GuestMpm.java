@@ -168,6 +168,10 @@ final class GuestMpm {
     private static Call error(String code) { return new Call(4, disk -> { throw new IOException(code); }); }
 
     private Call call(String name, List<String> args, boolean shell) {
+        if (!shell) {
+            var wide = WideInteger.request(name, args);
+            if (wide != null) return wide;
+        }
         Export f = functions.get(name);
         if (f == null || shell && !f.tool()) return error("E_MPM_FUNCTION");
         if (args.size() != f.arity()) return error("E_ARITY " + name);
@@ -249,6 +253,10 @@ final class GuestMpm {
             memory.position(start).putInt(result.length).putInt(value.length()).put(result);
             while (memory.position() < start + total) memory.put((byte) 0);
             return heap + 8;
-        } catch (IOException failure) { return -7; }
+        } catch (IOException failure) {
+            if ("E_RANGE".equals(failure.getMessage())) return -2;
+            if ("E_DIV_ZERO".equals(failure.getMessage())) return -5;
+            return -7;
+        }
     }
 }

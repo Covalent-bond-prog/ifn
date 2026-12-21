@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AMA",
+    "MCM",
+    "AMA"
+  ],
+  "key": {
+    "A": {
+      "item": "ae2:sky_stone_block"
+    },
+    "M": {
+      "item": "minecraft:obsidian"
+    },
+    "C": {
+      "item": "ifn:factory_casing"
+    }
+  },
+  "result": {
+    "id": "ifn:reinforced_wall",
+    "count": 4
+  }
+}

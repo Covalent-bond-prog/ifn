@@ -57,6 +57,7 @@ public class FactoryRouterBlockEntity extends AENetworkedBlockEntity
     public void saveAdditional(net.minecraft.nbt.CompoundTag tag,net.minecraft.core.HolderLookup.Provider registry) {
         super.saveAdditional(tag,registry);
         tag.put("loom",loom.save(registry));
+        tag.put("workshops",loom.workshops().save(registry));
         tag.put("loomServices",services.save());
         tag.put("scriptNetwork",scriptNetwork.save());
         var settings=new net.minecraft.nbt.CompoundTag();
@@ -66,6 +67,7 @@ public class FactoryRouterBlockEntity extends AENetworkedBlockEntity
     public void loadTag(net.minecraft.nbt.CompoundTag tag,net.minecraft.core.HolderLookup.Provider registry) {
         super.loadTag(tag,registry);
         loom.load(tag.getCompound("loom"),registry);
+        loom.workshops().load(tag.getCompound("workshops"),registry);
         services.load(tag.getCompound("loomServices"));
         scriptNetwork.load(tag.getCompound("scriptNetwork"));
         config.readFromNBT(tag.getCompound("terminalSettings"),registry);
@@ -76,10 +78,10 @@ public class FactoryRouterBlockEntity extends AENetworkedBlockEntity
     public void setRemoved() { kernel.shutdown(); hardware.clear(); loom.detach(); super.setRemoved(); }
     @Override
     public void addAdditionalDrops(Level world,BlockPos pos,java.util.List<ItemStack> drops) {
-        super.addAdditionalDrops(world,pos,drops); loom.drops(drops);
+        super.addAdditionalDrops(world,pos,drops); loom.drops(drops); loom.workshops().drops(drops);
     }
     @Override
-    public void clearContent() { super.clearContent(); loom.clear(); }
+    public void clearContent() { super.clearContent(); loom.clear(); loom.workshops().clear(); }
 
 
     private final IConfigManager config = IConfigManager.builder(this::saveChanges)

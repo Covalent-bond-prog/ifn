@@ -236,6 +236,15 @@ public final class LoomParityChecks {
                         v.free();
                         return n;
                         """, "true\n", 0),
+                new Example("wide integer arithmetic", """
+                        const hi: u128 = 340282366920938463463374607431768211455;
+                        print io.ubigint(hi) + 1;
+                        print 3 * io.i128(-7);
+                        try { print hi + 1; } catch(e) { print e; }
+                        try { print io.ubigint(0) - 1; } catch(e) { print e; }
+                        try { print hi / 0; } catch(e) { print e; }
+                        return 42;
+                        """, "340282366920938463463374607431768211456\n-21\nE_RANGE\nE_RANGE\nE_DIV_ZERO\n", 42),
                 new Example("signed arithmetic boundaries", """
                         let low = -9223372036854775807 - 1;
                         print low;

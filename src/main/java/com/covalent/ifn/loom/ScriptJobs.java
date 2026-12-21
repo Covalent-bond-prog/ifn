@@ -502,6 +502,11 @@ public final class ScriptJobs {
         }
 
         public Object io(String op, Object src, Object dst, String item, long count, long timeout) {
+            return io.run(op, src, dst, item, java.math.BigInteger.valueOf(count), timeout);
+        }
+
+        @Override
+        public Object wideIo(String op, Object src, Object dst, String item, java.math.BigInteger count, long timeout) {
             return io.run(op, src, dst, item, count, timeout);
         }
 

@@ -24,7 +24,12 @@ public final class LoomProvider implements ICraftingProvider {
     private CompoundTag unreadable;
     private String last="";
     private long refreshAt;
-    public LoomProvider(FactoryRouterBlockEntity router) { this.router=router; }
+    private final com.covalent.ifn.workshop.WorkshopBridge workshops;
+    public com.covalent.ifn.workshop.WorkshopBridge workshops() { return workshops; }
+    public LoomProvider(FactoryRouterBlockEntity router) {
+        this.router=router;
+        workshops = new com.covalent.ifn.workshop.WorkshopBridge(router);
+    }
 
     public void publish(LoomMachine host,String path,Player player) throws IOException {
         owner(host,player);
@@ -130,7 +135,9 @@ public final class LoomProvider implements ICraftingProvider {
         if(host!=null && router.getMainNode().isActive() && host.status().ready())
             for(var module:modules.values()) if(module.mounted(host)) for(var e:module.entries())
                 if(host.memory()>=e.requiredBytes()) next.add(e.pattern());
-        if(next.equals(visible) && nextPool==pool) return;
+        boolean changed = workshops.refresh(host != null && router.getMainNode().isActive() && host.status().ready() ? host : null);
+        next.addAll(workshops.patterns());
+        if(!changed && next.equals(visible) && nextPool==pool) return;
         var oldPool=pool;
         pool=nextPool; visible=List.copyOf(next);
         if(oldPool!=null && oldPool!=pool) oldPool.loomPrograms().remove(this);
@@ -139,7 +146,10 @@ public final class LoomProvider implements ICraftingProvider {
     }
     public void detach() { update(null); }
     public void tick() {
-        if(unreadable!=null || modules.isEmpty() && job==null && visible.isEmpty()) return;
+        workshops.flush();
+        if(unreadable!=null) return;
+        if (modules.isEmpty() && job == null && visible.isEmpty() && !workshops.active()
+                && !router.getBlockState().getValue(com.covalent.ifn.factory.FactoryPartBlock.FORMED)) return;
         long now=router.getLevel().getGameTime();
         boolean refresh=now>=refreshAt;
         if(!refresh && (job==null || job.state.equals("FAILED") || job.state.equals("DONE"))) return;

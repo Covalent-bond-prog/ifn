@@ -122,9 +122,10 @@ public final class FactoryStats {
 
         FactoryBus bus = panel.bus();
         data.putInt("fbusDevices", bus.members().size());
-        data.putInt("fbusChannels", FactoryBus.CHANNELS);
+        data.putInt("fbusChannels", bus.channelLimit());
         data.putInt("fbusChannelsUsed", bus.channelsUsed());
-        data.putInt("fbusRouterSlots", bus.routerSlots());
+        data.putLong("fbusRouterSlots", bus.routerSlots());
+        data.putInt("factoryHeight", shape.height());
         data.putInt("fbusSlotsUsed", bus.slotsUsed());
         data.putBoolean("fbusOverflow", bus.overflow());
         return true;

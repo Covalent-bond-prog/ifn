@@ -101,6 +101,10 @@ public final class IfnMod {
             appeng.api.upgrades.Upgrades.add(IfnItems.INSTANT_CARD.get(), holder.get(), 1);
             if (IfnBlocks.LIGHTNING) appeng.api.upgrades.Upgrades.add(IfnItems.LIGHTNING_CARD.get(), holder.get(), 1);
         }
+        event.enqueueWork(com.covalent.ifn.workshop.WorkshopLayout::register);
+        event.enqueueWork(com.covalent.ifn.api.network.NetworkRegistry::initialize);
+        for (var holder : IfnBlocks.WORKSHOPS) ((com.covalent.ifn.workshop.WorkshopBlock) holder.get()).bind();
+        appeng.api.upgrades.Upgrades.add(IfnItems.RANGE_CARD.get(), IfnBlocks.NETWORK_ROOM_CONTROLLER.get(), 3);
         bindRouter(IfnBlocks.NETWORK_ROUTER_L3);
         bindRouter(IfnBlocks.NETWORK_ROUTER_L6);
         bindRouter(IfnBlocks.NETWORK_ROUTER_L9);

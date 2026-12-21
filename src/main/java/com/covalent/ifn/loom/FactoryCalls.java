@@ -5,6 +5,8 @@ import appeng.api.stacks.AEItemKey;
 import com.covalent.ifn.loom.mpm.GitHistory;
 import com.covalent.ifn.loom.mpm.MpmCatalog.Export;
 import java.io.IOException;
+import java.math.BigInteger;
+import com.covalent.ifn.loom.k0.WideInteger;
 import java.util.*;
 import net.minecraft.resources.ResourceLocation;
 
@@ -18,6 +20,12 @@ public final class FactoryCalls {
         } catch (NumberFormatException ignored) {}
         throw new IOException("E_RANGE");
     }
+    static BigInteger quantity(String text) throws IOException {
+        var value = WideInteger.parse(text);
+        if (value.signum() <= 0) throw new IOException("E_RANGE");
+        return value;
+    }
+    static long portion(BigInteger remaining) { return remaining.min(BigInteger.valueOf(Long.MAX_VALUE)).longValueExact(); }
     private static long timeout(String value) throws IOException {
         long ticks = positive(value);
         if (ticks > 72000) throw new IOException("E_TIMEOUT_RANGE");
@@ -109,7 +117,7 @@ public final class FactoryCalls {
         }
         add(result,job,host,"device.ip",1,4,false,a -> a.getFirst());
         add(result,job,host,"device.cap",2,4,false,a -> job.capability(ports.device(a.get(0)).pos(),a.get(1)) ? 1 : 0);
-        add(result,job,host,"device.has",3,4,false,a -> stored(host,a.get(1)) >= positive(a.get(2)) ? 1 : 0);
+        add(result,job,host,"device.has",3,4,false,a -> BigInteger.valueOf(stored(host,a.get(1))).compareTo(quantity(a.get(2))) >= 0 ? 1 : 0);
         for (String op : List.of("online","free","capacity","busy","done"))
             add(result,job,host,"device."+op,1,4,false,a -> ports.inspect(a.getFirst(),op));
         for (String op : List.of("side", "slot")) add(result,job,host,"device."+op,2,4,false,a -> {
@@ -125,11 +133,11 @@ public final class FactoryCalls {
         add(result,job,host,"device.type",1,4,false,a -> ports.device(a.getFirst()).type());
         add(result,job,host,"device.count",2,4,false,a -> ports.count(a.getFirst(),FactoryPorts.item(a.get(1))));
         add(result,job,host,"ae2.count",1,4,false,a -> stored(host,a.getFirst()));
-        add(result,job,host,"ae2.has",2,4,false,a -> stored(host,a.getFirst()) >= positive(a.get(1)));
+        add(result,job,host,"ae2.has",2,4,false,a -> BigInteger.valueOf(stored(host,a.getFirst())).compareTo(quantity(a.get(1))) >= 0);
         add(result,job,host,"ae2.orders",0,8,false,a -> router.loom().status());
         add(result,job,host,"ae2.craft",2,16,true,a -> {
             if (job.craft != null) throw new IOException("E_BUSY");
-            job.craft = new Craft(host,a.getFirst(),positive(a.get(1)));
+            job.craft = new Craft(host,a.getFirst(),quantity(a.get(1)));
             return "PLANNING";
         });
         add(result,job,host,"ae2.poll",0,8,true,a -> {
@@ -146,12 +154,12 @@ public final class FactoryCalls {
         for (String op : List.of("faces","physical","put","take")) {
             int arity = op.equals("faces") ? 1 : op.equals("physical") ? 2 : 4;
             add(result,job,host,"sequence." + op,arity,8,arity == 4,a -> job.io.sequenceStep(host,
-                    ports.device(a.get(0)),op,arity > 1 ? a.get(1) : "",arity == 4 ? a.get(2) : "",arity == 4 ? positive(a.get(3)) : 1));
+                    ports.device(a.get(0)),op,arity > 1 ? a.get(1) : "",arity == 4 ? a.get(2) : "",arity == 4 ? portion(quantity(a.get(3))) : 1));
         }
         for (String kind : List.of("item", "fluid", "chemical")) {
             add(result,job,host,"transfer." + kind,4,8,true,a -> {
                 String from = a.get(0), to = a.get(1), id = a.get(2);
-                long amount = positive(a.get(3));
+                long amount = portion(quantity(a.get(3)));
                 if (kind.equals("item")) {
                     var item = FactoryPorts.item(id);
                     return ports.move(from, item, 0, to, item, Integer.MAX_VALUE, (int)Math.min(Integer.MAX_VALUE,amount));
@@ -164,7 +172,7 @@ public final class FactoryCalls {
             if (!(ports.port(a.get(0),false) instanceof ScriptJobs.Job.Port from) || from.slot()!=-1
                     || !(ports.port(a.get(1),true) instanceof ScriptJobs.Job.Port to) || to.slot()!=-1) throw new IOException("E_PORT");
             if (from.pos().equals(to.pos())) throw new IOException("E_SAME_PORT");
-            return ScriptEnergy.move(router.getLevel(),from,to,positive(a.get(2)));
+            return ScriptEnergy.move(router.getLevel(),from,to,portion(quantity(a.get(2))));
         });
         return result;
     }
@@ -180,7 +188,8 @@ public final class FactoryCalls {
         private final ScriptJobs.Job job;
         private final FactoryPorts ports;
         private List<String> request;
-        private long remaining, deadline, interval;
+        private BigInteger remaining;
+        private long deadline, interval;
         private Craft craft;
         private String sequence;
 
@@ -192,7 +201,7 @@ public final class FactoryCalls {
 
         String prepare(List<String> args) throws IOException {
             if (request != null || args.size() == 2 && job.craft != null) throw new IOException("E_BUSY");
-            remaining = positive(args.getLast());
+            remaining = quantity(args.getLast());
             request = List.copyOf(args);
             interval = 0;
             return "";
@@ -218,19 +227,21 @@ public final class FactoryCalls {
                         job.craft = craft = new Craft(host, request.getFirst(), remaining);
                     }
                     if (job.craft != craft) throw new IOException("E_CANCELLED");
-                    if (craft.poll(host).equals("DONE")) remaining = 0;
+                    craft.poll(host);
+                    if (!remaining.equals(craft.remaining)) deadline = now + interval;
+                    remaining = craft.remaining;
                 } else if (sequence != null) {
                     long moved = job.io.sequenceStep(host, ports.device(request.getFirst()), sequence,
-                            request.get(1), request.get(2), remaining);
-                    remaining -= moved;
+                            request.get(1), request.get(2), portion(remaining));
+                    remaining = remaining.subtract(BigInteger.valueOf(moved));
                     if (moved > 0) deadline = now + interval;
                 } else {
                     var ends = new ScriptIO.Ends(ports.port(request.get(0), false), ports.port(request.get(1), true));
-                    int moved = job.io.transfer(host, ends, FactoryPorts.item(request.get(2)), remaining);
-                    remaining -= moved;
+                    int moved = job.io.transfer(host, ends, FactoryPorts.item(request.get(2)), portion(remaining));
+                    remaining = remaining.subtract(BigInteger.valueOf(moved));
                     if (moved > 0) deadline = now + interval;
                 }
-                if (remaining == 0) {
+                if (remaining.signum() == 0) {
                     clear();
                     return "1";
                 }
@@ -250,20 +261,38 @@ public final class FactoryCalls {
         }
     }
 
+    static long craftLimit(appeng.api.networking.IGrid grid) throws IOException {
+        if (grid == null) throw new IOException("E_NO_NETWORK");
+        long bytes = grid.getCraftingService().getCpus().stream().mapToLong(c -> c.getAvailableStorage()).max().orElse(0L);
+        return Math.clamp(bytes/4,1L,Integer.MAX_VALUE);
+    }
     static final class Craft {
-        final LoomPlanner plan;
+        LoomPlanner plan;
         private final AEItemKey key;
-        private final long count;
+        private BigInteger remaining;
+        private long count, limit = Integer.MAX_VALUE;
         private ScriptIO.SubmittedCraft submitted;
-        Craft(LoomMachine host, String item, long quantity) throws IOException {
+        Craft(LoomMachine host, String item, BigInteger quantity) throws IOException {
             key = AEItemKey.of(FactoryPorts.item(item));
-            count = quantity;
+            remaining = quantity;
+            begin(host);
+        }
+        private void begin(LoomMachine host) throws IOException {
+            var grid = host.mainGrid();
+            if (grid == null) throw new IOException("E_NO_NETWORK");
+            if (remaining.bitLength() > 31) limit = craftLimit(grid);
+            count = remaining.min(BigInteger.valueOf(limit)).longValueExact();
+            submitted = null;
             plan = LoomPlanner.begin(host.router().getLevel(),host.mainGrid(),IActionSource.ofMachine(host.router()),key,count);
         }
         String poll(LoomMachine host) throws IOException {
             if (!plan.result().isDone()) return "PLANNING";
             if (submitted == null) submitted = ScriptIO.submit(host,plan,key,count);
-            return submitted.delivered(host,plan) ? "DONE" : "CRAFTING";
+            if (!submitted.delivered(host,plan)) return "CRAFTING";
+            remaining = remaining.subtract(BigInteger.valueOf(count));
+            if (remaining.signum() == 0) return "DONE";
+            begin(host);
+            return "PLANNING";
         }
     }
 }

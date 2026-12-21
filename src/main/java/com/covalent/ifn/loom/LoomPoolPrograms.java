@@ -11,11 +11,14 @@ public final class LoomPoolPrograms implements ICraftingProvider {
     private final Set<LoomProvider> sources=new LinkedHashSet<>();
     public LoomPoolPrograms(PoolControllerBlockEntity controller) { this.controller=controller; }
     void changed(LoomProvider provider) {
-        if(provider.forPool(controller).isEmpty()) sources.remove(provider); else sources.add(provider);
+        if(provider.forPool(controller).isEmpty() && !provider.workshops().active()) sources.remove(provider); else sources.add(provider);
         ICraftingProvider.requestUpdate(controller.getMainNode());
     }
     void remove(LoomProvider provider) {
         if(sources.remove(provider)) ICraftingProvider.requestUpdate(controller.getMainNode());
+    }
+    public void collectWorkshops(Collection<com.covalent.ifn.workshop.WorkshopBridge> result) {
+        for (var source : sources) if (source.workshops().active()) result.add(source.workshops());
     }
     public List<IPatternDetails> getAvailablePatterns() {
         return sources.stream().flatMap(source->source.forPool(controller).stream()).distinct().toList();

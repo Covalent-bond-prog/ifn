@@ -19,6 +19,7 @@ public class FactoryCableBlockEntity extends AENetworkedBlockEntity {
 
     private static final int FACTORY_BUDGET = 1024;
     private boolean primarySource = false;
+    private int allowance = FACTORY_BUDGET;
 
     public FactoryCableBlockEntity(BlockPos pos, BlockState state) {
         super(IfnBlockEntities.FACTORY_CABLE.get(), pos, state);
@@ -30,16 +31,18 @@ public class FactoryCableBlockEntity extends AENetworkedBlockEntity {
     private final class CableChannelSource implements IFactoryChannelSource {
         @Override
         public int channelBudget() {
-            return FACTORY_BUDGET;
+            return allowance;
         }
 
         @Override
         public java.util.List<appeng.api.networking.IGridNode> admittedNodes() {
-            var panel = (FactoryControllerPanelBlockEntity)level.getBlockEntity(controllerPos());
+            var pos = controllerPos();
+            if (level == null || pos == null || !level.isLoaded(pos)
+                    || !(level.getBlockEntity(pos) instanceof FactoryControllerPanelBlockEntity panel)) return java.util.List.of();
             var bus = panel.bus();
             var grid = getMainNode().getGrid();
             var result = new java.util.ArrayList<appeng.api.networking.IGridNode>();
-            if (grid != null && bus != null && bus.channelsUsed() <= FACTORY_BUDGET) {
+            if (grid != null && bus != null && bus.channelsUsed() <= bus.channelLimit()) {
                 for (var node : grid.getNodes()) {
                     var device = com.covalent.ifn.factory.ChannelGate.blockEntityOf(node.getOwner());
                     if (node.hasFlag(appeng.api.networking.GridFlags.REQUIRE_CHANNEL) && device != null
@@ -52,12 +55,14 @@ public class FactoryCableBlockEntity extends AENetworkedBlockEntity {
         public boolean sourceActive() {
             BlockPos pos = controllerPos();
             return primarySource && level != null && pos != null
-                    && level.getBlockEntity(pos) instanceof FactoryControllerPanelBlockEntity panel && panel.formed();
+                    && level.isLoaded(pos) && level.getBlockEntity(pos) instanceof FactoryControllerPanelBlockEntity panel
+                    && panel.formed() && com.covalent.ifn.factory.FactoryBus.inside(worldPosition, panel.shape());
         }
     }
 
-    public void setPrimarySource(boolean primary) {
-        if (this.primarySource == primary) return;
+    public void setPrimarySource(boolean primary, int limit) {
+        if (this.primarySource == primary && allowance == limit) return;
+        allowance = limit;
         this.primarySource = primary;
         this.setChanged();
         if (this.getMainNode().getNode() != null
@@ -113,7 +118,8 @@ public class FactoryCableBlockEntity extends AENetworkedBlockEntity {
     }
 
     public static boolean isForbiddenNeighbor(BlockState state) {
-        return state.getBlock() instanceof CableBusBlock
+        return !(state.getBlock() instanceof FactoryCableBlock) && com.covalent.ifn.api.network.NetworkRegistry.registered(state.getBlock())
+                || state.getBlock() instanceof CableBusBlock
                 || state.getBlock() instanceof FactoryRouterBlock
                 || state.getBlock() instanceof NetworkRouterBlock
                 || state.getBlock() instanceof NetworkSwitchBlock

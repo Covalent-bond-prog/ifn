@@ -16,10 +16,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
+import com.covalent.ifn.api.network.NetworkRegistry;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -60,19 +59,26 @@ public final class FactoryBus {
     private final List<Member> members;
     private final java.util.Map<BlockPos, BlockPos> aliases;
     private final Set<Integer> conflicts = new HashSet<>();
-    private final int routerSlots;
+    static final int MAX_CHANNELS = 96 * 96 * 16;
+    private final Set<BlockPos> connected;
+    private final long routerSlots;
+    private final int channelLimit;
+    private final java.util.Map<BlockPos, Member> byPosition = new java.util.HashMap<>();
     private final int channelsUsed;
     private final int slotsUsed;
     private final boolean overflow;
     private final java.util.Map<BlockPos, Integer> upstreamSlots;
 
-    private FactoryBus(List<Member> members, int routerSlots, int channelsUsed, int slotsUsed,
+    private FactoryBus(List<Member> members, FactoryNetwork network, int channelsUsed, int slotsUsed,
                        boolean overflow, java.util.Map<BlockPos, Integer> upstreamSlots, java.util.Map<BlockPos, BlockPos> aliases) {
         this.aliases = java.util.Map.copyOf(aliases);
         var seen = new HashSet<Integer>();
         for (var member : members) if (member.address() != 0 && !seen.add(member.address())) conflicts.add(member.address());
         this.members = List.copyOf(members);
-        this.routerSlots = routerSlots;
+        this.routerSlots = network.routes;
+        this.channelLimit = network.channels;
+        this.connected = Set.copyOf(network.live.keySet());
+        for (var member : members) byPosition.put(member.pos(), member);
         this.channelsUsed = channelsUsed;
         this.slotsUsed = slotsUsed;
         this.overflow = overflow;
@@ -83,10 +89,17 @@ public final class FactoryBus {
         return members;
     }
 
-    public int routerSlots() {
+    public long routerSlots() {
         return routerSlots;
     }
 
+    public boolean connected(BlockPos pos) { return connected.contains(pos); }
+    public static FactoryControllerPanelBlockEntity networkOwner(Level level, BlockPos pos) {
+        return FactoryNetwork.owner(level, pos);
+    }
+    public void bindNetwork(Level level, BlockPos panel) { FactoryNetwork.bind(level, panel, connected); }
+    public void unbindNetwork(Level level, BlockPos panel) { FactoryNetwork.clear(level, panel, connected); }
+    public int channelLimit() { return channelLimit; }
     public int channelsUsed() {
         return channelsUsed;
     }
@@ -104,12 +117,7 @@ public final class FactoryBus {
     }
 
     public Member memberAt(BlockPos pos) {
-        for (Member member : members) {
-            if (member.pos().equals(aliases.getOrDefault(pos, pos))) {
-                return member;
-            }
-        }
-        return null;
+        return byPosition.get(aliases.getOrDefault(pos, pos));
     }
 
     public DeviceState stateOf(BlockPos pos) {
@@ -120,7 +128,7 @@ public final class FactoryBus {
         if (member.role() == Role.CONTROLLER) {
             return DeviceState.ONLINE;
         }
-        if (channelsUsed > CONTROLLER_CHANNELS) {
+        if (channelsUsed > channelLimit) {
             return DeviceState.MISSING_CHANNEL;
         }
         if (member.needsAddress() && member.address() == 0) {
@@ -138,11 +146,11 @@ public final class FactoryBus {
     }
 
     public boolean locallyAddressable(Member member) {
-        return member != null && member.address() != 0 && !conflicts.contains(member.address()) && channelsUsed <= CONTROLLER_CHANNELS;
+        return member != null && member.address() != 0 && !conflicts.contains(member.address()) && channelsUsed <= channelLimit;
     }
 
     public static FactoryBus atDevice(Level level, BlockPos pos) {
-        if (level == null) {
+        if (level == null || !level.isLoaded(pos)) {
             return null;
         }
         var direct = adjacentBus(level, pos, pos);
@@ -169,27 +177,25 @@ public final class FactoryBus {
     private static FactoryBus adjacentBus(Level level, BlockPos pos, BlockPos member) {
         for (Direction direction : Direction.values()) {
             BlockPos cablePos = pos.relative(direction);
-            if (level.getBlockEntity(cablePos) instanceof FactoryCableBlockEntity cable) {
-                BlockPos controller = cable.controllerPos();
-                if (controller != null
-                        && level.getBlockEntity(controller) instanceof FactoryControllerPanelBlockEntity panel) {
-                    var bus = panel.bus();
-                    if (bus != null && bus.memberAt(member) != null) return bus;
-                }
-            }
+            if (!level.isLoaded(cablePos) || !NetworkRegistry.registered(level.getBlockState(cablePos).getBlock())) continue;
+            var panel = networkOwner(level, cablePos);
+            if (panel != null && panel.bus().memberAt(member) != null) return panel.bus();
         }
         return null;
     }
 
     public FactoryBusStorage storage(Level level) {
-        List<IChestOrDrive> drives = new ArrayList<>();
-        for (Member member : members) {
-            BlockEntity be = level.getBlockEntity(member.pos());
-            if (be instanceof IChestOrDrive drive) {
-                drives.add(drive);
-            }
-        }
         return new FactoryBusStorage(drives);
+    }
+
+    private final List<IChestOrDrive> drives = new ArrayList<>();
+    public List<IChestOrDrive> mountedDrives() { return List.copyOf(drives); }
+    private void collectDrives(Level level) {
+        for (Member member : members) {
+            if ((member.role() == Role.DRIVE || member.role() == Role.DEVICE && stateOf(member.pos()) == DeviceState.ONLINE)
+                    && level.isLoaded(member.pos()) && level.getBlockEntity(member.pos()) instanceof IChestOrDrive drive)
+                drives.add(drive);
+        }
     }
 
     public static FactoryBus of(Level level, BlockPos anyPart) {
@@ -250,59 +256,24 @@ public final class FactoryBus {
                     energyOut.getBlockState().getBlock().getName().getString()));
         }
 
-        int routerSlots = findRouterSlots(level, parts);
-
         Set<BlockPos> core = new HashSet<>(parts);
-        Set<BlockPos> cables = new HashSet<>();
-        int floorY = shape.floorMin().getY();
-        int side = shape.floorSide();
-        int minX = shape.floorMin().getX();
-        int minZ = shape.floorMin().getZ();
-        for (int y = floorY + 1; y <= floorY + 8; y++) {
-            for (int x = minX; x < minX + side; x++) {
-                for (int z = minZ; z < minZ + side; z++) {
-                    BlockPos cablePos = new BlockPos(x, y, z);
-                    if (level.getBlockState(cablePos).getBlock() instanceof FactoryCableBlock) {
-                        cables.add(cablePos);
-                    }
-                }
-            }
-        }
-
-        var connected = new HashSet<BlockPos>();
-        var pending = new java.util.ArrayDeque<BlockPos>();
-        for (var pos : cables) {
-            boolean anchored = pos.getY() == floorY + 1 &&
-                    level.getBlockState(pos.below()).getBlock() instanceof com.covalent.ifn.block.FactoryFloorBlock;
-            if (!anchored) for (var face : Direction.values()) {
-                if (core.contains(pos.relative(face))) { anchored = true; break; }
-            }
-            if (anchored) { connected.add(pos); pending.addLast(pos); }
-        }
-        while (!pending.isEmpty()) {
-            var pos = pending.removeFirst();
-            for (var face : Direction.values()) {
-                var next = pos.relative(face);
-                if (cables.contains(next) && connected.add(next)) pending.addLast(next);
-            }
-        }
-
+        var network = FactoryNetwork.scan(level, shape, core, shape.layout().routes(findRouterSlots(level, parts)));
+        long routerSlots = network.routes;
         var aliases = new java.util.HashMap<BlockPos, BlockPos>();
         Set<BlockPos> externalSet = new HashSet<>();
-        for (BlockPos cablePos : connected) {
-            BlockState cableState = level.getBlockState(cablePos);
+        for (var port : network.live.entrySet()) {
+            var cablePos = port.getKey();
             for (Direction direction : Direction.values()) {
-                if (!FactoryCableBlock.connected(cableState, direction)) {
+                if (!FactoryNetwork.open(port.getValue(), direction)) {
                     continue;
                 }
                 BlockPos devicePos = cablePos.relative(direction);
-                if (core.contains(devicePos) || !inside(devicePos, shape)) {
+                if (core.contains(devicePos) || !inside(devicePos, shape) || !level.isLoaded(devicePos)) {
                     continue;
                 }
+                var state = level.getBlockState(devicePos);
+                if (NetworkRegistry.registered(state.getBlock()) || FactoryCableBlockEntity.isForbiddenNeighbor(state)) continue;
                 BlockEntity candidate = level.getBlockEntity(devicePos);
-                if (candidate instanceof FactoryCableBlockEntity) {
-                    continue;
-                }
                 if (candidate instanceof IFactoryDevice
                         || candidate instanceof IInWorldGridNodeHost
                         || candidate!=null && FactoryCableBlock.hasResourcePort(level,devicePos,direction.getOpposite())) {
@@ -341,7 +312,7 @@ public final class FactoryBus {
         var endpoints = external.stream().map(level::getBlockEntity)
                 .filter(java.util.Objects::nonNull)
                 .filter(be -> !(be instanceof IFactoryDevice device) || device.needsFactoryAddress()).toList();
-        var leases = dhcp == null ? java.util.Map.<BlockPos, Integer>of() : dhcp.factoryLeases(endpoints);
+        var leases = dhcp == null ? java.util.Map.<BlockPos, Integer>of() : dhcp.dhcp().factoryLeases(endpoints, routerSlots);
         int channelsUsed = 0;
         for (Member member : members) {
             channelsUsed += member.channels();
@@ -367,9 +338,9 @@ public final class FactoryBus {
             int address = leases.getOrDefault(pos, 0);
             if (needsAddress && address == 0 && dhcp != null) overflow = true;
             members.add(new Member(pos, Role.DEVICE, address, channels, needsAddress, name));
-            channelsUsed += channels;
+            channelsUsed = (int)Math.min(Integer.MAX_VALUE, (long) channelsUsed + channels);
         }
-        if (channelsUsed > CONTROLLER_CHANNELS) {
+        if (channelsUsed > network.channels) {
             overflow = true;
         }
 
@@ -384,16 +355,18 @@ public final class FactoryBus {
 
         if (master != null) {
             var represented = new HashSet<appeng.api.networking.IGrid>();
-            for (var pos : cables.stream().sorted().toList()) {
+            for (var pos : network.nativeCables.stream().sorted().toList()) {
                 if (level.getBlockEntity(pos) instanceof FactoryCableBlockEntity cable) {
-                    boolean online = connected.contains(pos);
+                    boolean online = network.live.containsKey(pos);
                     cable.setControllerPos(online ? master.getBlockPos() : null);
                     var grid = cable.getMainNode().getGrid();
-                    cable.setPrimarySource(online && grid != null && represented.add(grid));
+                    cable.setPrimarySource(online && grid != null && represented.add(grid), network.channels);
                 }
             }
         }
-        return new FactoryBus(members, routerSlots, channelsUsed, slotsUsed, overflow, slots, aliases);
+        var bus = new FactoryBus(members, network, channelsUsed, slotsUsed, overflow, slots, aliases);
+        bus.collectDrives(level);
+        return bus;
     }
 
     private static FactoryControllerPanelBlockEntity findMaster(Level level, List<BlockPos> parts) {
@@ -459,12 +432,13 @@ public final class FactoryBus {
         return 0;
     }
 
-    private static boolean inside(BlockPos pos, FactoryShape shape) {
+    public static boolean inside(BlockPos pos, FactoryShape shape) {
+        if (shape == null) return false;
         int floorY = shape.floorMin().getY();
         int side = shape.floorSide();
         int minX = shape.floorMin().getX();
         int minZ = shape.floorMin().getZ();
-        return pos.getY() > floorY && pos.getY() <= floorY + 8
+        return pos.getY() > floorY && pos.getY() <= floorY + shape.height()
                 && pos.getX() >= minX && pos.getX() < minX + side
                 && pos.getZ() >= minZ && pos.getZ() < minZ + side;
     }

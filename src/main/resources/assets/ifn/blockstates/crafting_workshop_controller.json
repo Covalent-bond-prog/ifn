@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ifn:block/crafting_workshop_controller"
+    }
+  }
+}

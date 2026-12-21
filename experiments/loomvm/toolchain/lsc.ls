@@ -540,6 +540,10 @@ fn invoke(p, owner, method) {
     if (lex.t != 41) {
         while (issue == 0) {
             let ty = expression(1);
+            if (owner == 9 && wide(ty) != 0 && method == lex.intern("decimal")) {
+                need(41);
+                return 3;
+            }
             if (ty == 0 || count >= 9) { return fail(); }
             if (p != 0) {
                 let a = p+28+count*4;
@@ -613,7 +617,28 @@ fn errorText() {
     return 3;
 }
 
+fn wideType(id) {
+    if (id == lex.intern("bigint")) { return 13; }
+    if (id == lex.intern("ubigint")) { return 14; }
+    if (id == lex.intern("i128")) { return 15; }
+    if (id == lex.intern("u128")) { return 16; }
+    return fail();
+}
+
+fn wide(ty) {
+    if (ty >= 13 && ty <= 16) { return 1; }
+    return 0;
+}
+
+fn wideName(ty) {
+    if (ty == 13) { return "std/io.bigint"; }
+    if (ty == 14) { return "std/io.ubigint"; }
+    if (ty == 15) { return "std/io.i128"; }
+    return "std/io.u128";
+}
+
 fn asString(ty) {
+    if (wide(ty) != 0) { return 3; }
     if (ty == 4) { return errorText(); }
     if (ty == 1) { library("str_decimal"); }
     else if (ty == 2) {
@@ -625,6 +650,29 @@ fn asString(ty) {
         asm.patch(end,asm.pc);
     } else if (ty != 3) { return fail(); }
     return 3;
+}
+
+fn wideValue(ty) {
+    let start = lex.start;
+    let line = lex.line;
+    let minus = take(45);
+    if (lex.t == 4) {
+        let digits = text.decode(lex.start,lex.end-lex.start);
+        if (minus != 0) { digits = "-" + digits; }
+        literal(digits);
+        advance();
+    } else {
+        if (minus != 0) { lex.reset(start,line); }
+        let arg = expression(1);
+        if (arg != 1 && arg != 3 && wide(arg) == 0) { return fail(); }
+        asString(arg);
+    }
+    asm.emit(1,2,1,0);
+    literal(wideName(ty));
+    install(12);
+    callAt(asm.lookup("mpm_call1"));
+    ref = 0;
+    return ty;
 }
 
 fn combine(op, a, b) {
@@ -648,10 +696,37 @@ fn combine(op, a, b) {
         library("str_concat");
         return 3;
     }
-    asm.emit(1,2,1,0);
-    pop(1);
-    equal(a,b);
     let level = priority(op);
+    if (wide(a) != 0 || wide(b) != 0) {
+        if (a != b && a != 1 && b != 1) { return fail(); }
+        let ty = a;
+        if (a == 1) { ty = b; }
+        asString(b);
+        if (a == 1) {
+            stash();
+            asm.emit(19,1,15,slots-8);
+            asString(a);
+            pop(3);
+            slots -= 8;
+            asm.emit(1,2,1,0);
+        } else { asm.emit(1,3,1,0); pop(2); }
+        let suffix = "cmp";
+        if (level != 7 && level != 8) {
+            if (level != 10 && level != 11) { return fail(); }
+            suffix = text.fromCodePoint(op);
+        }
+        literal(wideName(ty) + "." + suffix);
+        install(12);
+        callAt(asm.lookup("mpm_call2"));
+        if (level > 8) { return ty; }
+        library("str_number");
+        imm(2,0);
+        a = 1;
+    } else {
+        asm.emit(1,2,1,0);
+        pop(1);
+        equal(a,b);
+    }
     if (a == 3) {
         if (level != 7 && level != 8) { return fail(); }
         library("str_compare");
@@ -805,7 +880,7 @@ fn atom() {
         advance();
         let ty = expression(12);
         ref = 0;
-        if (op == 33) { return invert(); }
+        if (op == 33) { truth(ty,1); return invert(); }
         equal(ty,1);
         if (op == 45) { asm.emit(3,1,0,1); }
         else { imm(13,-1); asm.emit(11,1,1,13); }
@@ -817,6 +892,14 @@ fn atom() {
     if (id == falseId) { imm(1,0); return 2; }
     let p = find(id);
     if (p == 0) {
+        if (id == lex.intern("io")) {
+            need(46);
+            let ty = wideType(nameId());
+            need(40);
+            wideValue(ty);
+            need(41);
+            return ty;
+        }
         let owner = vm.readU32(primitive+id*4);
         if (owner == 0 || take(46) == 0) { return fail(); }
         let built = invoke(0,owner,nameId());
@@ -933,7 +1016,8 @@ fn expression(minimum) {
                 if (indexed == 2) { pop(2); }
                 access(23,1,place);
             } else if (level == 2 || level == 3) {
-                let end = asm.emit(35-level,1,0,0);
+                let test = truth(ty,13);
+                let end = asm.emit(35-level,test,0,0);
                 equal(ty,expression(level+1));
                 asm.patch(end,asm.pc);
             } else {
@@ -1024,6 +1108,13 @@ fn declaration(top) {
     let fixed = lex.is("const");
     advance();
     let id = binding();
+    if (take(58) != 0) {
+        let kind = wideType(nameId());
+        need(61);
+        wideValue(kind);
+        access(23,1,variable(id,kind,fixed));
+        return semi();
+    }
     need(61);
     if (top != 0 && fixed != 0 && arrow() != 0) { return defineFunction(id,0); }
     let ty = expression(1);
@@ -1032,9 +1123,16 @@ fn declaration(top) {
     return semi();
 }
 
+fn truth(ty, reg) {
+    if (wide(ty) == 0) { return 1; }
+    asm.emit(16,reg,1,0);
+    asm.emit(1,reg,reg,-48);
+    return reg;
+}
+
 fn condition() {
     need(40);
-    expression(1);
+    truth(expression(1),1);
     need(41);
     return asm.emit(32,1,0,0);
 }
@@ -1087,7 +1185,7 @@ fn iteration(isFor) {
         asm.emit(1,1,1,8);
         asm.emit(23,1,15,slots-8);
     } else if (lex.t != 59) {
-        expression(1);
+        truth(expression(1),1);
         stops = asm.emit(32,1,0,0)+1;
     }
     restart = test;
@@ -1242,12 +1340,62 @@ fn scoped() {
     return 0;
 }
 
+fn industrial(op) {
+    let count = 2;
+    if (op != 3) {
+        if (op == 2 || word("me") != 0) { literal("me"); }
+        else { equal(expression(1),3); }
+        stash();
+        if (op == 1 && word("to") == 0) { return fail(); }
+        if (word("me") == 0) { equal(expression(1),3); }
+        else { literal("me"); }
+        stash();
+        if (word("with") == 0) { return fail(); }
+        count = 4;
+    }
+    equal(expression(1),3);
+    stash();
+    if (word("x") == 0) { return fail(); }
+    let quantity = expression(1);
+    if (quantity != 1 && wide(quantity) == 0) { return fail(); }
+    asString(quantity);
+    stash();
+    if (word("timeout") != 0) { equal(expression(1),1); asString(1); }
+    else { literal("200"); }
+    let saved = slot();
+    asm.emit(23,1,15,saved);
+    slots -= 8;
+    let i = count+1;
+    while (i >= 2) { pop(i); i -= 1; }
+    install(12);
+    if (count == 2) { literal("std/io.craft"); callAt(asm.lookup("mpm_call2")); }
+    else { literal("std/io.move"); callAt(asm.lookup("mpm_call4")); }
+    let again = asm.pc;
+    literal("std/io.poll");
+    asm.emit(19,2,15,saved);
+    callAt(asm.lookup("mpm_call1"));
+    asm.emit(33,1,0,2);
+    asm.emit(49,0,0,0);
+    asm.emit(34,0,0,again-asm.pc-1);
+    return semi();
+}
+
 fn statement(top) {
     terminal = 0;
     if (issue != 0 || asm.error != 0) { return fail(); }
     if (take(59) != 0) { return 0; }
     if (lex.t == 123) { return block(); }
     if (lex.is("let") != 0 || lex.is("const") != 0) { return declaration(top); }
+    if (lex.is("io") != 0 || lex.is("supply") != 0 || lex.is("craft") != 0) {
+        let start = lex.start;
+        let line = lex.line;
+        let op = 1;
+        if (lex.is("supply") != 0) { op = 2; }
+        if (lex.is("craft") != 0) { op = 3; }
+        advance();
+        if (lex.t != 46) { return industrial(op); }
+        lex.reset(start,line);
+    }
     if (word("if") != 0) {
         let no = condition();
         scoped();

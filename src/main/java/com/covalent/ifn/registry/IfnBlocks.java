@@ -4,6 +4,7 @@ import appeng.api.orientation.IOrientationStrategy;
 import appeng.api.orientation.OrientationStrategies;
 import appeng.block.AEBaseBlock;
 import com.covalent.ifn.IfnMod;
+import com.covalent.ifn.api.workshop.*;
 import com.covalent.ifn.block.DhcpBlock;
 import com.covalent.ifn.block.FactoryControllerPanelBlock;
 import com.covalent.ifn.block.FactoryFloorBlock;
@@ -69,6 +70,31 @@ public final class IfnBlocks {
             () -> new FactoryFloorBlock(BlockBehaviour.Properties.of()
                     .strength(3.0F, 6.0F)
                     .sound(SoundType.STONE)));
+    public static final Supplier<Block> WORKSHOP_FLOOR = BLOCKS.register("workshop_floor",
+            () -> new WorkshopFloorBlock(BlockBehaviour.Properties.of().strength(4, 12).sound(SoundType.METAL),WorkshopMaterials.STANDARD));
+    private static Supplier<Block> wall(String name, WorkshopMaterials.Wall type) {
+        return BLOCKS.register(name, () -> new WorkshopWallBlock(BlockBehaviour.Properties.of().strength(5, 18).sound(SoundType.METAL),type));
+    }
+    public static final Supplier<Block> SOUNDPROOF_WALL = wall("soundproof_wall",WorkshopMaterials.SOUNDPROOF);
+    public static final Supplier<Block> REINFORCED_WALL = wall("reinforced_wall",WorkshopMaterials.REINFORCED);
+    public static final Supplier<Block> CLEANROOM_WALL = wall("cleanroom_wall",WorkshopMaterials.CLEANROOM);
+    public static final Supplier<Block> PRESSURE_WALL = wall("pressure_wall",WorkshopMaterials.PRESSURE);
+    public static final Supplier<Block> SEALED_PRESSURE_WALL = wall("sealed_pressure_wall",WorkshopMaterials.SEALED_PRESSURE);
+    public static final Supplier<Block> HEATPROOF_WALL = wall("heatproof_wall",WorkshopMaterials.HEATPROOF);
+    public static final Supplier<Block> SHIELDED_WALL = wall("shielded_wall",WorkshopMaterials.SHIELDED);
+    public static final Supplier<Block> NETWORK_ROOM_CONTROLLER = BLOCKS.register("network_room_controller",
+            () -> new com.covalent.ifn.workshop.WorkshopBlock(com.covalent.ifn.workshop.WorkshopBlock.Kind.NETWORK));
+    public static final Supplier<Block> CRAFTING_WORKSHOP_CONTROLLER = BLOCKS.register("crafting_workshop_controller",
+            () -> new com.covalent.ifn.workshop.WorkshopBlock(com.covalent.ifn.workshop.WorkshopBlock.Kind.CRAFTING));
+    public static final Supplier<Block> SIMULATED_CRAFTING_CONTROLLER = BLOCKS.register("simulated_crafting_controller",
+            () -> new com.covalent.ifn.workshop.WorkshopBlock(com.covalent.ifn.workshop.WorkshopBlock.Kind.SIMULATION));
+    public static final Supplier<Block> SIMULATED_PROCESSING_CONTROLLER = BLOCKS.register("simulated_processing_controller",
+            () -> new com.covalent.ifn.workshop.WorkshopBlock(com.covalent.ifn.workshop.WorkshopBlock.Kind.PROCESSING));
+    public static final java.util.List<Supplier<Block>> WORKSHOPS = java.util.List.of(
+            NETWORK_ROOM_CONTROLLER,
+            CRAFTING_WORKSHOP_CONTROLLER,
+            SIMULATED_CRAFTING_CONTROLLER,
+            SIMULATED_PROCESSING_CONTROLLER);
     public static final Supplier<Block> FACTORY_CABLE = factoryCable("factory_cable");
     public static final Supplier<Block> FACTORY_CABLE_ORANGE = factoryCable("factory_cable_orange");
     public static final Supplier<Block> FACTORY_CABLE_MAGENTA = factoryCable("factory_cable_magenta");
