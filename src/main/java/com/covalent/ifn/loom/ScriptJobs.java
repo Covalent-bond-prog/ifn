@@ -52,12 +52,33 @@ public final class ScriptJobs {
         if (group == null) return 0;
         int bytes = 0;
         for (var job : group.jobs.values()) {
-            if (!job.finished && !job.stopped && job.machine.equals(m.panel().machine())) bytes += job.capacity;
+            if (!job.finished && !job.stopped && job.machine.equals(m.panel().machine())) bytes += job.reservation;
         }
         return bytes;
     }
 
-    private static Job reserve(LoomMachine m, String path, UUID player, boolean privileged) throws IOException {
+    public record Invocation(String directory, List<String> arguments, String stdin) {
+        public Invocation(String directory, List<String> arguments) { this(directory, arguments, ""); }
+        public static final Invocation DEFAULT = new Invocation("/", List.of());
+        public Invocation {
+            arguments = List.copyOf(arguments);
+        }
+        int bytes() throws IOException {
+            LoomVolume.path(directory);
+            int used = directory.equals("/") ? 0 : directory.getBytes(java.nio.charset.StandardCharsets.UTF_8).length + 1;
+            for (String arg : arguments) {
+                LoomEncoding.require(arg);
+                used += arg.getBytes(java.nio.charset.StandardCharsets.UTF_8).length + 1;
+                if (used > LoomVolume.MAX_TEXT) throw new IOException("E_ARITY");
+            }
+            LoomEncoding.require(stdin);
+            int input = stdin.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            if (input > LoomVolume.MAX_TEXT) throw new IOException("E_OUTPUT_LIMIT");
+            return (used + input + 7) & ~7;
+        }
+    }
+
+    private static Job reserve(LoomMachine m, String path, UUID player, boolean privileged, Invocation invocation) throws IOException {
         var group = on(m);
         m.status().requireReady();
         var active =
@@ -68,15 +89,16 @@ public final class ScriptJobs {
                 || group.jobs.values().stream().filter(j -> !j.finished && !j.stopped).count() >= 128)
             throw new IOException("E_JOB_LIMIT");
         int remaining = m.memory() - m.usedMemory();
-        if (remaining < 384) throw new IOException("E_NO_MEMORY");
-        int bytes = Math.min(65536, Math.max(384, remaining / 2));
-        var job = new Job(group, group.nextId++, m, path, player, privileged, bytes);
+        int extra = invocation.bytes();
+        if (remaining < 384 + extra) throw new IOException("E_NO_MEMORY");
+        int bytes = Math.min(65536, Math.max(384 + extra, remaining / 2));
+        var job = new Job(group, group.nextId++, m, path, player, privileged, bytes, extra, invocation);
         group.jobs.put(job.id, job);
         return job;
     }
 
     public static int start(LoomMachine m, String path, String source, UUID player, boolean privileged) throws IOException {
-        var job = reserve(m, path, player, privileged);
+        var job = reserve(m, path, player, privileged, Invocation.DEFAULT);
         try { job.legacy(source); }
         catch (RuntimeException e) {
             job.group.jobs.remove(job.id);
@@ -87,8 +109,13 @@ public final class ScriptJobs {
 
     public static Job submit(LoomMachine m, String path, UUID player, java.util.function.BooleanSupplier delegated)
             throws IOException {
+        return submit(m, path, player, delegated, Invocation.DEFAULT);
+    }
+
+    public static Job submit(LoomMachine m, String path, UUID player, java.util.function.BooleanSupplier delegated,
+                             Invocation invocation) throws IOException {
         boolean owner = m.canWrite(player);
-        var job = reserve(m, path, player, owner || delegated.getAsBoolean());
+        var job = reserve(m, path, player, owner || delegated.getAsBoolean(), invocation);
         if (!owner) job.delegated = delegated;
         job.managed = true;
         job.nativeJob = true;
@@ -146,7 +173,7 @@ public final class ScriptJobs {
                     group.jobs.values().stream()
                             .filter(j -> j.machine.equals(m.panel().machine()))
                             .filter(j -> admin || user.equals(j.owner))
-                            .map(j -> j.id + " " + j.state + " " + j.path + " " + j.last())
+                            .map(j -> j.id + " " + j.state + " " + (j.entry.endsWith(".sh") ? j.entry : j.path) + " " + j.last())
                             .toList();
             return lines.isEmpty() ? com.covalent.ifn.IfnText.text(viewer, "shell.ifn.no_jobs") : String.join("\n", lines);
         }
@@ -173,6 +200,7 @@ public final class ScriptJobs {
             if (!job.machine.equals(m.panel().machine())) return false;
             job.cancelPlan();
             job.stop("E_FACTORY_RESET");
+            job.router.loom().workshops().release(job.id);
             group.rpc.remove(job);
             return true;
         });
@@ -192,7 +220,10 @@ public final class ScriptJobs {
                 if (!j.detached) {
                     j.cancelPlan();
                     j.router.services().forget(j);
+                    j.router.loom().workshops().release(j.id);
                     group.rpc.remove(j);
+                    j.invocation = Invocation.DEFAULT;
+                    j.capture = null;
                     j.detached = true;
                 }
                 if (history.merge(j.machine, 1, Integer::sum) > 8
@@ -202,7 +233,7 @@ public final class ScriptJobs {
         for (var job : group.jobs.values()) if (!job.finished && !job.stopped) {
             var queue = queues.computeIfAbsent(job.machine, ignored -> new MachineQueue());
             if (job.prepare(now, queue.reserved)) {
-                queue.reserved += job.capacity;
+                queue.reserved += job.reservation;
                 if (!job.nativeJob && !job.paused) queue.workers.add(job);
             }
         }
@@ -269,11 +300,116 @@ public final class ScriptJobs {
             worker = Thread.ofVirtual().name("IFN-LS-" + id).start(() -> run(code));
         }
         final ScriptJobs group;
-        final int id, capacity;
+        final int id, reservation;
+        int capacity;
+        private Invocation invocation;
+        int argc() { return 1 + invocation.arguments().size(); }
+        String cwd() { return invocation.directory(); }
+        String stdin() { return invocation.stdin(); }
+        private final StringBuilder line = new StringBuilder();
+        private StringBuilder capture;
+        private int available;
+        private String result;
+
+        private int retained, transcriptBytes, transcriptLimit;
+        private StringBuilder transcript;
+
+        public void shellWrite(String text) throws IOException {
+            LoomEncoding.require(text);
+            int bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            if (bytes > transcriptLimit - transcriptBytes) throw new IOException("E_OUTPUT_LIMIT");
+            transcript.append(text);
+            transcriptBytes += bytes;
+        }
+
+        private void clearStage() {
+            cancelPlan();
+            router.services().forget(this);
+            messages.clear();
+            sender = "";
+            messageBytes = 0;
+            capture = null;
+        }
+
+        public void shellContext(Invocation shell, int bytes) throws IOException {
+            int base = shell.bytes() + bytes;
+            retained = base + transcriptBytes;
+            if (reservation - retained < 384) throw new IOException("E_NO_MEMORY");
+            transcriptLimit = Math.min(LoomVolume.MAX_TEXT, reservation - base - 384);
+            if (transcript == null) transcript = new StringBuilder();
+            clearStage();
+            invocation = shell;
+            path = entry;
+            capacity = reservation - retained;
+            state = "K0 SH";
+        }
+
+        public void stage(String program, List<String> args, String input) throws IOException {
+            var next = new Invocation(cwd(), args, input);
+            int free = reservation - retained - next.bytes();
+            if (free < 384) throw new IOException("E_NO_MEMORY");
+            clearStage();
+            output.clear();
+            path = program;
+            invocation = next;
+            int buffer = Math.min(LoomVolume.MAX_TEXT, (free - 384) / 3);
+            if (!input.isEmpty()) {
+                int stdinBytes = input.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+                buffer = Math.min(buffer, Math.max(128, free - stdinBytes - 768));
+            }
+            available = buffer & ~7;
+            capacity = free - available;
+            capture = new StringBuilder();
+            state = "K0 LOAD";
+        }
+
+        public void write(String text) {
+            if (capture != null && available >= 0) {
+                available -= text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+                if (available >= 0) capture.append(text);
+            }
+            if (transcript != null && capture != null) return;
+            for (int i = 0; i < text.length(); i++) {
+                char ch = text.charAt(i);
+                if (ch == '\n') flush();
+                else if (line.length() < 257) line.append(ch);
+            }
+        }
+
+        public void flush() {
+            if (!line.isEmpty()) {
+                String text = line.toString();
+                line.setLength(0);
+                print(text);
+            }
+        }
+
+        public String captured() throws IOException {
+            if (available < 0) throw new IOException("E_OUTPUT_LIMIT");
+            String text = capture.toString();
+            LoomEncoding.require(text);
+            capture = null;
+            return text;
+        }
+
+        public void publish(String text) {
+            result = text;
+            output.clear();
+            write(text);
+            flush();
+        }
+        String argv(String value) throws IOException {
+            int index;
+            try { index = Integer.parseInt(value); }
+            catch (NumberFormatException badIndex) { throw new IOException("E_OOB"); }
+            if (index < 0 || index >= argc()) throw new IOException("E_OOB");
+            return index == 0 ? path : invocation.arguments().get(index - 1);
+        }
         final UUID machine, owner, disk;
         final boolean privileged;
         final FactoryRouterBlockEntity router;
-        final String path;
+        final String entry;
+        String path;
         Thread worker;
         volatile boolean finished, stopped;
         volatile String state = "RUN";
@@ -326,15 +462,17 @@ public final class ScriptJobs {
                 String path,
                 UUID owner,
                 boolean privileged,
-                int capacity) {
+                int reservation, int extra, Invocation invocation) {
             this.group = group;
             this.id = id;
             this.router = m.router();
             this.machine = m.panel().machine();
-            this.path = path;
+            this.entry = this.path = path;
             this.owner = owner;
             this.privileged = privileged;
-            this.capacity = capacity;
+            this.invocation = invocation;
+            this.reservation = reservation;
+            this.capacity = reservation - extra;
             disk = FactoryDiskItem.id(m.drive().getInternalInventory().getStackInSlot(0));
             memory = new ScriptMemory(capacity, () -> allocated);
             files = new com.covalent.ifn.loom.k0.ProcessFiles(m,this);
@@ -413,6 +551,7 @@ public final class ScriptJobs {
             } finally {
                 handlers.clear();
                 modules.clear();
+                flush();
                 globals.clear();
                 memory.clear();
                 inbox.clear();
@@ -453,9 +592,9 @@ public final class ScriptJobs {
                         var values = args.stream().map(LoomScript::display).toList();
                         String result = world(f.cost(), m -> f.handler().invoke(files,values));
                         return switch (method) {
-                            case "pid", "day", "tick", "count", "size", "capacity", "free" -> Long.parseLong(result);
+                            case "pid", "argc", "day", "tick", "count", "size", "capacity", "free" -> Long.parseLong(result);
                             case "online", "cap", "busy", "done", "empty" -> result.equals("1");
-                            case "exists", "has" -> Boolean.parseBoolean(result);
+                            case "exists", "isDir", "has" -> Boolean.parseBoolean(result);
                             default -> result;
                         };
                     });
@@ -511,9 +650,13 @@ public final class ScriptJobs {
         }
 
         public void print(String text) {
+            if (!nativeJob && !line.isEmpty()) {
+                text = line + text;
+                line.setLength(0);
+            }
             synchronized (output) {
                 if (output.size() >= 32) output.removeFirst();
-                output.add(text.substring(0, Math.min(256, text.length())));
+                output.add(LoomEncoding.prefix(text, 256));
             }
         }
 
@@ -525,14 +668,23 @@ public final class ScriptJobs {
         }
 
         String log() {
+            if (result != null) return result;
             synchronized (output) {
-                return String.join("\n", output);
+                String messages = String.join("\n", output);
+                if (transcript == null || transcript.isEmpty()) return messages;
+                if (messages.isEmpty()) return transcript.toString();
+                return transcript + (transcript.charAt(transcript.length() - 1) == '\n' ? "" : "\n") + messages;
             }
         }
 
         String last() {
             synchronized (output) {
-                return output.isEmpty() ? "" : output.getLast();
+                if (!output.isEmpty()) return output.getLast();
+                if (transcript == null || transcript.isEmpty()) return "";
+                int end = transcript.length();
+                if (transcript.charAt(end - 1) == '\n') end--;
+                int start = transcript.lastIndexOf("\n", end - 1) + 1;
+                return LoomEncoding.prefix(transcript.substring(start, Math.min(end, start + 257)), 256);
             }
         }
 
@@ -585,7 +737,11 @@ public final class ScriptJobs {
                 hw.requireReady();
                 if (!machine.equals(m.panel().machine()) || !Objects.equals(disk, hw.disk()))
                     throw new IOException("E_FACTORY_CHANGED");
-                if (hw.memory() < MEMORY_BASE_USED + router.hardware().shellBytes() + router.loom().reservedBytes(m) + reserved + capacity)
+                if (nativeJob) {
+                    files.checkVolume(entry);
+                    if (!entry.equals(path)) files.checkVolume(path);
+                }
+                if (hw.memory() < MEMORY_BASE_USED + router.hardware().shellBytes() + router.loom().reservedBytes(m) + reserved + reservation)
                     throw new IOException("E_NO_MEMORY");
                 if (privileged && managed && (delegated != null || !nativeJob && task != null) && !root(m))
                     throw new IOException("E_PERM");

@@ -12,7 +12,21 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.level.Level;
 import static com.covalent.ifn.workshop.WorkshopBlock.Kind;
 
-record WorkshopRecipe(Map<AEKey,Long> inputs, Map<AEItemKey,Long> outputs, Map<AEItemKey,Long> containers) {
+record WorkshopRecipe(Map<AEKey,Long> inputs, Map<AEItemKey,Long> outputs, Map<AEItemKey,Long> containers,
+                      Set<AEKey> fixed) {
+    static WorkshopRecipe preview(IPatternDetails pattern, Level level) {
+        var inputs = pattern.getInputs();
+        var offer = new KeyCounter[inputs.length];
+        for (int i = 0; i < inputs.length; i++) {
+            var possible = inputs[i].getPossibleInputs();
+            if (possible.length == 0) return null;
+            var first = possible[0];
+            offer[i] = new KeyCounter();
+            offer[i].add(first.what(), Math.multiplyExact(first.amount(), inputs[i].getMultiplier()));
+        }
+        return prepare(pattern, offer, level);
+    }
+
     static IPatternDetails decode(WorkshopController c, ItemStack stack) {
         if (stack.isEmpty()) return null;
         try {
@@ -21,7 +35,16 @@ record WorkshopRecipe(Map<AEKey,Long> inputs, Map<AEItemKey,Long> outputs, Map<A
         } catch (RuntimeException invalid) { return null; }
     }
     static boolean supports(WorkshopController c, IPatternDetails pattern) {
-        if (c.kind() != Kind.PROCESSING) return c.kind() != Kind.NETWORK && pattern instanceof IMolecularAssemblerSupportedPattern;
+        if (c.kind() != Kind.PROCESSING) {
+            if (c.kind() == Kind.NETWORK || !(pattern instanceof IMolecularAssemblerSupportedPattern)) return false;
+            if (c.kind().simulated()) {
+                for (var input : pattern.getInputs()) {
+                    var choices = input.getPossibleInputs();
+                    if (choices.length == 0 || Arrays.stream(choices).anyMatch(s -> !(s.what() instanceof AEItemKey))) return false;
+                }
+            }
+            return true;
+        }
         if (!(pattern instanceof AEProcessingPattern p)) return false;
         var in = items(p.getSparseInputs());
         var out = items(p.getSparseOutputs());
@@ -41,6 +64,7 @@ record WorkshopRecipe(Map<AEKey,Long> inputs, Map<AEItemKey,Long> outputs, Map<A
         var inputs = new LinkedHashMap<AEKey,Long>();
         var leftovers = new LinkedHashMap<AEItemKey,Long>();
         var copy = new KeyCounter[offered.length];
+        var fixed = new HashSet<AEKey>();
         for (int i=0; i<templates.length; i++) {
             var t = templates[i];
             long remaining = t.getMultiplier();
@@ -62,6 +86,7 @@ record WorkshopRecipe(Map<AEKey,Long> inputs, Map<AEItemKey,Long> outputs, Map<A
                 else if (rest != null) return null;
                 inputs.merge(key,n,Math::addExact);
                 copy[i].add(key,n);
+                if (rest != null || key.hasComponents()) fixed.add(key);
             }
             if (remaining != 0) return null;
         }
@@ -80,6 +105,7 @@ record WorkshopRecipe(Map<AEKey,Long> inputs, Map<AEItemKey,Long> outputs, Map<A
             if (!leftovers.equals(returns)) return null;
         } else if (!(pattern instanceof AEProcessingPattern)) return null;
         leftovers.forEach((k,n) -> outputs.merge(k,n,Math::addExact));
-        return new WorkshopRecipe(inputs,outputs,leftovers);
+        for (var key : inputs.keySet()) if (outputs.containsKey(key)) fixed.add(key);
+        return new WorkshopRecipe(inputs,outputs,leftovers,fixed);
     }
 }

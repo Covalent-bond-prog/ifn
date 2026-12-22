@@ -102,14 +102,14 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
     @Override
     protected void init() {
         super.init();
-        frequency = new AETextField(style, font, leftPos + 155, topPos + 63, 57, 16);
+        frequency = new AETextField(style, font, leftPos + 198, topPos + 63, 48, 16);
         frequency.setMaxLength(10);
         frequency.setFilter(value -> value.isEmpty() || value.matches("[0-9]{1,10}") && Long.parseLong(value) <= Integer.MAX_VALUE);
         displayedFrequency = -1;
         addRenderableWidget(frequency);
-        subnetField = addRenderableWidget(new Ipv4Field(style, font, leftPos + 71, topPos + 23, 112,
+        subnetField = addRenderableWidget(new Ipv4Field(style, font, leftPos + 64, topPos + 23, 103,
                 Component.translatable("gui.ifn.router.subnet"), "", s -> {}));
-        maskField = addRenderableWidget(new Ipv4Field(style, font, leftPos + 71, topPos + 42, 112,
+        maskField = addRenderableWidget(new Ipv4Field(style, font, leftPos + 64, topPos + 42, 103,
                 Component.translatable("gui.ifn.router.mask"), DeviceAddress.text(Ipv4Subnet.mask(prefix)), s -> {}));
         subnetField.onSubnetPaste(clip -> {
             try {
@@ -138,7 +138,7 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
 
         for (int i = scroll; i < Math.min(leases.size(), scroll + VISIBLE_ROWS); i++) {
             RouterLease lease = leases.get(i);
-            ReleaseButton button = new ReleaseButton(lease, leftPos + 180, topPos + LIST_TOP + (i - scroll) * ROW_HEIGHT + 2);
+            ReleaseButton button = new ReleaseButton(lease, leftPos + 232, topPos + LIST_TOP + (i - scroll) * ROW_HEIGHT + 2);
             rowWidgets.add(button);
             this.addRenderableWidget(button);
         }
@@ -163,8 +163,14 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
         setTextContent("info_text", info);
         setTextContent("subnet_label", Component.translatable(m.routing ? "gui.ifn.router.subnet" : "gui.ifn.router.parent_dhcp"));
         setTextContent("mask_label", m.routing ? Component.translatable("gui.ifn.router.mask") : Component.empty());
-        setTextContent("list_label", Component.empty());
+        setTextContent("list_label", Component.translatable("gui.ifn.router.leases", leases.size()));
         setTextContent("notice", Component.literal(noticeTicks > 0 ? notice : ""));
+    }
+
+    @Override
+    public void drawBG(GuiGraphics graphics, int offsetX, int offsetY, int mouseX, int mouseY, float partialTick) {
+        super.drawBG(graphics, offsetX, offsetY, mouseX, mouseY, partialTick);
+        PoolScreen.drawSlotFrames(menu, graphics, offsetX, offsetY, imageWidth);
     }
 
     @Override
@@ -181,7 +187,7 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
             RouterLease lease = leases.get(i);
             int y = LIST_TOP + (i - scroll) * ROW_HEIGHT + 5;
             graphics.drawString(this.font, lease.ipText(), 8, y, color, false);
-            graphics.drawString(this.font, lease.macText(), 83, y, mutedColor(), false);
+            graphics.drawString(this.font, lease.macText(), 80, y, mutedColor(), false);
         }
     }
 
@@ -212,7 +218,7 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
     }
 
     private boolean inList(double mouseX, double mouseY) {
-        return mouseX >= leftPos + 6 && mouseX < leftPos + 182
+        return mouseX >= leftPos + 6 && mouseX < leftPos + 256
                 && mouseY >= topPos + LIST_TOP && mouseY < topPos + LIST_TOP + VISIBLE_ROWS * ROW_HEIGHT;
     }
 

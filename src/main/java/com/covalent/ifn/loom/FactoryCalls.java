@@ -2,7 +2,7 @@ package com.covalent.ifn.loom;
 
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
-import com.covalent.ifn.loom.mpm.GitHistory;
+import com.covalent.ifn.loom.k0.ProcessFiles;
 import com.covalent.ifn.loom.mpm.MpmCatalog.Export;
 import java.io.IOException;
 import java.math.BigInteger;
@@ -44,10 +44,14 @@ public final class FactoryCalls {
         }));
     }
 
-    public static Map<String, Export> bind(LoomMachine host, ScriptJobs.Job job, GitHistory.Files files) {
+    public static Map<String, Export> bind(LoomMachine host, ScriptJobs.Job job, ProcessFiles files) {
         var result = new TreeMap<String, Export>();
         var router = host.router();
         var ports = new FactoryPorts(host, job);
+        var workshops = router.loom().workshops();
+        add(result,job,host,"solver.next",0,8,true,a -> workshops.next(job.pid()));
+        add(result,job,host,"solver.read",2,4,true,a -> workshops.read(job.pid(),a.getFirst(),a.getLast()));
+        add(result,job,host,"solver.commit",2,32,true,a -> workshops.commit(job.pid(),a.getFirst(),a.getLast()));
         add(result,job,host,"env.get",1,4,false,a -> new MpmEnvironment(host).get(a.getFirst()));
         add(result,job,host,"time.deadline",1,4,false,a -> router.getLevel().getGameTime() + timeout(a.getFirst()));
         add(result,job,host,"time.check",1,4,false,a -> {
@@ -76,19 +80,31 @@ public final class FactoryCalls {
             if (content == null) throw new IOException("E_NOENT");
             return content;
         });
-        add(result,job,host,"fs.exists",1,4,false,a -> files.directory(a.getFirst()) || files.read(a.getFirst()) != null);
-        add(result,job,host,"fs.list",1,8,false,a -> {
-            if (!files.directory(a.getFirst())) throw new IOException("E_NOTDIR");
-            var file = host.mount(a.getFirst());
-            return String.join("\n", file.volume().list(file.name()));
+        add(result,job,host,"fs.exists",1,4,false,a -> files.exists(a.getFirst()));
+        add(result,job,host,"fs.list",1,8,false,a -> files.list(a.getFirst()));
+        add(result,job,host,"fs.entries",1,8,false,a -> files.entries(a.getFirst()));
+        add(result,job,host,"fs.isDir",1,4,false,a -> files.directory(a.getFirst()));
+        add(result,job,host,"fs.size",1,4,false,a -> {
+            var content = files.read(a.getFirst());
+            if (content == null) throw new IOException("E_NOENT");
+            return content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
         });
+        add(result,job,host,"fs.mkdir",1,16,true,a -> { files.mkdir(a.getFirst()); return "OK"; });
+        add(result,job,host,"fs.remove",1,16,true,a -> { files.remove(a.getFirst()); return "OK"; });
+        add(result,job,host,"fs.copy",2,32,true,a -> { files.transfer(a.getFirst(), a.getLast(), false); return "OK"; });
+        add(result,job,host,"fs.move",2,32,true,a -> { files.transfer(a.getFirst(), a.getLast(), true); return "OK"; });
         add(result,job,host,"fs.write",2,16,true,a -> {
-            if (a.getFirst().startsWith("/os/") || a.getFirst().endsWith(".exl") || a.getFirst().endsWith(".lvm"))
-                throw new IOException("E_READONLY");
+            LoomVolume.requireTextTarget(a.getFirst());
             files.save(a.getFirst(), a.get(1));
             return "OK";
         });
         add(result,job,host,"process.pid",0,4,false,a -> job.pid());
+        add(result,job,host,"process.argc",0,4,false,a -> job.argc());
+        add(result,job,host,"process.argv",1,4,false,a -> job.argv(a.getFirst()));
+        add(result,job,host,"process.cwd",0,4,false,a -> job.cwd());
+        add(result,job,host,"process.stdin",0,4,false,a -> job.stdin());
+        add(result,job,host,"process.write",1,4,false,a -> { LoomEncoding.require(a.getFirst()); job.write(a.getFirst()); return ""; });
+        add(result,job,host,"process.resolve",1,4,false,a -> LoomVolume.resolve(job.cwd(), a.getFirst()));
         add(result,job,host,"process.list",0,8,false,a -> ScriptJobs.status(host,"",false,job.owner,job.root(host)));
         add(result,job,host,"process.send",2,4,false,a -> {
             long pid = positive(a.getFirst());

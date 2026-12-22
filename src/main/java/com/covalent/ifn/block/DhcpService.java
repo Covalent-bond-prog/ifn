@@ -648,10 +648,16 @@ public final class DhcpService {
                     : offers.skip.contains(address.address()) || offers.allPools.stream().anyMatch(pool -> pool.contains(address.address()));
             if (address.present() && !offers.needsChange(address, dynamic)) {
                 Integer leased = root.leases().ipOf(address.mac());
-                if ((leased == null || leased != address.address())
-                        && DeviceAddress.sameSubnet(address.address(), subnet, prefix)
-                        && root.lease(address.mac(), address.address())) {
+                if (leased == null || leased != address.address()) {
+                    if (!DeviceAddress.sameSubnet(address.address(), subnet, prefix)
+                            || !root.lease(address.mac(), address.address())) continue;
                     changed = true;
+                }
+                int gateway = root.gatewayOf(address.address());
+                if (address.prefix() != prefix || address.gateway() != gateway) {
+                    target.setData(IfnAttachments.DEVICE_ADDRESS,
+                            new DeviceAddress(address.address(), prefix, gateway, address.mac()));
+                    target.setChanged();
                 }
                 continue;
             }

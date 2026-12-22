@@ -6,13 +6,18 @@ import java.util.function.ToLongFunction;
 
 public final class WorkshopMath {
     public static final BigInteger U64 = BigInteger.ONE.shiftLeft(64).subtract(BigInteger.ONE);
-    public static BigInteger capacity(int cu, int bits) {
-        if (cu < 0 || bits < 1 || bits > 8) throw new IllegalArgumentException();
-        return BigInteger.ONE.shiftLeft(Math.min(64, Math.min(cu, 64) * bits)).subtract(BigInteger.ONE);
+    private static final int VECTOR_BITS = 5;
+    public static BigInteger lanes(int available) {
+        if (available < 0) throw new IllegalArgumentException();
+        int levels = available;
+        if (levels == 0) return BigInteger.ZERO;
+        if (levels >= 65 - VECTOR_BITS) return U64;
+        return BigInteger.ONE.shiftLeft(VECTOR_BITS + levels - 1);
     }
-    public static int cost(BigInteger runs, int bits) {
-        if (runs.signum() < 0 || runs.compareTo(U64) > 0 || bits < 1 || bits > 8) throw new IllegalArgumentException();
-        return (runs.bitLength()+bits-1)/bits;
+    public static int charge(BigInteger runs) {
+        if (runs.signum() < 0 || runs.compareTo(U64) > 0) throw new IllegalArgumentException();
+        if (runs.signum() == 0) return 0;
+        return 1 + Math.max(0, runs.subtract(BigInteger.ONE).bitLength() - VECTOR_BITS);
     }
     public static <K> long fit(long requested, BigInteger remaining, Map<K,Long> inputs, Map<? extends K,Long> outputs,
             ToLongFunction<K> available, ToLongFunction<K> pending) {

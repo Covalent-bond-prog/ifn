@@ -50,6 +50,8 @@ final class GuestLanguageChecks {
             command(t, "meminfo", FULL);
         }
         executables(disk, root);
+        encodedText(disk);
+        mountedPaths(disk);
         overlay(disk);
         scripts(disk);
         nativeCode();
@@ -96,6 +98,93 @@ final class GuestLanguageChecks {
         command(detached, "lsc /home/task.ls -o /bin/task.exl", "E_READONLY");
         var legacy = terminal(GuestDisk.mount(root, root.resolve("bin/answer.lvm")), 2);
         command(legacy, "run /data/answer.lvm", "PID 1\nexit 1 = 42");
+    }
+
+    private static void encodedText(GuestDisk disk) {
+        String kernel = disk.source("/os/kernel.lvm");
+        String image = disk.source("/bin/answer.lvm");
+        var files = new GuestDisk(Map.of("/os/kernel.lvm", kernel,
+                "/home/win.ls", "\ufeff// 工厂\r\nprint '🧶';\rreturn 42;",
+                "/home/win.js", "\ufeff// 工厂\rconsole.log('🧶');\r\n",
+                "/home/win.sfm", "\ufeff-- 工厂\r\nEVERY 20 TICKS DO\rINPUT FROM a OUTPUT TO b\r\nEND",
+                "/bin/win.exl", "\ufeff" + image + "\r\n"), null);
+        var t = terminal(files, 2);
+        command(t, "run /home/win.ls", "PID 1\n🧶\nexit 1 = 42");
+        command(t, "js /home/win.js", "PID 2\n🧶\nexit 2 = 0");
+        command(t, "run /bin/win.exl", "PID 3\nexit 3 = 42");
+        command(t, "sfm /home/win.sfm", "PID 4");
+        command(t, "kill 4", "killed");
+        require(files.source("/bin/win.exl").equals("\ufeff" + image + "\r\n"), "EXL source changed during load");
+        for (String formatted : new String[]{"\ufeff" + image, image + "\n", image + "\r"}) {
+            var user = new GuestDisk(Map.of("/bin/test.lvm", formatted), null);
+            require(Arrays.equals(user.program("/bin/test.lvm").code(), disk.program("/bin/answer.lvm").code()),
+                    "U image text envelope");
+        }
+        for (String bad : new String[]{"\ufeff\ufeff" + image, image + "\n\n", image + " ", " " + image,
+                image.substring(0, 4) + "\r\n" + image.substring(4), "\ufeff" + kernel + "\r\n"})
+            reject(() -> new GuestDisk(Map.of("/bin/test.exl", bad), null).program("/bin/test.exl"), "IFN-1603");
+        reject(() -> new GuestDisk(Map.of("/os/kernel.lvm", "\ufeff" + kernel), null).kernel(), "Invalid LVM1");
+        reject(() -> new GuestDisk(Map.of("/os/kernel.lvm", kernel + "\r\n"), null).kernel(), "Invalid LVM1");
+        String full = L100Image.encode(new byte[L100Image.MAX_CODE], false, 0);
+        reject(() -> new GuestDisk(Map.of("/bin/test.exl", "\ufeff" + full), null), "E_FILE_SIZE");
+
+        for (String source : new String[]{"console.log('🧶'.slice(0,1));", "mpm.call('🧶'.slice(1));",
+                "mpm.call('std/fs.write','/home/log','🧶'.slice(0,1));"}) {
+            var js = new GuestJs(source, 512);
+            var cpu = new Cpu(512);
+            require(js.run(cpu, 128, 0) == GuestInterpreter.TYPE && "E_UTF8".equals(js.failure()) && cpu.detail == 0,
+                    "Malformed JS output reached a device");
+        }
+        var js = new GuestJs("const s='🧶'; console.log(s.slice(0,1)+s.slice(1));", 512);
+        var cpu = new Cpu(512);
+        require(js.run(cpu, 128, 0) == Cpu.SVC && cpu.detail == 1
+                && new String(cpu.ram, 0, (int) cpu.r[2], StandardCharsets.UTF_8).equals("🧶\n"),
+                "JS UTF-16 slices can be rejoined before output");
+    }
+
+    private static void mountedPaths(GuestDisk image) throws IOException {
+        var volume = new com.covalent.ifn.loom.mpm.GitHistory.Files() {
+            final Map<String, String> files = new java.util.HashMap<>();
+            boolean corrupted;
+            int writes;
+            @Override public boolean directory(String path) { return path.equals("/home"); }
+            @Override public String read(String path) throws IOException {
+                if (corrupted) throw new IOException("E_ENCODING");
+                return files.get(path);
+            }
+            @Override public void save(String path, String value) {
+                writes++;
+                files.put(path, value);
+            }
+        };
+        var disk = GuestDisk.mounted(GuestMpm.LOCAL, volume);
+        String dir = "/home/" + "厂".repeat(240) + "🧶/";
+        String main = dir + "入口程序.ls", lib = dir + "配方计算.ls", exl = "/data/" + "中".repeat(246) + ".exl";
+        require(main.length() == 256 && exl.length() == 256, "Mounted path boundary");
+        disk.save(main, "import '配方计算' as p; return p.answer();");
+        disk.save(lib, "fn answer() { return 42; }");
+        byte[] code = LoomCompiler.compile(disk, main);
+        disk.save(exl, L100Image.encode(code, false, 0));
+        require(disk.read(main).equals(volume.files.get(main)) && Arrays.equals(code, disk.program(exl).code()),
+                "Mounted compiler or program lost a multibyte path");
+        reject(() -> image.source(main), "E_PATH");
+        reject(() -> disk.source(main + "x"), "E_PATH");
+        reject(() -> disk.source("/home/../a"), "E_PATH");
+        reject(() -> disk.source("/home/\ud800"), "E_ENCODING");
+        volume.files.put("/home/bad", "\ud800");
+        reject(() -> disk.source("/home/bad"), "E_ENCODING");
+        try { disk.save(main, "\udc00"); throw new AssertionError("Saved malformed UTF-16"); }
+        catch (IOException malformed) { require("E_ENCODING".equals(malformed.getMessage()), "Malformed write code"); }
+        byte[] update = "change".getBytes(StandardCharsets.UTF_8);
+        disk.write(1, main, 0, update, 0, update.length);
+        volume.corrupted = true;
+        reject(() -> disk.finish(1, main, true), "E_ENCODING");
+        reject(() -> disk.program(exl), "E_ENCODING");
+        reject(() -> LoomCompiler.compile(disk, main), "E_ENCODING");
+        require(volume.writes == 3 && disk.version() == 3, "Corruption published a write");
+        volume.corrupted = false;
+        reject(() -> disk.finish(1, main, true), "E_OFFSET");
+        require(Arrays.equals(code, LoomCompiler.compile(disk, main)), "Original source changed");
     }
 
     private static void overlay(GuestDisk disk) {

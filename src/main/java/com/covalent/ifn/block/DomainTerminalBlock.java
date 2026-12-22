@@ -20,16 +20,30 @@ public final class DomainTerminalBlock extends AEBaseEntityBlock<DomainTerminalB
     @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hit) {
         if (stack.getItem() instanceof appeng.api.implementations.items.IMemoryCard || com.covalent.ifn.Wrench.is(stack)) return super.useItemOn(stack,state,level,pos,player,hand,hit);
-        if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp
-                && level.getBlockEntity(pos) instanceof DomainTerminalBlockEntity server) {
-            if (!server.permits(player)) {
-                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.ifn.domain.offline"), true);
-            } else {
-                var locator = appeng.menu.locator.MenuLocators.forBlockEntity(server);
-                if (player.isShiftKeyDown()) appeng.menu.MenuOpener.open(appeng.menu.me.common.MEStorageMenu.TYPE, sp, locator);
-                else appeng.menu.MenuOpener.open(com.covalent.ifn.menu.FactoryLoomShellMenu.TYPE, sp, locator);
-            }
+        return open(level, pos, player, player.isShiftKeyDown());
+    }
+
+    @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+                                                                    Player player, BlockHitResult hit) {
+        return open(level, pos, player, player.isShiftKeyDown()) == ItemInteractionResult.SUCCESS
+                ? net.minecraft.world.InteractionResult.SUCCESS : net.minecraft.world.InteractionResult.PASS;
+    }
+
+    private ItemInteractionResult open(Level level, BlockPos pos, Player player, boolean administration) {
+        if (level.isClientSide) return ItemInteractionResult.SUCCESS;
+        if (!(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)
+                || !(level.getBlockEntity(pos) instanceof DomainTerminalBlockEntity terminal))
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (!terminal.permits(player)) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.ifn.domain.offline"), true);
+            return ItemInteractionResult.SUCCESS;
         }
-        return ItemInteractionResult.sidedSuccess(level.isClientSide);
+
+        var locator = appeng.menu.locator.MenuLocators.forBlockEntity(terminal);
+        appeng.menu.MenuOpener.open(administration
+                ? com.covalent.ifn.menu.FactoryLoomShellMenu.TYPE
+                : com.covalent.ifn.menu.FactoryStorageMenu.TYPE, serverPlayer, locator);
+        return ItemInteractionResult.SUCCESS;
     }
 }

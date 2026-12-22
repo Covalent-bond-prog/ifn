@@ -6,6 +6,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundOpenBookPacket;
 import net.minecraft.resources.ResourceKey;
@@ -30,10 +31,14 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.SimpleTier;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.IntStream;
 
 public final class ComputerNetworksItem extends SwordItem {
+    private static final String BOOK = "book.ifn.computer_networks.";
+    private static final int CONTENTS_PAGE = 2;
+    private static final int CHAPTERS = 12;
+    private static final int PAGES_PER_CHAPTER = 8;
     public static final ResourceKey<Enchantment> LINK_STORM = enchantment("link_storm");
     public static final ResourceKey<Enchantment> BROADCAST = enchantment("broadcast_domain");
     public static final ResourceKey<Enchantment> WEIGHT = enchantment("weight_of_knowledge");
@@ -46,10 +51,36 @@ public final class ComputerNetworksItem extends SwordItem {
 
     public ComputerNetworksItem() {
         super(BINDING, new Properties().attributes(createAttributes(BINDING, 3, -3.0F))
-                .component(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(
-                        Filterable.passThrough("Computer Networks"), "Andrew S. Tanenbaum", 0,
-                        IntStream.rangeClosed(1, 8).mapToObj(page -> Filterable.<Component>passThrough(
-                                Component.translatable("book.ifn.computer_networks.page." + page))).toList(), true)));
+                .component(DataComponents.WRITTEN_BOOK_CONTENT, textbook()));
+    }
+
+    private static Component link(String key, int page) {
+        return Component.translatable(BOOK + key).withStyle(style -> style.withColor(ChatFormatting.DARK_BLUE)
+                .withUnderlined(true).withClickEvent(new ClickEvent(ClickEvent.Action.CHANGE_PAGE, Integer.toString(page))));
+    }
+
+    private static WrittenBookContent textbook() {
+        List<Filterable<Component>> pages = new ArrayList<>();
+        pages.add(Filterable.passThrough(Component.empty()
+                .append(Component.translatable(BOOK + "cover").withStyle(ChatFormatting.DARK_RED))
+                .append("\n\n").append(Component.translatable(BOOK + "loan"))
+                .append("\n\n").append(link("contents", CONTENTS_PAGE))));
+
+        var contents = Component.empty().append(Component.translatable(BOOK + "contents").withStyle(ChatFormatting.DARK_RED));
+        for (int chapter = 1; chapter <= CHAPTERS; chapter++) {
+            int firstPage = CONTENTS_PAGE + 1 + (chapter - 1) * PAGES_PER_CHAPTER;
+            contents.append("\n" + firstPage + "  ").append(link("chapter." + chapter, firstPage));
+        }
+        int references = CONTENTS_PAGE + CHAPTERS * PAGES_PER_CHAPTER + 1;
+        contents.append("\n" + references + "  ").append(link("page." + references + ".title", references));
+        pages.add(Filterable.passThrough(contents));
+        for (int page = CONTENTS_PAGE + 1; page <= references + 1; page++) {
+            String key = "page." + page;
+            pages.add(Filterable.passThrough(Component.empty().append(link(key + ".title", CONTENTS_PAGE))
+                    .append("\n\n").append(Component.translatable(BOOK + key))));
+        }
+        return new WrittenBookContent(Filterable.passThrough("Computer Networks"), "IFN Factory Library", 0,
+                List.copyOf(pages), true);
     }
 
     public ItemStack edition(HolderLookup.Provider registries, boolean complete) {

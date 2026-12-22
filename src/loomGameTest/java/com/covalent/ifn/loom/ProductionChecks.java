@@ -239,6 +239,92 @@ final class ProductionChecks {
         });
     }
 
+    static void arguments(GameTestHelper test) throws IOException {
+        var level = test.getLevel();
+        var host = LoomGameFactory.build(test, test.absolutePos(new BlockPos(1, 2, 1)));
+        host.memorySlot().cardInventory().setItemDirect(0, com.covalent.ifn.registry.IfnItems.MEMORY_CARD_16K.get().getDefaultInstance());
+        var player = FakePlayerFactory.getMinecraft(level);
+        player.setPos(host.router().getBlockPos().getCenter());
+        var owner = player.getUUID();
+        LoomMachine.recordOwner(level, host.panel().machine(), owner);
+        LoomLogin.set(host, player, UUID.randomUUID().toString());
+        var disk = host.mount("/").volume();
+        disk.save("/home/args.ls", """
+                import "std/process" as proc;
+                if (proc.argv(0) != "/bin/args.exl") { return 5; }
+                print proc.cwd();
+                if (proc.argc() != 4) { return 1; }
+                if (proc.argv(1) != "line one") { return 2; }
+                if (proc.argv(2) != "") { return 3; }
+                if (proc.argv(3) != "工厂") { return 4; }
+                return 42;
+                """);
+        disk.save("/home/report log.js", "console.log('old name', mpm.call('std/process.argc'));");
+        disk.save("/home/mail.js", "console.log('passed', mpm.call('std/process.argv', 1));");
+        var shell = new FactoryLoomShellMenu(FactoryLoomShellMenu.TYPE, 4, player.getInventory(), host.router());
+        var json = new Gson();
+        at(test, 250, () -> shell.receiveClientAction("line", json.toJson("cd /home")));
+        at(test, 255, () -> shell.receiveClientAction("line", json.toJson("lsc args.ls -o /bin/args.exl")));
+        at(test, 500, () -> {
+            var log = ScriptJobs.status(host,"",false,owner,true);
+            test.assertTrue(host.mount("/").volume().read("/bin/args.exl") != null, "Compile process library " + log);
+            shell.receiveClientAction("line", json.toJson("args 'line one' '' 工厂"));
+        });
+        at(test, 505, () -> shell.receiveClientAction("line", json.toJson("cd /")));
+        at(test, 510, () -> shell.receiveClientAction("line", json.toJson("run /home/report log.js")));
+        at(test, 900, () -> shell.receiveClientAction("line", json.toJson("run /home/mail.js -- publish")));
+        at(test, 1050, () -> shell.receiveClientAction("line", json.toJson("which args")));
+        at(test, 1055, () -> {
+            test.assertTrue(shell.output.endsWith("/bin/args.exl"), "which EXL " + shell.output);
+            shell.removed(player);
+        });
+        for (int tick = 2000; tick < 8000; tick += 2000) at(test, tick, () -> LoomGameFactory.supplyPower(host));
+        at(test, 8000, () -> {
+            var log = ScriptJobs.status(host,"",false,owner,true);
+            test.assertTrue(log.contains("old name 1") && log.contains("passed publish") && log.contains("DONE K0 exit=42")
+                    && log.contains("/bin/args.exl /home") && ScriptJobs.reservedBytes(host) == 0, "Shell to K0 arguments " + log);
+            System.out.println("IFN_PROCESS_ARGUMENTS_OK");
+            test.succeed();
+        });
+    }
+
+    static void scriptFiles(GameTestHelper test) throws IOException {
+        var host = LoomGameFactory.build(test, test.absolutePos(new BlockPos(1, 2, 1)));
+        host.memorySlot().cardInventory().setItemDirect(0, com.covalent.ifn.registry.IfnItems.MEMORY_CARD_16K.get().getDefaultInstance());
+        host.drive().getInternalInventory().setItemDirect(1, LoomGameFactory.formatDisk(test));
+        UUID owner = UUID.randomUUID();
+        LoomMachine.recordOwner(test.getLevel(), host.panel().machine(), owner);
+        var disk = host.mount("/").volume();
+        disk.save("/home/report.ls", """
+                import "std/fs" as files;
+                import "std/process" as proc;
+                if (proc.argc() != 2) { return 6; }
+                files.mkdir(proc.argv(1));
+                files.write("/home/notes", "工厂");
+                files.copy("/home/notes", "/home/tmp");
+                files.move("/home/tmp", "/data/reports/shift/report");
+                files.remove("/home/notes");
+                if (!files.isDir("/data/reports/shift")) { return 7; }
+                if (files.size("/data/reports/shift/report") != 6) { return 8; }
+                if (files.read("/data/reports/shift/report") != "工厂") { return 9; }
+                return 42;
+                """);
+        int[] job = new int[1];
+        at(test, 300, () -> job[0] = host.router().kernel().submit(host, "/home/report.ls", null, owner, () -> false,
+                new ScriptJobs.Invocation("/", java.util.List.of("/data/reports/shift"))));
+        for (int tick = 2000; tick < 8000; tick += 2000) at(test, tick, () -> LoomGameFactory.supplyPower(host));
+        at(test, 8000, () -> {
+            var log = ScriptJobs.status(host, Integer.toString(job[0]), false, owner, true);
+            var boot = host.mount("/").volume();
+            var data = host.mount("/data").volume();
+            test.assertTrue(log.contains("DONE K0 exit=42") && data.isDirectory("/reports/shift")
+                    && boot.read("/home/tmp") == null && boot.read("/home/notes") == null
+                    && "工厂".equals(data.read("/reports/shift/report")), "LS file operations " + log);
+            System.out.println("IFN_SCRIPT_FILES_OK " + log);
+            test.succeed();
+        });
+    }
+
     static void services(GameTestHelper test) throws IOException {
         var level = test.getLevel();
         var host = LoomGameFactory.build(test,test.absolutePos(new BlockPos(1,2,1)));

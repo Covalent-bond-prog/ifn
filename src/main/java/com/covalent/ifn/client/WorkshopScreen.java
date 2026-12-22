@@ -3,14 +3,22 @@ package com.covalent.ifn.client;
 import appeng.client.gui.AEBaseScreen;
 import appeng.client.gui.style.ScreenStyle;
 import appeng.client.gui.widgets.AE2Button;
+import appeng.client.gui.widgets.AETextField;
+import com.covalent.ifn.workshop.WorkshopController;
 import com.covalent.ifn.workshop.WorkshopBlock.Kind;
 import com.covalent.ifn.workshop.WorkshopMenu;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import org.lwjgl.glfw.GLFW;
 
 public final class WorkshopScreen extends AEBaseScreen<WorkshopMenu> {
-    private AE2Button next, prev, tune;
+    private AE2Button next, prev, prevRows, nextRows, apply;
+    private AETextField operator;
+    private int editRevision = -1, rowPage;
+    private String table = "";
+    private String[] rows = {};
     public WorkshopScreen(WorkshopMenu menu, Inventory inv, Component title, ScreenStyle style) {
         super(menu, inv, title, style);
     }
@@ -22,20 +30,158 @@ public final class WorkshopScreen extends AEBaseScreen<WorkshopMenu> {
             prev = addRenderableWidget(new AE2Button(leftPos+169,topPos+22,17,16,Component.literal("<"),b->menu.change(-1)));
             next = addRenderableWidget(new AE2Button(leftPos+222,topPos+22,17,16,Component.literal(">"),b->menu.change(1)));
         } else if (menu.host.kind().simulated()) {
-            tune = addRenderableWidget(new AE2Button(leftPos+12,topPos+99,130,17,Component.empty(),b->menu.change(0)));
+            prev = arrow(177,22,false,"previous_slot",()->menu.change(-1));
+            next = arrow(224,22,true,"next_slot",()->menu.change(1));
+            prevRows = arrow(177,46,false,"previous_rows",()->rowPage--);
+            nextRows = arrow(224,46,true,"next_rows",()->rowPage++);
+            String draft = operator == null ? "" : operator.getValue();
+            operator = addRenderableWidget(new AETextField(style,font,leftPos+50,topPos+98,126,12));
+            operator.setBordered(false);
+            operator.setMaxLength(WorkshopController.MAX_LENGTH);
+            operator.setPlaceholder(tr("example"));
+            operator.setValue(draft);
+            apply = addRenderableWidget(new AE2Button(leftPos+182,topPos+96,57,16,tr("apply"),b->save()));
+            apply.setTooltip(Tooltip.create(tr("help")));
         }
+    }
+    private AE2Button arrow(int x, int y, boolean forward, String key, Runnable action) {
+        var button = addRenderableWidget(new AE2Button(leftPos+x,topPos+y,15,16,
+                Component.literal(forward ? ">" : "<"),b->action.run()));
+        button.setTooltip(Tooltip.create(tr(key)));
+        return button;
+    }
+    private boolean modified() { return operator != null && !operator.getValue().equals(menu.operator); }
+    private boolean validPath() { return WorkshopController.accepted(operator.getValue()); }
+    private void save() {
+        if (operator.visible && operator.active && modified() && validPath() && editRevision == menu.revision) {
+            menu.applyOperator(operator.getValue());
+            setFocused(null);
+        }
+    }
+    @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        if (operator != null && operator.visible) {
+            if (key == GLFW.GLFW_KEY_ESCAPE && (operator.isFocused() || modified())) {
+                operator.setValue(menu.operator);
+                setFocused(null);
+                return true;
+            }
+            if (operator.isFocused()) {
+                if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                    save();
+                    return true;
+                }
+                if (operator.keyPressed(key,scan,modifiers)) return true;
+            }
+        }
+        return super.keyPressed(key,scan,modifiers);
     }
     @Override protected void updateBeforeRender() {
         super.updateBeforeRender();
         setTextContent("dialog_title",getTitle());
-        if (next != null) {
-            next.active = menu.formed && menu.page+1 < menu.pages;
-            prev.active = menu.formed && menu.page > 0;
+        if (operator != null) {
+            boolean synced = menu.formed && menu.revision != 0 && menu.page >= menu.firstPattern() && menu.page < menu.pages;
+            next.visible = prev.visible = apply.visible = synced;
+            operator.setVisible(synced);
+            if (synced && editRevision != menu.revision) {
+                if (operator.isFocused()) setFocused(null);
+                editRevision = menu.revision;
+                rowPage = 0;
+                operator.setValue(menu.operator);
+            }
+            if (!table.equals(menu.entries)) {
+                table = menu.entries;
+                rows = table.isEmpty() ? new String[0] : table.split("\n");
+            }
+            rowPage = Math.clamp(rowPage,0,Math.max(0,(rows.length-1)/2));
+            prevRows.visible = nextRows.visible = synced && rows.length > 2;
+            prevRows.active = rowPage > 0;
+            nextRows.active = (rowPage+1)*2 < rows.length;
+            boolean editable = synced && !menu.status.equals("empty") && !getPlayer().isSpectator();
+            operator.active = editable;
+            operator.setEditable(editable);
+            if (!editable && operator.isFocused()) setFocused(null);
+            apply.active = editable && modified() && validPath();
         }
-        if (tune != null) tune.setMessage(tr("tune",menu.bits));
+        if (next != null) {
+            next.active = menu.formed && !modified() && menu.page+1 < menu.pages;
+            prev.active = menu.formed && !modified() && menu.page > menu.firstPattern();
+        }
     }
     private void text(GuiGraphics g, int x, int y, Component label, int max, int color) {
         g.drawString(font,font.plainSubstrByWidth(label.getString(),max),x,y,color,false);
+    }
+    private void drawTensor(GuiGraphics g, int x, int y, int mx, int my) {
+        if (!operator.visible) return;
+        int gray = 0xFF454556, accent = 0xFF265980, green = 0xFF1D6859;
+        var selected = menu.getSlot(menu.page);
+        g.renderOutline(x+selected.x-1,y+selected.y-1,18,18,accent);
+        String slot = "#"+(menu.page+1);
+        g.drawString(font,slot,x+208-font.width(slot)/2,y+26,accent,false);
+        if (rows.length > 2) {
+            String page = (rowPage+1)+"/"+((rows.length+1)/2);
+            g.drawString(font,page,x+208-font.width(page)/2,y+50,accent,false);
+        } else text(g,x+178,y+50,tr("tensor"),62,accent);
+        g.fill(x+9,y+42,x+172,y+66,0xFF2A3441);
+        if (rows.length == 0) {
+            boolean setup = menu.status.equals("empty") || menu.status.equals("recipe");
+            String label = menu.host.kind() == Kind.PROCESSING ? "machine" : "slots";
+            text(g,x+12,y+44,tr(setup ? label : "operator"),155,0xFF92D8FF);
+            text(g,x+12,y+56,setup ? tr("select") : Component.literal(menu.operator),155,0xFFECEFF1);
+        }
+        for (int i=0; i<2 && rowPage*2+i<rows.length; i++) {
+            String row = rows[rowPage*2+i];
+            int line = y+44+i*12;
+            int countAt = row.lastIndexOf('×');
+            String amount = countAt < 0 ? "" : row.substring(countAt);
+            String name = countAt < 0 ? row : row.substring(0,countAt);
+            int width = Math.min(128,font.width(amount));
+            int color = row.startsWith("x") ? 0xFF92D8FF : row.startsWith("out ") ? 0xFFFFD498 : 0xFFECEFF1;
+            text(g,x+12,line,Component.literal(name),154-width,color);
+            text(g,x+169-width,line,Component.literal(amount),width,0xFFECEFF1);
+            if (mx >= x+9 && mx < x+172 && my >= line-2 && my < line+10) setTooltipForNextRenderPass(Component.literal(row));
+        }
+        boolean failed = menu.status.startsWith("ERR_") || menu.status.startsWith("E_");
+        Component state = failed ? Component.literal(menu.status) : tr("status."+menu.status);
+        int color = switch (menu.status) {
+            case "accepted", "ready" -> green;
+            case "working", "pending" -> accent;
+            case "empty" -> gray;
+            default -> 0xFF9B391D;
+        };
+        if (modified()) {
+            state = tr(validPath() ? "draft" : "path_error");
+            color = validPath() ? accent : 0xFF9B391D;
+        }
+        text(g,x+10,y+70,state,150,color);
+        text(g,x+163,y+70,tr("logs"),76,accent);
+        text(g,x+10,y+83,tr("batch",menu.batch),153,gray);
+        text(g,x+166,y+83,tr("published",menu.patterns),73,gray);
+        text(g,x+10,y+100,tr("operator"),38,accent);
+        if (my >= y+68 && my < y+81 && mx >= x+10 && mx < x+239) {
+            var hint = state.copy();
+            if (failed && !modified()) {
+                String reason = switch (menu.status) {
+                    case "ERR_FIT" -> "fit";
+                    case "ERR_CONSERVATION_VIOLATION" -> "exact";
+                    case "ERR_TOPOLOGY" -> "topology";
+                    case "ERR_SOLUTION", "ERR_SOLUTION_SIZE" -> "format";
+                    case "ERR_EXPIRED" -> "expired";
+                    case "ERR_STALE" -> "stale";
+                    case "ERR_BUSY" -> "busy";
+                    case "ERR_NOENT", "E_NOENT" -> "missing";
+                    case "ERR_TIMEOUT", "ERR_BUDGET" -> "budget";
+                    default -> "program";
+                };
+                hint.append("\n").append(tr("error."+reason));
+            }
+            if (!menu.detail.isBlank()) hint.append("\n").append(menu.detail);
+            setTooltipForNextRenderPass(hint.append("\n").append(tr("log_hint")));
+        }
+        if (my >= y+81 && my < y+95 && mx >= x+10 && mx < x+163) setTooltipForNextRenderPass(tr("batch",menu.batch));
+        if (my >= y+96 && my < y+112 && mx >= x+10 && mx < x+48) setTooltipForNextRenderPass(tr("help"));
+        if (!operator.isFocused() && operator.isMouseOver(mx,my)
+                && (operator.getValue().isEmpty() || font.width(operator.getValue()) > operator.getWidth() - 4))
+            setTooltipForNextRenderPass(operator.getValue().isEmpty() ? tr("help") : Component.literal(operator.getValue()));
     }
     @Override public void drawBG(GuiGraphics g,int x,int y,int mx,int my,float partial) {
         super.drawBG(g,x,y,mx,my,partial);
@@ -46,7 +192,7 @@ public final class WorkshopScreen extends AEBaseScreen<WorkshopMenu> {
         text(g,x+182,y+6,tr(!menu.formed ? "invalid" : menu.powered ? "online" : "unpowered"),60,
                 menu.formed && menu.powered ? 0xFF1D6859 : 0xFF9B391D);
         if (network) text(g,x+70,y+26,tr("cards",menu.cards),96,gray);
-        else text(g,x+178,y+26,tr(kind == Kind.PROCESSING ? "machine" : "slots"),64,accent);
+        else if (!kind.simulated() || !menu.formed) text(g,x+178,y+26,tr(kind == Kind.PROCESSING ? "machine" : "slots"),64,accent);
         if (!menu.formed) {
             text(g,x+12,y+50,tr("hint"+kind.ordinal()),226,gray);
             text(g,x+12,y+66,tr("floor"),226,gray);
@@ -64,13 +210,17 @@ public final class WorkshopScreen extends AEBaseScreen<WorkshopMenu> {
                 text(g,x+11,line,Component.literal(fields[0]),82,0xFF92D8FF);
                 text(g,x+95,line,Component.literal(fields[1]),72,0xFFECEFF1);
                 text(g,x+169,line,Component.translatable(fields[2]),68,0xFFFFD498);
+                if (my >= line-2 && my < line+9 && mx >= x+8 && mx < x+240)
+                    setTooltipForNextRenderPass(Component.literal(fields[0] + "  " + fields[1] + "  ")
+                            .append(Component.translatable(fields[2])));
                 line+=12;
             }
+        } else if (kind.simulated()) {
+            drawTensor(g,x,y,mx,my);
         } else {
             text(g,x+12,y+47,tr("patterns",menu.patterns),228,gray);
             text(g,x+12,y+62,tr("batch",menu.batch),228,accent);
-            text(g,x+12,y+78,kind == Kind.CRAFTING ? tr("pool",menu.devices) : tr("algorithm"),228,gray);
-            if (kind == Kind.PROCESSING) text(g,x+146,y+104,tr("verify"),94,accent);
+            text(g,x+12,y+78,tr("pool",menu.devices),228,gray);
         }
         text(g,x+44,y+120,Component.translatable("container.inventory"),158,gray);
     }

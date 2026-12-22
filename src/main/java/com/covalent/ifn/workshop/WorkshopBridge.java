@@ -13,6 +13,7 @@ import appeng.crafting.inv.ListCraftingInventory;
 import appeng.crafting.pattern.AEProcessingPattern;
 import com.covalent.ifn.block.FactoryRouterBlockEntity;
 import com.covalent.ifn.loom.LoomBudget;
+import com.covalent.ifn.loom.LoomCompute;
 import com.covalent.ifn.loom.LoomMachine;
 import com.covalent.ifn.registry.IfnAttachments;
 import com.covalent.ifn.storage.OrderRecoveryCell;
@@ -31,9 +32,17 @@ public final class WorkshopBridge {
     private record Destination(UUID factory, UUID anchor, BlockPos pos, String dimension) {}
     private static final int QUEUE_LIMIT = 64;
     private final Map<Destination,Map<AEItemKey,Long>> deliveries = new LinkedHashMap<>();
+    private final WorkshopSimulation simulation;
     private boolean active;
+    private Set<AEItemKey> definitions = Set.of();
     private long nextFlush;
-    public WorkshopBridge(FactoryRouterBlockEntity router) { this.router = router; }
+    public WorkshopBridge(FactoryRouterBlockEntity router) {
+        this.router = router;
+        simulation = new WorkshopSimulation(router);
+    }
+    public String next(int pid) { return simulation.next(pid); }
+    public String read(int pid, String id, String field) { return simulation.read(pid,id,field); }
+    public String commit(int pid, String id, String solution) { return simulation.commit(pid,id,solution); }
     public boolean active() { return active; }
     public boolean buffered() { return !deliveries.isEmpty(); }
     public List<IPatternDetails> patterns() { return visible; }
@@ -41,35 +50,68 @@ public final class WorkshopBridge {
         boolean wasActive = active;
         active = false;
         var all = new LinkedHashSet<IPatternDetails>();
+        var index = new LinkedHashMap<AEKey,WorkshopSimulation.Source>();
         if (host != null) for (var room : host.panel().shape().layout().rooms()) {
             if (!(room.type().controller() instanceof WorkshopBlock) || room.type().id().equals(com.covalent.ifn.api.workshop.WorkshopRegistry.NETWORK) || !room.loaded(router.getLevel())) continue;
             var pos = room.controllers().getFirst();
             if (!(router.getLevel().getBlockEntity(pos) instanceof WorkshopController c) || c.panel() != host.panel()) continue;
             c.published(0);
             if (c.kind() == Kind.CRAFTING && room.devices().isEmpty()) continue;
-            active = true;
             var slots = c.getInternalInventory();
             int n = 0;
             for (int i = c.kind() == Kind.PROCESSING ? 1 : 0; i < slots.size(); i++) {
                 var decoded = WorkshopRecipe.decode(c, slots.getStackInSlot(i));
-                if (decoded != null) { all.add(decoded); n++; }
+                if (decoded == null || decoded.getOutputs().isEmpty()) continue;
+                all.add(decoded);
+                n++;
+                index.putIfAbsent(decoded.getOutputs().getFirst().what(),new WorkshopSimulation.Source(c,i,decoded));
             }
             c.published(n);
         }
+        simulation.index(index);
+        if (host == null) simulation.clear();
         var updated = List.copyOf(all);
+        active = !updated.isEmpty();
+        var keys = new HashSet<AEItemKey>();
+        for (var pattern : updated) keys.add(pattern.getDefinition());
+        definitions = keys;
         boolean changed = wasActive != active || !visible.equals(updated);
         visible = updated;
         return changed;
     }
 
+    public void release(int pid) { simulation.release(pid); }
+    public static Batch dispatch(Collection<WorkshopBridge> bridges, appeng.me.cluster.implementations.CraftingCPUCluster cpu,
+                                 IPatternDetails pattern, long remaining, ListCraftingInventory inventory,
+                                 ListCraftingInventory waiting, IEnergyService energy, java.util.function.BooleanSupplier current) {
+        var key = new WorkshopSimulation.Key(cpu,pattern);
+        for (var bridge : bridges) {
+            if (bridge.simulation.holds(key)) return bridge.run(cpu,pattern,remaining,inventory,waiting,energy,current);
+        }
+        for (var bridge : bridges) {
+            if (!bridge.definitions.contains(pattern.getDefinition())) continue;
+            var batch = bridge.run(cpu,pattern,remaining,inventory,waiting,energy,current);
+            if (batch != null || bridge.simulation.holds(key)) return batch;
+        }
+        return null;
+    }
+
     public record Batch(long count, Map<AEItemKey, Long> products, Map<AEItemKey, Long> returns) {}
     public Batch run(appeng.me.cluster.implementations.CraftingCPUCluster cluster, IPatternDetails pattern, long requested, ListCraftingInventory inventory,
                      ListCraftingInventory waiting, IEnergyService energy) {
+        return run(cluster,pattern,requested,inventory,waiting,energy,() -> true);
+    }
+    public Batch run(appeng.me.cluster.implementations.CraftingCPUCluster cluster, IPatternDetails pattern, long requested,
+                     ListCraftingInventory inventory, ListCraftingInventory waiting, IEnergyService energy,
+                     java.util.function.BooleanSupplier currentJob) {
         var grid = cluster.getGrid();
         if (grid == null || !active || deliveries.size() >= QUEUE_LIMIT || requested <= 0 || router.isRemoved()) return null;
         LoomMachine host;
         try { host = LoomMachine.at(router); } catch (IOException e) { return null; }
         if (host.mainGrid() != grid || !host.status().ready()) return null;
+        var order = new WorkshopSimulation.Key(cluster,pattern);
+        var pending = simulation.find(order,requested,inventory,waiting,host);
+        if (pending != null && !pending.ticket.ready(router.getLevel().getGameTime())) return null;
         var parts = cluster.getBlockEntities();
         if (!parts.hasNext()) return null;
         var target = parts.next();
@@ -84,21 +126,18 @@ public final class WorkshopBridge {
             if (c.kind() == Kind.PROCESSING ? !(pattern instanceof AEProcessingPattern)
                     : !(pattern instanceof IMolecularAssemblerSupportedPattern)) continue;
             var slots = c.getInternalInventory();
-            if (c.kind() == Kind.CRAFTING) {
-                boolean installed = false;
-                for (var stack : slots) if (pattern.getDefinition().equals(AEItemKey.of(stack))) { installed = true; break; }
-                if (!installed) continue;
-            }
-            var server = level.getServer();
-            var sources = host.compute().selected();
-            int available = LoomBudget.available(server, sources, 64);
+            if (pending != null && pending.source.controller() != c) continue;
+            int slot = c.kind() == Kind.PROCESSING ? 1 : 0;
+            while (slot < slots.size() && !pattern.getDefinition().equals(AEItemKey.of(slots.getStackInSlot(slot)))) slot++;
+            if (slot == slots.size()) continue;
+            if (pending != null) slot = pending.source.slot();
             int pooled = 0;
             if (c.kind() == Kind.CRAFTING) for (var p : room.devices())
                 if (level.getBlockEntity(p) instanceof appeng.blockentity.crafting.MolecularAssemblerBlockEntity) pooled++;
             var cap = c.remaining(pooled);
-            if (c.kind().simulated()) cap = cap.min(WorkshopMath.capacity(available,c.bits()));
             if (cap.signum() == 0) continue;
             WorkshopRecipe recipe;
+            boolean simulated = c.kind().simulated();
             double power;
             try {
                 var current = PatternDetailsHelper.decodePattern(pattern.getDefinition(),level);
@@ -112,34 +151,85 @@ public final class WorkshopBridge {
                 if (offer == null) continue;
                 recipe = WorkshopRecipe.prepare(current,offer,level);
                 if (recipe == null) continue;
+                if (simulated && recipe.inputs().keySet().stream().anyMatch(k -> !(k instanceof AEItemKey))) continue;
                 power = CraftingCpuHelper.calculatePatternPower(offer);
             } catch (RuntimeException invalid) { continue; }
-            long n = WorkshopMath.fit(requested,cap,recipe.inputs(),recipe.outputs(),inventory.list::get,waiting.list::get);
-            if (n <= 0 || !Double.isFinite(power) || power <= 0) continue;
-            if (c.kind() == Kind.CRAFTING) {
+            if (!Double.isFinite(power) || power <= 0) continue;
+            var server = level.getServer();
+            var sources = simulated ? host.compute().selected() : List.<LoomCompute.Source>of();
+            long operations = c.kind() == Kind.PROCESSING
+                    ? com.covalent.ifn.api.workshop.WorkshopMachines.operationsPerPattern(slots.getStackInSlot(0),recipe.inputs()) : 1;
+            if (pending != null && !pending.recipe.equals(recipe)) {
+                simulation.discard(pending);
+                return null;
+            }
+            if (simulated) {
+                int available = LoomBudget.available(server,sources,WorkshopMath.charge(WorkshopMath.U64));
+                cap = cap.min(WorkshopMath.lanes(available)).divide(BigInteger.valueOf(operations));
+                if (cap.signum() == 0 || pending != null && cap.compareTo(BigInteger.valueOf(pending.count)) < 0) {
+                    if (pending != null) {
+                        long now = level.getGameTime();
+                        if (pending.shortSince < 0) pending.shortSince = now;
+                        if (now - pending.shortSince >= 20) simulation.discard(pending);
+                        else pending.show("capacity");
+                        return null;
+                    }
+                    c.observe(slot,List.of(),"capacity","");
+                    continue;
+                }
+                if (pending != null) pending.shortSince = -1;
+            }
+            long n = WorkshopMath.fit(pending == null ? requested : pending.count,cap,recipe.inputs(),recipe.outputs(),
+                    inventory.list::get,waiting.list::get);
+            if (n <= 0 || pending != null && n != pending.count) continue;
+            if (!simulated) {
                 double budget = energy.extractAEPower(power*n,Actionable.SIMULATE,PowerMultiplier.CONFIG);
+                if (!Double.isFinite(budget)) continue;
                 n = Math.min(n,(long)((budget + 0.0001) / power));
                 if (n <= 0) continue;
                 power *= n;
             }
-            if (energy.extractAEPower(power,Actionable.SIMULATE,PowerMultiplier.CONFIG) < power - 0.0001) continue;
+            long runs = Math.multiplyExact(n,operations);
+            if (simulated && pending == null) {
+                simulation.issue(order,host,new WorkshopSimulation.Source(c,slot,pattern),recipe,n,runs,requested,inventory,waiting,currentJob);
+                return null;
+            }
             var products = multiply(recipe.outputs(),n);
             var returns = multiply(recipe.containers(),n);
             var debit = multiply(recipe.inputs(),n);
-            if (energy.extractAEPower(power,Actionable.MODULATE,PowerMultiplier.CONFIG) < power - 0.0001) continue;
-            if (c.kind().simulated()) {
-                int cost = WorkshopMath.cost(BigInteger.valueOf(n), c.bits());
-                if (LoomBudget.spend(server,sources,cost) != cost) continue;
+            double required = power;
+            if (!simulated) {
+                if (!pay(energy,required)) continue;
+            } else {
+                if (pending.ticket.batch() != runs || !currentJob.getAsBoolean()) {
+                    simulation.discard(pending);
+                    return null;
+                }
+                int cost = WorkshopMath.charge(BigInteger.valueOf(runs));
+                if (!LoomBudget.trySpend(server,sources,cost,() -> pay(energy,required))) {
+                    pending.show("power");
+                    continue;
+                }
+                simulation.finish(pending);
             }
             for (var e : debit.entrySet()) inventory.extract(e.getKey(), e.getValue(), Actionable.MODULATE);
             deliveries.put(destination,products);
             target.setChanged();
             nextFlush = 0;
             router.setChanged();
-            c.account(n);
+            c.account(runs);
             return new Batch(n,products,returns);
         }
         return null;
+    }
+    private static boolean pay(IEnergyService energy, double required) {
+        double budget = energy.extractAEPower(required, Actionable.SIMULATE, PowerMultiplier.CONFIG);
+        if (!Double.isFinite(budget) || budget < required - 0.0001) return false;
+        double drawn = energy.extractAEPower(required, Actionable.MODULATE, PowerMultiplier.CONFIG);
+        if (!Double.isFinite(drawn)) return false;
+        if (drawn >= required - 0.0001) return true;
+        if (drawn > 0) energy.injectPower(PowerMultiplier.CONFIG.multiply(drawn), Actionable.MODULATE);
+        return false;
     }
     private static <K> Map<K,Long> multiply(Map<K,Long> amounts, long n) {
         var result = new LinkedHashMap<K,Long>();
@@ -147,24 +237,28 @@ public final class WorkshopBridge {
         return result;
     }
     public void flush() {
+        simulation.tick();
         if (!buffered() || router.getLevel().getGameTime() < nextFlush) return;
         nextFlush = router.getLevel().getGameTime() + 10;
         LoomMachine host;
         try { host = LoomMachine.at(router); } catch (IOException e) { return; }
         var grid = host.mainGrid();
         if (grid == null || !host.panel().power().powered()) return;
-        var connected = new HashSet<Destination>();
-        for (var node : grid.getNodes()) {
-            if (node.getOwner() instanceof net.minecraft.world.level.block.entity.BlockEntity be
-                    && be.hasData(IfnAttachments.LOOM_NETWORK_ANCHOR)) {
-                connected.add(new Destination(host.panel().machine(),be.getData(IfnAttachments.LOOM_NETWORK_ANCHOR),
-                        be.getBlockPos(),node.getLevel().dimension().location().toString()));
-            }
-        }
+        var server = router.getLevel().getServer();
         var queue = deliveries.entrySet().iterator();
         while (queue.hasNext()) {
             var entry = queue.next();
-            if (!connected.contains(entry.getKey())) continue;
+            var dest = entry.getKey();
+            if (!dest.factory().equals(host.panel().machine())) continue;
+            var dimension = net.minecraft.resources.ResourceLocation.tryParse(dest.dimension());
+            if (dimension == null) continue;
+            var world = server.getLevel(net.minecraft.resources.ResourceKey.create(
+                    net.minecraft.core.registries.Registries.DIMENSION,dimension));
+            if (world == null || !world.isLoaded(dest.pos())
+                    || !(world.getBlockEntity(dest.pos()) instanceof appeng.blockentity.crafting.CraftingBlockEntity cpu)
+                    || !cpu.hasData(IfnAttachments.LOOM_NETWORK_ANCHOR)
+                    || !dest.anchor().equals(cpu.getData(IfnAttachments.LOOM_NETWORK_ANCHOR))
+                    || cpu.getMainNode().getGrid() != grid) continue;
             var it = entry.getValue().entrySet().iterator();
             while (it.hasNext()) {
                 var e = it.next();
@@ -210,5 +304,5 @@ public final class WorkshopBridge {
     public void drops(List<ItemStack> drops) {
         for (var buffer : deliveries.values()) buffer.forEach((k,n) -> drops.add(OrderRecoveryCell.pack(k,n)));
     }
-    public void clear() { deliveries.clear(); nextFlush=0; }
+    public void clear() { simulation.clear(); deliveries.clear(); nextFlush=0; }
 }

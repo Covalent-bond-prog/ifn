@@ -22,11 +22,19 @@ final class LoomHardwareChecks {
         var ready = new LoomHardware.Status(true,2048,disk,null);
         require(off.fault()==LoomFault.POWER && !off.allows("ls","") && off.allows("power",""),"Power gate");
         require(rom.fault()==LoomFault.RAM && missing.fault()==LoomFault.NO_BOOT && ready.ready(),"Boot thresholds");
-        for (String cmd : List.of("run","nano","passwd","factory-reset","env","mpm","kill","deliver","recover","print","$cmd","/os/bin/mpm"))
+        for (String cmd : List.of("run","nano","vim","mkdir","cp","mv","rm","touch","rmdir","passwd","factory-reset","env","mpm","kill","deliver","recover","print","$cmd","/os/bin/mpm"))
             require(!rom.allows(cmd,"") && !missing.allows(cmd,"") && !off.allows(cmd,""),cmd);
         require(!rom.allows("power","output on") && rom.allows("cat","/os/kernel") && rom.allows("err","1101"),"Read-only diagnostics");
         try { missing.requireReady(); throw new AssertionError("Booted without A"); }
         catch (IOException fault) { require(fault.getMessage().equals("IFN-1201"),"Missing disk code"); }
+        var damaged = new LoomHardware.Status(true,2048,disk,LoomFault.VOLUME,"E_ENCODING");
+        require(ready.detail().isEmpty() && !damaged.ready() && damaged.allows("cat","/os/kernel")
+                && !damaged.allows("run","/home/test.ls"),"Corrupt volume maintenance gate");
+        try { damaged.requireReady(); throw new AssertionError("Booted with corrupt text"); }
+        catch (IOException fault) {
+            require(fault.getMessage().equals("IFN-1202 E_ENCODING") && LoomFault.from(fault.getMessage()) == LoomFault.VOLUME,
+                    "Boot encoding diagnostic");
+        }
         String kernel = resource("/data/ifn/loomos/rom/os/kernel");
         require(LoomHardware.validateKernel(kernel)==null,"Packaged kernel");
         for (var bad : List.of("{}","[]","null",kernel.replace("sched","other"),kernel.replace("1","2"),kernel.replace("1","\"1\"")))

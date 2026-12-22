@@ -51,8 +51,6 @@ final class NanoCompletion {
     private static final Pattern FACE =
             Pattern.compile(
                     "\\.side\\s*\\(\\s*" + QUOTE + "(north|south|east|west|up|down)" + QUOTE);
-    private static final Pattern IMPORT =
-            Pattern.compile("\\bimport\\s*" + QUOTE + "([^'\"\\n]*)$");
     private static final Map<String, List<String>> MEMBERS =
             Map.ofEntries(
                     Map.entry(
@@ -66,9 +64,10 @@ final class NanoCompletion {
                     Map.entry("me", List.of("count", "has")),
                     Map.entry("vm", List.of("alloc", "address", "free", "readU8", "writeU8")),
                     Map.entry("net", List.of("listen", "connect", "send", "receive", "sender", "request")),
-                    Map.entry("fs", List.of("read", "exists", "list", "write")),
+                    Map.entry("fs", List.of("read", "exists", "list", "entries", "write", "isDir", "size", "mkdir", "copy", "move", "remove")),
+                    Map.entry("lines", List.of("endOfLine", "nextLine", "put", "prefix", "row", "flush")),
                     Map.entry("system_time", List.of("tick", "day")),
-                    Map.entry("system_process", List.of("pid", "list", "send", "receive", "sender")),
+                    Map.entry("system_process", List.of("pid", "list", "send", "receive", "sender", "argc", "argv", "cwd", "stdin", "write", "resolve")),
                     Map.entry("system_device", List.of("bind", "bindAll", "name", "type", "count", "size", "at", "one", "online", "cap", "free", "capacity", "busy", "done")),
                     Map.entry("ae2", List.of("count", "has", "orders", "craft", "poll")),
                     Map.entry("env", List.of("get")),
@@ -80,7 +79,7 @@ final class NanoCompletion {
                     Map.entry("Order", List.of("id", "target", "input", "output")));
     private static final List<String> LIBS =
             List.of("std/net", "std/env", "std/transfer", "std/sequence", "std/pattern_provider",
-                    "std/fs", "std/time", "std/process", "std/device", "std/ae2");
+                    "std/fs", "std/lines", "std/time", "std/process", "std/device", "std/ae2");
     private final LinkedHashMap<String, Def> symbols = new LinkedHashMap<>();
     private final Map<String, List<String>> classes = new HashMap<>();
     private final Map<String, Def> methods = new HashMap<>();
@@ -94,7 +93,7 @@ final class NanoCompletion {
 
     NanoCompletion(String text, int caret) {
         this.text = text;
-        this.caret = caret;
+        this.caret = EditorText.boundary(text, caret, false);
         var m = TOKENS.matcher(text);
         while (m.find()) {
             var token = new Lex(m.group(), m.start(), m.end());
@@ -155,7 +154,7 @@ final class NanoCompletion {
                             "",
                             "",
                             "",
-                            signature + "\n" + doc.substring(0, Math.min(320, doc.length())));
+                            signature + "\n" + EditorText.prefix(doc, 320));
             }
             break;
         }
@@ -176,7 +175,7 @@ final class NanoCompletion {
                         "",
                         signature
                                 + "\nreturn "
-                                + expression.substring(0, Math.min(200, expression.length())));
+                                + EditorText.prefix(expression, 200));
             }
         }
         return new Def("function", "", "", "", signature);
@@ -319,7 +318,7 @@ final class NanoCompletion {
                 type,
                 selector,
                 face,
-                expression.substring(0, Math.min(160, expression.length())));
+                EditorText.prefix(expression, 160));
     }
 
     private int previousToken(int offset) {
@@ -383,8 +382,6 @@ final class NanoCompletion {
         var device = SELECT.matcher(before);
         if (device.find())
             return range(Mode.DEVICE, "", "", device.group(1), "", device.start(1), true);
-        var path = IMPORT.matcher(before);
-        if (path.find()) return range(Mode.PATH, "", "", path.group(1), "", path.start(1), true);
         var access = ACCESS.matcher(before);
         if (access.find()) {
             boolean slot = access.group(1).equals("slot");
@@ -399,12 +396,23 @@ final class NanoCompletion {
                     false);
         }
         int s = caret;
-        while (s > 0 && Character.isJavaIdentifierPart(text.charAt(s - 1))) s--;
+        while (s > 0 && Character.isJavaIdentifierPart(text.codePointBefore(s))) s = text.offsetByCodePoints(s, -1);
         int token = tokens.size() - 1;
         while (token >= 0 && tokens.get(token).start >= caret) token--;
         if (token >= 0 && quoted(t(token)) && tokens.get(token).end >= caret) {
             var literal = tokens.get(token);
             String partial = text.substring(literal.start + 1, caret);
+            if (t(token - 1).equals("import")) {
+                char quote = literal.value.charAt(0);
+                StringBuilder prefix = new StringBuilder();
+                int end = literal.start + 1;
+                while (end < text.length() && text.charAt(end) != quote && text.charAt(end) != '\n') {
+                    if (text.charAt(end) == '\\' && end + 1 < text.length() && text.charAt(end + 1) != '\n') end++;
+                    if (end < caret) prefix.append(text.charAt(end));
+                    end++;
+                }
+                if (caret <= end) return new Context(Mode.PATH, "", "", prefix.toString(), "", literal.start + 1, end);
+            }
             if (partial.indexOf(literal.value.charAt(0)) < 0) {
                 int depth = 0, argument = 0;
                 for (int i = token - 1; i >= 0; i--) {
@@ -479,7 +487,7 @@ final class NanoCompletion {
                 && (string
                         ? text.charAt(end) != text.charAt(start - 1)
                                 && "\n)".indexOf(text.charAt(end)) < 0
-                        : Character.isJavaIdentifierPart(text.charAt(end)))) end++;
+                        : Character.isJavaIdentifierPart(text.codePointAt(end)))) end = text.offsetByCodePoints(end, 1);
         return new Context(mode, selector, face, prefix, resource, start, end);
     }
 

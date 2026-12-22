@@ -19,6 +19,11 @@ public record DhcpPool(int start, int end) {
                     ByteBufCodecs.VAR_INT, DhcpPool::end,
                     DhcpPool::new);
 
+    public static DhcpPool suggested(Ipv4Subnet subnet) {
+        if (subnet.prefix() <= 24) return new DhcpPool(subnet.base() + 100, subnet.base() + 254);
+        return new DhcpPool(subnet.base() + 2, subnet.broadcast() - 1);
+    }
+
     public boolean empty() {
         return start == 0 && end == 0;
     }

@@ -2,39 +2,71 @@
 
 ## 中文
 
-[车间革命](src/main/resources/assets/ifn/ae2guide/_zh_cn/factory/workshops.md)新增车间地板、七种墙体和四种总控。弱电室提供设备面板和三档扩建，最高 96×96×16。合成车间池化分子装配室，模拟车间按 CU 处理合成及经验证的单方块加工。附属可以[注册车间、材料和单方块配方](docs/workshop-api.md)，也可以[提供厂内网络和自定义网线](docs/network-api.md)。LS 新增 `bigint`、`ubigint`、`i128` 和 `u128`，大数量 I/O 分批执行。
+**升级前请备份存档。** 本分支从 0.4.7 建立，仍能读取 LFS1 工厂磁盘。只读浏览保留旧格式。每张盘首次成功写入后升级为 LFS2，可保存空目录和修改时间。只支持 LFS1 的旧版无法再读取该盘。
 
-从 0.4.7 建立独立开发分支，保留现有存档格式。每座成型工厂共用一颗 Loom L100（2 CU/t）和 1 KiB 板载内存，外部算力池按原策略叠加。面板配方增加 AE2 1K 合成存储器，内存插槽配方增加一张 1K 工厂内存卡。已有工厂自动获得板载硬件。
+[车间革命](src/main/resources/assets/ifn/ae2guide/_zh_cn/factory/workshops.md)新增车间地板、七种墙体和四种总控。弱电室提供设备面板和三档扩建，最高 96×96×16。合成车间池化分子装配室。附属可以[注册车间、材料和单方块配方](docs/workshop-api.md)，也可以[提供厂内网络和自定义网线](docs/network-api.md)。
+
+模拟合成和模拟处理车间按批生成一次性任务票。总控根据实际用料和样板生成张量表，显示求解成本、误差和生产用时。每个样板槽可选内置贪心或坐标下降脚本，也可指定自己的 LS 文件，或填 `@ls` 让本厂 root 作业接单。玩家设计的算子组合决定生产用时。相邻两行的目标都是 3 时，联合求解能将 40 刻缩短到 14 刻。求解另耗算力，扣料、产物和容器返还仍按真实配方结算。模拟处理只接受已验证的单方块机器配方。
+
+每座成型工厂共用一颗 Loom L100（2 CU/t）和 1 KiB 板载内存，外部算力池按原策略叠加。面板配方增加 AE2 1K 合成存储器，内存插槽配方增加一张 1K 工厂内存卡。已有工厂自动获得板载硬件。
 
 正常启动需要 FE、有效的 A 盘和至少一张扩展卡。供电不足时停机，缺盘或内存不足时进入最小维护模式。终端和眼镜显示 IFN 错误码。用 `err 1101`、`cpuinfo`、`meminfo` 和 `reboot` 诊断或重试。硬件不足时保留 ME 订单缓冲，独立作业受可用内存限制。
 
-LoomScript 的整数表达式复用 JVM 的原生整数运算，减少临时对象。脚本按可用 CU 分批运行，工厂之间和每座工厂内部各自轮换。新增[性能与回归测试](docs/loom-performance.md)。
+LoomScript 新增 `bigint`、`ubigint`、`i128` 和 `u128`，大数量 I/O 分批执行。整数表达式复用 JVM 的原生整数运算，减少临时对象。脚本按可用 CU 分批运行，工厂之间和每座工厂内部各自轮换。新增[性能与回归测试](docs/loom-performance.md)。
 
 新增实验性 [ComputeProvider 接口](docs/compute-api.md)。附属模组可以通过已获池位的 AE2 节点向算力池提供 CU，同一台设备的每刻额度由所有工厂共享。
 
 成型工厂现在默认启动 LoomOS K0。输入 `kernel` 检查启动状态，`run /os/lib/hello.ls` 直接运行，或用 `lsc /os/lib/hello.ls -o /bin/hello.exl` 编译后输入 `hello`。原生 LS 源码按需编译，每条用户指令消耗 2 CU，EXL 消耗 1 CU。旧版动态脚本可用 `legacy`，已发布的 ME 工序沿用原有订单和缓冲区。详见[工厂使用手册](docs/loomvm/production.md)和[编译器自举记录](docs/loomvm/bootstrap.md)。
 
-九个标准库模块提供设备选择、资源搬运、序列机、AE2 合成、文件、环境变量、时间、进程和网络接口。`run` 也支持游戏内的 JS 和 SFM 子集。MPM 增加模块化路由器、神化刷怪笼、热力和敌对神经网络查询，以及 HTML、本地 Git 历史和单节点文件存储控制器原型。
+ROM 现附带[十一个标准库模块](src/main/resources/assets/ifn/ae2guide/_zh_cn/loom/libraries.md)。新增的 `std/lines` 用于逐行处理 UTF-8 文本，`std/solver` 用于领取车间任务、读取张量和提交解。`run` 也支持游戏内的 JS 和 SFM 子集。MPM 增加模块化路由器、神化刷怪笼、热力和敌对神经网络查询，以及 HTML、本地 Git 历史和单节点文件存储控制器原型。
+
+[LoomShell](src/main/resources/assets/ifn/ae2guide/_zh_cn/loom/os.md) 保留 nano，新增可选的 `vim` 编辑器，支持模式切换、选区、搜索和撤销。用 `tree` 浏览目录，`find` 查找文件，`|` 串联命令，`>` 新建文件，`>>` 追加文本。`.sh` 脚本支持参数、条件分支和退出码。八个 LoomUtils 工具同时提供 EXL 和 LS 源码，可从 `/os/src/loomutils` 复制后自行修改、编译。
+
+工厂文件正文和文本管道统一用 UTF-8，写入时不自动添加 BOM。LS、JS、SFM 和 Shell 脚本兼容开头的 UTF-8 BOM 以及 LF、CRLF 和 CR 换行。nano 和 vim 未改动就保存时保留原文。无效编码会报 `E_ENCODING`，写入失败保留原文件。
 
 用 `service list` 查看服务，用 `service enable` 注册开机脚本。`httpd`、`gitd` 和 `dfsd` 默认关闭，启用后仅在游戏网络内提供只读访问。跨厂请求需要防火墙放行。普通进程在重启后结束，自启脚本从头运行。
 
+DHCP 修改网段前缀或网关后，保留原 IP 的设备也会刷新子网掩码和网关。为 `/25` 到 `/30` 的子网新增地址池时，建议范围会避开网络地址、网关和广播地址。
+
+本分支还移植了 0.4.8 至 0.4.10 的游戏更新。
+
+1. **0.4.8** 重排路由器面板和租约列表，区分「自动领取」与「应用网段」。ME 过载集成工厂控制终端采用 AE2 风格的显示屏，右键打开 ME 存储，蹲下右键进入 LoomShell。左侧按钮可在两者间切换，沿用原有网络权限检查。
+2. **0.4.9** 工程师眼镜从 AE2 线缆部件读取频道占用，修复两台交换机之间的线缆误报零占用的问题。
+3. **0.4.10** 《计算机网络》扩写为十二章、100 页的双语读本。点击目录跳转到各章，点击页标题返回目录。
+
 ## English
 
-[Workshops](src/main/resources/assets/ifn/ae2guide/factory/workshops.md) add a floor, seven wall materials and four controllers. The network room lists devices and expands a factory to 96×96×16. Crafting workshops pool Molecular Assemblers. Simulated workshops spend CU on batches of crafting or verified single-block processing recipes. Add-ons can register [rooms, materials and machine adapters](docs/workshop-api.md) and [factory LAN providers and cables](docs/network-api.md). LS adds `bigint`, `ubigint`, `i128` and `u128` with batched I/O.
+**Back up your world before upgrading.** This branch started from 0.4.7 and can read LFS1 factory disks. Browsing leaves each disk unchanged. The first successful write upgrades that disk to LFS2, which stores empty directories and modification times. Older versions that only support LFS1 cannot read the upgraded disk.
 
-This branch starts from 0.4.7 and preserves the save format. Each formed factory shares one Loom L100 (2 CU/t) and 1 KiB of onboard RAM across its panels. External capacity adds to the board under the existing policy. Each new panel consumes one AE2 1K Crafting Storage and each slot one 1K factory memory card. Existing machines gain the onboard hardware automatically.
+[Workshops](src/main/resources/assets/ifn/ae2guide/factory/workshops.md) add a floor, seven wall materials and four controllers. The network room lists devices and expands a factory to 96×96×16 in three stages. Crafting workshops pool Molecular Assemblers. Add-ons can register [rooms, materials and machine adapters](docs/workshop-api.md) and [factory LAN providers and cables](docs/network-api.md).
+
+Simulated crafting and processing workshops issue a single-use ticket for each batch. The controller builds a tensor from the actual ingredients and patterns and displays solution cost, error and production time. Each pattern slot can run the built-in greedy or coordinate descent script, load your own LS file, or use `@ls` to let a root job in the factory claim tickets. Your choice of operations determines production time. For two adjacent targets of 3, one shared operation cuts production from 40 ticks to 14. Solving takes additional compute. The recipe still determines all inputs, products and returned containers. Simulated processing accepts only verified single-block machine recipes.
+
+Each formed factory shares one Loom L100 (2 CU/t) and 1 KiB of onboard RAM across its panels. External capacity adds to the board under the existing policy. Each new panel consumes one AE2 1K Crafting Storage and each slot one 1K factory memory card. Existing machines gain the onboard hardware automatically.
 
 Boot requires FE, a valid disk in A and at least one expansion card. Loss of power halts the system. Missing boot media or insufficient RAM triggers minimal maintenance mode. Check IFN codes on the terminal or goggles. Use `err 1101`, `cpuinfo`, `meminfo` and `reboot` for diagnosis. ME orders retain their buffers while waiting for hardware. Standalone jobs must still fit in available memory.
 
-LoomScript uses primitive integer arithmetic for eligible expressions and requests bounded CPU slices. Scheduling rotates across factories and locally between jobs. See [performance and regression tests](docs/loom-performance.md).
+LoomScript adds `bigint`, `ubigint`, `i128` and `u128` with batched I/O. It uses primitive integer arithmetic for eligible expressions and requests bounded CPU slices. Scheduling rotates across factories and locally between jobs. See [performance and regression tests](docs/loom-performance.md).
 
 The experimental [ComputeProvider API](docs/compute-api.md) lets add-ons supply CU through AE2 nodes admitted to the pool. All factories share each device’s per-tick budget.
 
 Formed factories now boot LoomOS K0. Check the boot state with `kernel`. Run `run /os/lib/hello.ls` or compile it with `lsc /os/lib/hello.ls -o /bin/hello.exl` and then type `hello`. Native LS compiles statements on demand at 2 CU per user instruction. EXL costs 1 CU per user instruction. Use `legacy` for older dynamic scripts. Published ME workflows retain their order and buffer handling. See the [factory guide](docs/loomvm/production.md) and [compiler bootstrap results](docs/loomvm/bootstrap.md).
 
-Nine standard modules cover devices, transfers, sequence machines, AE2 crafting, files, environment variables, time, processes and networking. `run` also accepts the in-game JS and SFM subsets. MPM adds queries for Modular Routers, Apothic Spawners, Thermal and Hostile Neural Networks, plus HTML, local Git history and a single-node file storage controller prototype.
+The ROM now includes [eleven standard modules](src/main/resources/assets/ifn/ae2guide/loom/libraries.md). The new `std/lines` processes UTF-8 text line by line. Use `std/solver` to claim workshop tickets, read tensors and submit solutions. `run` also accepts the in-game JS and SFM subsets. MPM adds queries for Modular Routers, Apothic Spawners, Thermal and Hostile Neural Networks, plus HTML, local Git history and a single-node file storage controller prototype.
+
+[LoomShell](src/main/resources/assets/ifn/ae2guide/loom/os.md) adds an optional `vim` editor alongside nano, with modes, visual selections, search and undo. Browse directories with `tree`, locate files with `find`, connect commands with `|`, create files with `>` and append with `>>`. Shell scripts (`.sh`) support arguments, conditionals and exit codes. All eight LoomUtils tools ship as EXL programs with LS source in `/os/src/loomutils`. Copy the source to edit and recompile your own versions.
+
+Factory files and text pipelines use UTF-8. Writes do not add a BOM. LS, JS, SFM and shell scripts accept a leading UTF-8 BOM and LF, CRLF or CR line endings. Saving without edits in nano or vim preserves the original text. Invalid encoding raises `E_ENCODING` and a failed write leaves the original file intact.
 
 Use `service list` to inspect services and `service enable` to register startup scripts. The read-only `httpd`, `gitd` and `dfsd` services default to off and operate only inside the game. Requests from other factories require a firewall rule. Rebooting ends ordinary processes and restarts enabled scripts from the beginning.
+
+DHCP now refreshes the subnet mask and gateway on devices that keep their IP address after a configuration change. Suggested address pools for `/25` through `/30` subnets exclude the network, gateway and broadcast addresses.
+
+This branch also includes gameplay updates from 0.4.8 through 0.4.10.
+
+1. **0.4.8** The router screen rearranges the lease list and distinguishes **Auto subnet** from **Apply subnet**. The Overloaded ME Integrated Factory Control Terminal now has an AE2-style display. Right-click for ME storage or sneak and right-click for LoomShell. The left toolbar button switches between them under the existing network permissions.
+2. **0.4.9** The Network Engineer’s Goggles read channel usage from the AE2 cable part. Cables between switches now show their actual usage.
+3. **0.4.10** Computer Networks now spans twelve chapters and 100 pages in English and Chinese. Click a contents entry to jump to a chapter or a page heading to return.
 
 # IFN 0.4.7 · 泛洪攻击 / Flood Attack
 

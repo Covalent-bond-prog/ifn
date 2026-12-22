@@ -79,7 +79,9 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
-if (providers.gradleProperty('loomGameTest').isPresent()) {
+def clientTest = providers.gradleProperty('loomClientTest').isPresent()
+def productionTest = clientTest || providers.gradleProperty('loomGameTest').isPresent()
+if (productionTest) {
     sourceSets.create('loomGameTest') {
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
@@ -181,9 +183,34 @@ def checkLoomBootstrap = tasks.register('checkLoomBootstrap', JavaExec) {
     classpath = sourceSets.loomGuest.runtimeClasspath
     mainClass = 'LoomBootstrap'
     inputs.dir('src/main/resources/data/ifn/loomos/rom/os/lib/std')
+    inputs.dir(loomToolchain)
+    inputs.file(guestDisk.map { it.file('os/kernel.lvm') })
+    outputs.dir(loomBootstrap)
+    outputs.upToDateWhen { !providers.gradleProperty('loomCompile').isPresent() }
     args guestDisk.get().asFile, loomToolchain.asFile, loomBootstrap.get().asFile
     def program = providers.gradleProperty('loomCompile')
-    if (program.isPresent()) args layout.projectDirectory.file(program.get()).asFile
+    if (program.isPresent()) {
+        def source = layout.projectDirectory.file(program.get())
+        inputs.file(source)
+        args source.asFile
+    }
+}
+def loomUtils = ['head', 'tail', 'wc', 'tree', 'cat', 'uniq', 'sort', 'grep']
+def utilsSource = layout.projectDirectory.dir('src/main/resources/data/ifn/loomos/rom/os/src/loomutils')
+def utilsOutput = layout.buildDirectory.dir('loomvm-utils')
+def assembleLoomUtils = tasks.register('assembleLoomUtils', JavaExec) {
+    dependsOn checkLoomBootstrap
+    classpath = sourceSets.loomGuest.runtimeClasspath
+    mainClass = 'LoomBootstrap'
+    def compiler = loomBootstrap.get().file('lsc-3.exl')
+    inputs.file(compiler)
+    inputs.file(guestDisk.map { it.file('os/kernel.lvm') })
+    inputs.dir(utilsSource)
+    inputs.dir('src/main/resources/data/ifn/loomos/rom/os/lib/std')
+    inputs.dir(loomToolchain)
+    outputs.dir(utilsOutput)
+    args '--utils', guestDisk.get().asFile, loomToolchain.asFile, utilsOutput.get().asFile, compiler.asFile, utilsSource.asFile
+    args loomUtils
 }
 def checkLoomBootstrapParity = tasks.register('checkLoomBootstrapParity', JavaExec) {
     dependsOn 'loomParityClasses', checkLoomBootstrap
@@ -215,19 +242,22 @@ def vmSources = { String taskName, String namespace, boolean lab ->
 }
 sourceSets.main.java.srcDir vmSources('prepareLoomRuntime', 'k0', false)
 tasks.named('processResources') {
-    dependsOn assembleLoomKernel
+    dependsOn assembleLoomKernel, assembleLoomUtils
+    into('data/ifn/loomos/rom/os/bin') {
+        from(utilsOutput) { include loomUtils.collect { it + '.exl' } }
+    }
     into('loom-k0') {
         from(guestDisk) { include 'os/kernel.lvm' }
         from('experiments/loomvm') { include 'stdlib/*.asm' }
     }
 }
-if (providers.gradleProperty('loomGuestGameTest').isPresent()) {
+if (clientTest || providers.gradleProperty('loomGuestGameTest').isPresent()) {
     def guestTestSources = vmSources('prepareLoomGuestGameSources', 'guesttest', true)
     sourceSets.create('loomGuestGameTest') {
         java.srcDir guestTestSources
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
-        if (providers.gradleProperty('loomGameTest').isPresent()) {
+        if (productionTest) {
             compileClasspath += sourceSets.loomGameTest.output
             runtimeClasspath += sourceSets.loomGameTest.output
         } else {
@@ -260,6 +290,55 @@ if (providers.gradleProperty('loomGuestGameTest').isPresent()) {
     }
 }
 
+if (clientTest) {
+    def clientDir = layout.buildDirectory.dir('loom-client-test')
+    def world = 'IFN-' + UUID.randomUUID().toString()
+    sourceSets.loomGuestGameTest.java.srcDir 'src/loomClientTest/java'
+    neoForge.runs.create('loomClient') {
+        client()
+        sourceSet = sourceSets.loomGuestGameTest
+        gameDirectory = clientDir
+        systemProperty 'neoforge.enableGameTest', 'true'
+        systemProperty 'neoforge.enabledGameTestNamespaces', 'ifn'
+        systemProperty 'ifn.testWorld', world
+        programArguments.addAll('--quickPlaySingleplayer',world,'--width','1280','--height','800')
+    }
+    tasks.named('runLoomClient') {
+        dependsOn tasks.named('jar')
+        doFirst {
+            def archive = tasks.named('jar').get().archiveFile.get().asFile
+            def folders = jvmArgumentProviders.find { p -> p.asArguments().any { it.startsWith('-Dfml.modFolders=') } }
+            if (folders == null) throw new GradleException('Missing NeoForge mod folders for client acceptance')
+            def testing = sourceSets.loomGameTest.output.files + sourceSets.loomGuestGameTest.output.files
+            def entries = ([archive] + testing.findAll { it.exists() }).collect { mod_id + '%%' + it.absolutePath }
+            jvmArgumentProviders.remove(folders)
+            systemProperty 'fml.modFolders',entries.join(File.pathSeparator)
+            logger.lifecycle('IFN_CLIENT_ARTIFACT ' + archive.name + ' + isolated GameTest classes')
+            def seed = layout.buildDirectory.file('loom-test-world/world/level.dat').get().asFile
+            if (!seed.isFile()) throw new GradleException('Run runLoomServer to create the empty test world metadata first')
+            def dir = clientDir.get().asFile
+            def dest = new File(dir, 'saves/' + world)
+            dest.mkdirs()
+            new File(dest, 'level.dat').bytes = seed.bytes
+            def options = new File(dir,'options.txt')
+            if (!options.exists()) options.setText('''version:3955
+lang:zh_cn
+tutorialStep:none
+guiScale:2
+pauseOnLostFocus:false
+renderDistance:5
+simulationDistance:5
+maxFps:60
+onboardAccessibility:false
+''', 'UTF-8')
+        }
+        doLast {
+            if (!new File(clientDir.get().asFile,'saves/' + world + '/ifn-passed.txt').isFile())
+                throw new GradleException('Incomplete IFN client acceptance run. See IFN_CLIENT_FAILED in the game log.')
+        }
+    }
+}
+
 var checkNanoCompletion = tasks.register('checkNanoCompletion', JavaExec) {
     dependsOn loomChecksClasses
     classpath = sourceSets.loomChecks.runtimeClasspath + sourceSets.main.compileClasspath
@@ -274,6 +353,18 @@ var checkLoomOrderQuantities = tasks.register('checkLoomOrderQuantities', JavaEx
     mainClass = 'com.covalent.ifn.loom.LoomOrderQuantityChecks'
 }
 tasks.named('check') { dependsOn checkLoomOrderQuantities }
+
+def loomCheckEncoding = providers.gradleProperty('loomCheckEncoding')
+if (loomCheckEncoding.isPresent()) {
+    [checkLoomKernel, checkLoomScript, checkNanoCompletion, checkLoomOrderQuantities].each { task ->
+        task.configure { defaultCharacterEncoding = loomCheckEncoding.get() }
+    }
+}
+tasks.register('checkLoomText') {
+    group = 'verification'
+    description = 'Check LoomOS text I/O, language runtimes and editors under the selected JVM charset.'
+    dependsOn checkLoomKernel, checkLoomScript, checkNanoCompletion, checkLoomOrderQuantities
+}
 
 var checkBundledLanguages = tasks.register('checkBundledLanguages') {
     dependsOn jar
@@ -319,22 +410,37 @@ var checkBundledKernel = tasks.register('checkBundledKernel') {
             def prefix = 'com/covalent/ifn/loom/k0/'
             def entries = zip.entries()*.name as Set
             def needed = ['loom-k0/os/kernel.lvm']
-            ['Machine','FactoryKernel','Cpu','LoomCompiler','GuestJs','GuestSfm','ProcessFiles'].each {
+            ['Machine','FactoryKernel','Cpu','LoomCompiler','GuestJs','GuestSfm','ProcessFiles','ProcessPipe','ShellProgram','ShellRunner'].each {
                 needed.add(prefix + it + '.class')
             }
             ['strings','memory','collections','codec'].each { needed.add('loom-k0/stdlib/' + it + '.asm') }
-            ['env','time','process','fs','net','ae2','device','transfer','sequence'].each {
+            ['env','time','process','fs','lines','net','ae2','device','transfer','sequence','solver'].each {
                 needed.add('data/ifn/loomos/rom/os/lib/std/' + it + '.ls')
             }
+            def rom = 'data/ifn/loomos/rom/os/'
+            needed.addAll([rom + 'lib/tools.sh', rom + 'lib/greedy.ls', rom + 'lib/descent.ls',
+                    'com/covalent/ifn/loom/LoomEncoding.class',
+                    'com/covalent/ifn/loom/LoomPrograms.class', 'com/covalent/ifn/client/EditorText.class'])
+            def tools = loomUtils.collect { rom + 'bin/' + it + '.exl' }
+            needed.addAll(tools)
+            needed.addAll(loomUtils.collect { rom + 'src/loomutils/' + it + '.ls' })
             def missing = needed.findAll { !entries.contains(it) || zip.getEntry(it).size <= 0 }
             if (missing) throw new GradleException('Missing K0 runtime files ' + missing)
+            def manifest = zip.getEntry('data/ifn/loomos/rom/manifest.json')
+            if (manifest == null) throw new GradleException('Missing LoomOS ROM manifest')
+            def files = zip.getInputStream(manifest).withCloseable { stream ->
+                new groovy.json.JsonSlurper().parseText(stream.getText('UTF-8')).files
+            }
+            ['/os/lib/std/solver.ls', '/os/lib/greedy.ls', '/os/lib/descent.ls'].each { path ->
+                if (files.count(path) != 1) throw new GradleException("Expected one ROM entry for $path")
+            }
             def forbidden = entries.findAll { name ->
-                name.endsWith('.exl') || name.contains('/guesttest/') || name.endsWith('/loom_lab.nbt') ||
+                (name.endsWith('.exl') && !tools.contains(name)) || name.contains('/guesttest/') || name.endsWith('/loom_lab.nbt') ||
                     (name.startsWith(prefix) && name.endsWith('.class') && (name.contains('Checks') ||
                         name.substring(prefix.length()).split(/[$.]/)[0] in ['ToolchainMachine','LoomGuest','Main','GuestTerminal','LoomBootstrap']))
             }
             if (forbidden) throw new GradleException('Development files in the production JAR ' + forbidden)
-            logger.lifecycle('Verified K0 runtime, kernel image and nine factory libraries in the JAR')
+            logger.lifecycle('Verified K0 runtime, kernel image, LoomUtils sources and EXLs, eleven standard libraries, and both solver examples in the JAR')
         }
     }
 }

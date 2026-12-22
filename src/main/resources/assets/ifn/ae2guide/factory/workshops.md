@@ -50,12 +50,77 @@ Use shielded walls outside and soundproof walls inside. Place one controller aga
 
 Both rooms need a working network room in the same factory. Place one controller against the inner wall of each room.
 
-- For crafting, build reinforced outer walls and shielded inner walls. Insert up to nine crafting patterns.
+- For crafting, build reinforced outer walls and shielded inner walls. Insert up to nine crafting patterns. Disable fluid substitution for recipes with fluid alternatives. Simulated workshops accept item inputs only.
 - For processing, build reinforced, soundproof and shielded walls from outside to inside. Put a machine item in the first slot and up to eight processing patterns in the others. The machine stays in its slot. Supported machines include furnaces, blast furnaces, smokers, stonecutters, AE2 Inscribers, single-block IFN sequence machines and single-block machines with an adapter. List reusable presses in the outputs too. Unknown machines, fluid processing patterns and mismatched recipes will not publish.
 
-Click the algorithm button to cycle through 1, 2, 4 or 8 bits per CU. A batch can run up to two raised to the power of available CU times bits per CU, minus one. With 2 CU, the 1-bit setting allows 3 runs and the 4-bit setting allows 255. The theoretical limit per simulated workshop is 18,446,744,073,709,551,615 runs per tick across multiple crafting CPUs. Individual jobs still depend on AE2's quantity limits, ingredients, power, CPU capacity and storage space.
+### Run a batch and compare solvers
 
-Simulation can also accelerate matching patterns published elsewhere on the same ME network. The router holds the products and returned containers until the original network accepts them. Breaking the router puts undelivered products in order recovery cells.
+1. Right-click the controller. Use the upper arrows to select an installed pattern. Only patterns in this controller can run here. The lower arrows page through the tensor. Hover over a row to see its full text. Before your first order, the table previews ingredients, products and returned containers for one run.
+2. Leave the solver set to `/os/lib/greedy.ls` and place an order at an ME terminal. Once the crafting CPU selects the actual ingredients and batch size, the workshop issues one ticket for that batch. The table now shows the targets to fit. Rows marked `!` require an exact match. Examples include items with data components, ingredients that leave containers and reusable presses.
+3. Hover over the status or **Log & gain** to see the ticket ID, batch size and results. Compare the baseline cost `base` with your solution's `cost`. The total absolute error is `L1`. Production takes `ticks` game ticks against a baseline of 40. Waiting for compute and solving take additional time.
+4. Enter `/os/lib/descent.ls` in the solver field. Click **Apply** or press Enter. Repeat the order and compare times for equal batch sizes. Each slot stores its own path. Press Esc to discard edits. Clear the field and apply to restore the default.
+
+The default script fills each row with as many 7-unit operations as it can, then uses 4s and 1s for the remainder. The second script also tries other combinations and shared operations across neighboring rows. Run `cat /os/lib/std/solver.ls` in [LoomShell](../loom/os.md) to read both algorithms.
+
+### How a solution earns a speedup
+
+For each ingredient, the workshop selects the first pattern published by any workshop in the same factory that lists this ingredient as its primary output. It expands one level, rounding up the number of runs needed for the whole batch. It skips that branch if the current recipe returns the ingredient or the upstream recipe consumes the ingredient or any output of the current recipe. Identical materials share a row. The workshop also skips a branch if it would take the ticket past 81 rows or any quantity past the unsigned 128-bit limit. Upstream quantities affect the score only. The workshop never charges for those ingredients twice.
+
+Divide each quantity by the shared `scale` and round up to get a target between 1 and 1,000,000. **The solution changes production time only.** The workshop still consumes all ingredients and delivers the recipe's products and returned containers. Overshooting a target gives no extra items.
+
+The solver script produces four integer weights per row in order. Each weight is the number of times to use that operation, from 0 to 1,000,000. Join all weights with commas and no spaces. The last row's fourth weight must be zero.
+
+| Position | Effect per use | Cost |
+| --- | --- | --- |
+| 1 | Add 1 to this row | 8 |
+| 2 | Add 4 to this row | 15 |
+| 3 | Add 7 to this row | 23 |
+| 4 | Add 3 each to this row and the next | 16 |
+
+For a single target of 32, `32,0,0,0` costs 256. With `0,1,4,0`, one 4 and four 7s give exactly 32 at a cost of 107. Production takes 17 ticks instead of 40. For two targets of 3, the default solver works row by row and production takes 40 ticks. Switch to `/os/lib/descent.ls` to get `0,0,0,1,0,0,0,0`. One shared operation covers both rows, reducing production to 14 ticks.
+
+The baseline cost is eight times the sum of all targets. Add up the absolute errors for each row to get `L1`. Errors on different rows cannot cancel out. The solution costs the sum of operation costs plus `12 × L1`. Round `40 × solution cost ÷ baseline cost` up to get the production time in ticks.
+
+- A mismatch on any `!` row or a total error above 20% of the target sum rejects the solution.
+- Above 5% and up to 20% error, production takes at least 30 ticks. At 5% or less, the regular formula applies.
+
+### Solve tickets with LoomScript
+
+Use `nano /home/mine.ls` in LoomShell to save this script. Set the slot's solver path to `/home/mine.ls`. The workshop starts an isolated LS job for each batch. Replace `solver.greedy(t)` with your own algorithm as you experiment.
+
+~~~ls
+import "std/solver" as solver;
+let t = solver.next();
+if (t == "") { return 0; }
+let answer = solver.greedy(t);
+solver.commit(t, answer);
+return 0;
+~~~
+
+Custom paths must start with `/home/`, end in `.ls` and fit within 120 characters. An automatic job loads only the selected script and `std/solver`. It can read its ticket but cannot interact with the world. A ticket with `k` rows prepays `32 + 4 × k` CU at 4,096 steps per CU. This payment can span several ticks. The job has 64 KiB of memory. Submit once. A return value of `QUEUED` means the workshop will check the solution. A failed job or rejected solution uses baseline speed.
+
+To handle tickets from a regular LS job, set the slot to `@ls`. Save the example below as `/home/manual.ls`, place an order and enter `run /home/manual.ls` as root in this factory. Regular jobs use the factory’s compute and memory. If tickets expire, check `compute` and `meminfo`, then try a compute pool or a shorter program. This example takes one ticket. An empty string from `next()` means no ticket is available.
+
+~~~ls
+import "std/solver" as solver;
+let t = solver.next();
+if (t == "") { return 0; }
+let answer = solver.coordinateDescent(t);
+print solver.commit(t, answer);
+print solver.read(t, "status");
+print solver.read(t, "detail");
+return 0;
+~~~
+
+`solver.size(t)` returns the row count. `solver.target(t,i)` returns the numeric target at zero-based index `i`. `solver.read(t,key)` returns text. Read `item0`, `qty0`, `target0` and `hard0` for the first row's item, raw quantity, scaled target and exact-match flag. Read `batch`, `scale`, `baselineSteps` and `deadline` for the actual operation count, scale, baseline cost and expiration tick. Read `detail` for the ticket ID, diagnostics and, once graded, cost and production time.
+
+Manual submission returns `OK` or an `ERR_*` code. For `ERR_FIT`, check the total error. For `ERR_CONSERVATION_VIOLATION`, check the exact-match rows. For `ERR_TOPOLOGY`, remove the last row's link to the next row. The same job can correct a rejected solution before the deadline. A different process receives `ERR_OWNER` on submission. A changed order invalidates the ticket and returns `ERR_STALE`. A ticket is bound to the actual ingredients, pattern, processing machine, order and batch size. It accepts one successful submission. If an active order goes 1,200 ticks from ticket issue without an accepted solution, the controller reports `ERR_EXPIRED` and runs the batch at baseline speed.
+
+### Batch size and delivery
+
+Production also consumes compute. The first CU covers up to 32 operations per batch. Each additional CU doubles the limit. Furnaces, blast furnaces, smokers and stonecutters count one operation per input item. A furnace pattern with 64 sand takes 64 operations. Other machines default to one operation per pattern execution.
+
+Each simulated workshop can run up to 18,446,744,073,709,551,615 operations per tick across all crafting CPUs. Individual jobs still depend on AE2's quantity limits, ingredients, power, CPU capacity and storage space. The factory router holds products and returned containers until the original network accepts them. Breaking the router puts undelivered items in order recovery cells.
 
 ## Recipes
 

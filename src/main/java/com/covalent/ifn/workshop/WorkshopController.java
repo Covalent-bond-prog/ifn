@@ -9,6 +9,8 @@ import com.covalent.ifn.block.FactoryControllerPanelBlockEntity;
 import com.covalent.ifn.registry.IfnBlockEntities;
 import com.covalent.ifn.registry.IfnItems;
 import java.math.BigInteger;
+import java.util.Arrays;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -22,7 +24,11 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
     private final AppEngInternalInventory slots;
     private BlockPos owner;
     private int clientCards;
-    private int bits = 1;
+    public static final int MAX_LENGTH = 120;
+    private static final String DEFAULT_SOLVER = "/os/lib/greedy.ls";
+    private final String[] sources = new String[9];
+    private final long[] revisions = new long[9];
+    private final Inspection[] observations = new Inspection[9];
     private long tick = Long.MIN_VALUE;
     private BigInteger spent = BigInteger.ZERO;
     private BigInteger lastBatch = BigInteger.ZERO;
@@ -64,6 +70,15 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
     @Override public void onChangeInventory(AppEngInternalInventory inv, int slot) {
         if (level != null && !level.isClientSide) {
             if (kind() == Kind.NETWORK) markForUpdate();
+            if (kind() != Kind.NETWORK) {
+                if (slot < 0 || kind() == Kind.PROCESSING && slot == 0) {
+                    Arrays.fill(observations, null);
+                    for (int i = 0; i < revisions.length; i++) revisions[i]++;
+                } else {
+                    observations[slot] = null;
+                    revisions[slot]++;
+                }
+            }
             setChanged();
         }
     }
@@ -77,11 +92,53 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
         clientCards = buf.readUnsignedByte();
         return changed || before != clientCards;
     }
-    public int bits() { return bits; }
-    public void tune() {
-        if (!kind().simulated()) return;
-        bits = bits == 8 ? 1 : bits * 2;
-        setChanged();
+    private boolean operatorSlot(int slot) {
+        return kind().simulated() && slot >= (kind() == Kind.PROCESSING ? 1 : 0) && slot < slots.size();
+    }
+    public static boolean accepted(String path) {
+        if (path == null || path.length() > MAX_LENGTH) return false;
+        if (path.isBlank() || path.equals("@ls") || path.equals(DEFAULT_SOLVER) || path.equals("/os/lib/descent.ls")) return true;
+        if (!path.startsWith("/home/") || !path.endsWith(".ls")) return false;
+        try { com.covalent.ifn.loom.LoomVolume.path(path); return true; }
+        catch (java.io.IOException invalid) { return false; }
+    }
+    public String operator(int slot) {
+        if (!operatorSlot(slot)) return "";
+        return sources[slot] == null ? DEFAULT_SOLVER : sources[slot];
+    }
+    long revision(int slot) { return revisions[slot]; }
+    public boolean setOperator(int slot, String source) {
+        if (!operatorSlot(slot) || !accepted(source) || level != null && level.isClientSide) return false;
+        String path = source.isBlank() ? DEFAULT_SOLVER : source;
+        if (!operator(slot).equals(path)) {
+            install(slot, path);
+            setChanged();
+        }
+        return true;
+    }
+    private void install(int slot, String path) {
+        sources[slot] = path.isBlank() ? null : path;
+        revisions[slot]++;
+        observations[slot] = null;
+    }
+    public record Inspection(List<String> rows, String status, String detail) {}
+    void observe(int slot, List<String> rows, String status, String detail) {
+        observations[slot] = new Inspection(rows, status, detail);
+    }
+    public Inspection inspect(int slot) {
+        if (!operatorSlot(slot) || slots.getStackInSlot(slot).isEmpty()) return new Inspection(List.of(), "empty", "");
+        if (observations[slot] != null) return observations[slot];
+        try {
+            var pattern = WorkshopRecipe.decode(this, slots.getStackInSlot(slot));
+            var recipe = pattern == null ? null : WorkshopRecipe.preview(pattern, level);
+            if (recipe != null) {
+                var rows = new java.util.ArrayList<String>();
+                recipe.inputs().forEach((k,n) -> rows.add("x" + rows.size() + " " + k.getId() + " ×" + n));
+                recipe.outputs().forEach((k,n) -> rows.add("out " + k.getId() + " ×" + n));
+                return new Inspection(List.copyOf(rows), "ready", operator(slot));
+            }
+        } catch (RuntimeException invalid) {}
+        return new Inspection(List.of(), "recipe", "");
     }
     public void published(int count) { published = count; }
     public int published() { return published; }
@@ -97,10 +154,21 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
     }
     @Override public void saveAdditional(CompoundTag tag, HolderLookup.Provider registry) {
         super.saveAdditional(tag, registry);
-        tag.putInt("bits", bits);
+        if (kind().simulated()) {
+            var programs = new CompoundTag();
+            for (int i = 0; i < slots.size(); i++)
+                if (sources[i] != null) programs.putString(Integer.toString(i), sources[i]);
+            tag.put("solvers", programs);
+        }
     }
     @Override public void loadTag(CompoundTag tag, HolderLookup.Provider registry) {
         super.loadTag(tag, registry);
-        bits = switch (tag.getInt("bits")) { case 2,4,8 -> tag.getInt("bits"); default -> 1; };
+        if (kind().simulated()) {
+            var programs = tag.getCompound("solvers");
+            for (int i = 0; i < slots.size(); i++) if (operatorSlot(i)) {
+                String source = programs.getString(Integer.toString(i));
+                install(i, accepted(source) ? source : "");
+            }
+        }
     }
 }

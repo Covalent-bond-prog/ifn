@@ -11,6 +11,7 @@ public final class GuestTerminal {
     private static final int DISCONNECT = 216;
     private final Machine machine;
     private final int grant, maxTicks, maxOutput;
+    private boolean afterCarriageReturn;
     int ticks, cpu, devices;
 
     GuestTerminal(GuestDisk disk, int grant) {
@@ -51,8 +52,13 @@ public final class GuestTerminal {
                 throw new IllegalStateException("K0 stopped at PC " + machine.kernel.pc);
             while (!machine.log.isEmpty()) {
                 String text = new String(machine.log.removeFirst(), StandardCharsets.UTF_8);
-                text.codePoints().forEach(c -> output.appendCodePoint(
-                        Character.isISOControl(c) && c != '\n' && c != '\t' ? 0xfffd : c));
+                text.codePoints().forEach(c -> {
+                    if (c == '\r') output.append('\n');
+                    else if (c == '\n') {
+                        if (!afterCarriageReturn) output.append('\n');
+                    } else output.appendCodePoint(Character.isISOControl(c) && c != '\t' ? 0xfffd : c);
+                    afterCarriageReturn = c == '\r';
+                });
                 if (output.length() > maxOutput) throw new IllegalStateException("Terminal output limit");
             }
             if (machine.frameEnded || (machine.sleep && machine.pending() == 0 && machine.irq == 0))
@@ -78,6 +84,8 @@ public final class GuestTerminal {
         boolean cr = false;
         output.print(boot());
         output.flush();
+        reader.mark(3);
+        if (reader.read() != 0xef || reader.read() != 0xbb || reader.read() != 0xbf) reader.reset();
         while (LoomGuest.word(machine, DISCONNECT) == 0) {
             int b = reader.read();
             if (b < 0 && size == 0) break;

@@ -47,6 +47,13 @@ public final class LoomScriptChecks implements LoomScript.Runtime {
 
     public static void main(String[] args) throws Exception {
         var checks = new LoomScriptChecks();
+        checks.expect("\uFEFFconst label = \"工厂🧶\uFEFF\";\r\nprint label;\rprint 42;", "工厂🧶\uFEFF", "42");
+        try {
+            new LoomScript("\uFEFFprint 1;\r\nprint 2;\rlet = 3;");
+            throw new AssertionError("Accepted malformed LoomScript");
+        } catch (LoomScript.Fault expected) {
+            if (!expected.getMessage().startsWith("LoomScript line 3 ")) throw expected;
+        }
         checks.expect("""
                 const max: u128 = 340282366920938463463374607431768211455;
                 const extra = io.ubigint(max) + 1;

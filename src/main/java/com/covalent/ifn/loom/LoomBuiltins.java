@@ -19,7 +19,7 @@ public final class LoomBuiltins {
 
     public void log(String message) {
         if (log.size() == 32) log.removeFirst();
-        log.addLast(message.length() > 256 ? message.substring(0,256) : message);
+        log.addLast(LoomEncoding.prefix(message, 256));
     }
 
     public record Call(String name, List<String> args) {

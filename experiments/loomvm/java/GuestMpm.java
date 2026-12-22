@@ -180,7 +180,9 @@ final class GuestMpm {
 
     Call shell(byte[] request) {
         if (request.length < 2 || request[request.length - 1] != 0) return null;
-        String line = new String(request, 0, request.length - 1, UTF_8);
+        String line;
+        try { line = UTF_8.newDecoder().decode(ByteBuffer.wrap(request, 0, request.length - 1)).toString(); }
+        catch (java.nio.charset.CharacterCodingException invalid) { return error("E_ENCODING"); }
         int split = line.indexOf(' ');
         String key = split < 0 ? line : line.substring(0, split);
         try {
@@ -188,13 +190,8 @@ final class GuestMpm {
             if (key.startsWith(BIN)) key = key.substring(BIN.length());
             key = expand(key);
             if (!key.equals("mpm") && !key.equals("env") && !functions.containsKey(key)) return null;
-            var words = new ArrayList<>(MpmCatalog.arguments(split < 0 ? "" : line.substring(split + 1)));
-            for (int i = 0; i < words.size(); i++) {
-                String word = words.get(i);
-                if (word.startsWith("$") && word.substring(1).matches("[A-Z][A-Z0-9_]*"))
-                    words.set(i, variable(word.substring(1)));
-            }
-            var args = List.copyOf(words);
+            String raw = split < 0 ? "" : line.substring(split + 1);
+            var args = MpmCatalog.arguments(MpmCatalog.expand(raw, this::variable, true));
             if (key.equals("mpm")) return new Call(4, disk -> manage(args));
             if (key.equals("env")) return new Call(4, disk -> {
                 if (args.size() == 2 && args.getFirst().equals("get")) return variable(args.get(1));

@@ -6,6 +6,8 @@ import appeng.client.gui.style.PaletteColor;
 import appeng.client.gui.style.ScreenStyle;
 import appeng.client.gui.widgets.AETextField;
 import appeng.client.gui.widgets.IconButton;
+import com.covalent.ifn.block.DhcpBlockEntity;
+import com.covalent.ifn.factory.FactoryNumbers;
 import com.covalent.ifn.item.NetworkToolItem;
 import com.covalent.ifn.menu.DhcpMenu;
 import com.covalent.ifn.net.AskDhcpPayload;
@@ -15,6 +17,7 @@ import com.covalent.ifn.net.DhcpConfigPayload;
 import com.covalent.ifn.net.DhcpPool;
 import com.covalent.ifn.net.DhcpLeases;
 import com.covalent.ifn.net.DhcpReservation;
+import com.covalent.ifn.net.Ipv4Subnet;
 import com.covalent.ifn.net.SetDhcpPayload;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -173,9 +176,10 @@ public class DhcpScreen extends AEBaseScreen<DhcpMenu> {
         List<String[]> list = rows.get(page);
         if (!received) { showNotice(Component.translatable("gui.ifn.dhcp.loading").getString(), false); return; }
         if (page == Page.POOL && list.isEmpty() && !subnet.isEmpty()) {
-            int base = DeviceAddress.parse(subnet.split("/")[0]);
-            int start = getMenu().getHost() instanceof com.covalent.ifn.block.DhcpBlockEntity server && server.isFactoryModule() ? 7 : 100;
-            list.add(new String[]{DeviceAddress.text(base | start), DeviceAddress.text(base | 254)});
+            var pool = getMenu().getHost() instanceof DhcpBlockEntity server && server.isFactoryModule()
+                    ? new DhcpPool(FactoryNumbers.POOL_START, FactoryNumbers.POOL_END)
+                    : DhcpPool.suggested(Ipv4Subnet.parse(subnet, DeviceAddress.DEFAULT_PREFIX));
+            list.add(new String[]{DeviceAddress.text(pool.start()), DeviceAddress.text(pool.end())});
         } else if (page == Page.RESERVE) {
             var addresses = NetworkToolItem.savedMacs(inventory);
             list.add(new String[]{"", addresses.isEmpty() ? "" : addresses.getFirst()});

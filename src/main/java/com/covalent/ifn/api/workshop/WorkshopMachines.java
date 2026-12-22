@@ -49,6 +49,14 @@ public final class WorkshopMachines {
         }
         return false;
     }
+    public static long operationsPerPattern(ItemStack stack, Map<? extends appeng.api.stacks.AEKey,Long> verifiedInputs) {
+        if (!(stack.getItem() instanceof BlockItem item)) return 1;
+        var block = item.getBlock();
+        if (ADAPTERS.containsKey(block)) return 1;
+        if (block == Blocks.FURNACE || block == Blocks.SMOKER || block == Blocks.BLAST_FURNACE || block == Blocks.STONECUTTER)
+            return verifiedInputs.values().iterator().next();
+        return 1;
+    }
     private static <T extends Recipe<SingleRecipeInput>> boolean match(Level level, RecipeType<T> type,
             SingleRecipeInput single, long count, Map<AEItemKey,Long> outputs) {
         return level.getRecipeManager().getRecipeFor(type, single, level)

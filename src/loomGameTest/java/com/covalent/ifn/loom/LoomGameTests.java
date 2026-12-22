@@ -100,12 +100,22 @@ public final class LoomGameTests {
                 times.length, times[times.length/2]/1e6, times[times.length*95/100-1]/1e6, times[times.length-1]/1e6, jobs[jobs.length*95/100-1]/1e6);
     }
 
+    @GameTest(template="loom_lab", batch="release_content", timeoutTicks=400)
+    public static void releaseContent(GameTestHelper test) throws IOException {
+        ReleaseContentChecks.run(test);
+    }
+
+    @GameTest(template="loom_lab", batch="network_dhcp", timeoutTicks=350)
+    public static void changeDhcpPrefix(GameTestHelper test) {
+        DhcpChecks.changePrefix(test);
+    }
+
     @GameTest(template="workshop_lab", batch="large_workshop", timeoutTicks=300)
     public static void largeWorkshop(GameTestHelper test) throws IOException {
         WorkshopChecks.large(test);
     }
 
-    @GameTest(template="loom_lab", batch="workshops", timeoutTicks=1600)
+    @GameTest(template="loom_lab", batch="workshops", timeoutTicks=6300)
     public static void workshops(GameTestHelper test) throws IOException {
         WorkshopChecks.run(test);
     }
@@ -128,6 +138,36 @@ public final class LoomGameTests {
     @GameTest(template="loom_lab", batch="production_k0", timeoutTicks=6500)
     public static void production(GameTestHelper test) throws IOException {
         ProductionChecks.verify(test);
+    }
+
+    @GameTest(template="loom_lab", batch="process_arguments", timeoutTicks=8500)
+    public static void processArguments(GameTestHelper test) throws IOException {
+        ProductionChecks.arguments(test);
+    }
+
+    @GameTest(template="loom_lab", batch="script_files", timeoutTicks=8500)
+    public static void scriptFiles(GameTestHelper test) throws IOException {
+        ProductionChecks.scriptFiles(test);
+    }
+
+    @GameTest(template="loom_lab", batch="loom_utils", timeoutTicks=10000)
+    public static void utilities(GameTestHelper test) throws IOException {
+        new UtilsGameChecks(test);
+    }
+
+    @GameTest(template="loom_lab", batch="shell_scripts", timeoutTicks=10000)
+    public static void shellScripts(GameTestHelper test) throws IOException {
+        new ShellScriptChecks(test);
+    }
+
+    @GameTest(template="loom_lab", batch="shell_files", timeoutTicks=300)
+    public static void shellFiles(GameTestHelper test) throws IOException {
+        ShellFilesChecks.verify(test);
+    }
+
+    @GameTest(template="loom_lab", batch="editors", timeoutTicks=300)
+    public static void editors(GameTestHelper test) throws IOException {
+        EditorChecks.verify(test);
     }
 
     @GameTest(template="loom_lab", batch="mpm", timeoutTicks=500)

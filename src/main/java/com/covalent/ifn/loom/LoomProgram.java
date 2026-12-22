@@ -19,7 +19,7 @@ public record LoomProgram(Map<String,List<Op>> functions, List<Export> exports) 
     public record Export(String handler, Item item, boolean sample, boolean exact, Map<Item,Long> inputs) {}
 
     public static LoomProgram compile(String source) throws IOException {
-        return new Parser(source).compile();
+        return new Parser(LoomEncoding.source(source)).compile();
     }
 
     private static final class Parser {

@@ -168,7 +168,7 @@ return 42;
 
 `html.heading("A & B")` 等价于 `mpm.call("html.heading", "A & B")`。K0 的原生调用支持 0 至 4 个字符串参数，结果也是字符串。传入整数用 `text.decimal(n)`，读取十进制整数用 `text.number(s)`。可用 `try/catch` 处理 `E_MPM` 和 `E_NO_MEMORY`。Shell 保留更具体的设备错误信息。编译后的镜像仍需在执行时找到目标包并通过权限检查。
 
-正式游戏的[脚本服务](../../src/main/java/com/covalent/ifn/loom/ScriptJobs.java) 提供[九个标准模块](production.md)和 [MPM v1](../mpm-api.md) 附属库。闭包式 RPC 和动态对象字段仍由兼容解释器处理。正式终端的 MPM 描述文件也不能作为 L100 镜像启动。
+正式游戏的[脚本服务](../../src/main/java/com/covalent/ifn/loom/ScriptJobs.java) 提供[十一个标准模块](production.md#标准库)和 [MPM v1](../mpm-api.md) 附属库。闭包式 RPC 和动态对象字段仍由兼容解释器处理。正式终端的 MPM 描述文件也不能作为 L100 镜像启动。
 
 #### L100 运行时
 

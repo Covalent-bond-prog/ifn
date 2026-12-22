@@ -91,4 +91,4 @@
 - 单厂从 B 盘取源码，K0 内核和生成的 `.exl` 放在 A 盘。验证满盘替换失败后拔下 B 盘、重挂 A 盘，改用 2 KiB RAM 并按真实板载 2 CU/t 启动。`run /answer.exl` 打印 42、退出 42，释放任务 RAM。
 - 64 座实体工厂各自拥有独立磁盘和处理器，每座同时运行两个由第三代编译的算术任务。两个 PID 均须返回 42。日志 `IFN_GUEST_FLEET_OK` 给出 64 台合计耗用与预付 CU、启动和运行刻数、活跃期每刻耗时 P95。只计硬件检查、算力扣费和 K0 推进，未计入编译、建厂、物流或整服其他系统。
 
-测试桥只在显式的 GameTest 构建中装载。生产 JAR 包含 K0、Java 种子编译器和标准库。自举用的开发机、测试桥与编译器 EXL 留在构建目录。第三代的 `system-bindings` 检查在关闭宿主语言服务后导入 `std/fs`、`std/time` 并独立执行。生产终端的验收见[游戏接入](production.md)。
+测试桥只在显式的 GameTest 构建中装载。生产 JAR 包含 K0、Java 种子编译器、标准库和 LoomUtils。`assembleLoomUtils` 使用 `lsc-3.exl` 编译[八个工具](../../src/main/resources/data/ifn/loomos/rom/os/src/loomutils)，在 `build/loomvm-utils` 生成 EXL 和独立的 `metrics.tsv`。构建时按普通板的用户镜像上限解码，再对自举和种子编译器的产物运行[同一组 K0 用例](../../experiments/loomvm/java/LoomUtilsChecks.java)。自举用的开发机、测试桥与编译器 EXL 留在构建目录。第三代的 `system-bindings` 检查在关闭宿主语言服务后导入 `std/fs`、`std/time` 并独立执行。生产终端的验收见[游戏接入](production.md)。

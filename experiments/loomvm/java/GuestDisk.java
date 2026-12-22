@@ -29,7 +29,7 @@ final class GuestDisk implements GitHistory.Files {
         if (mounted == null || files.containsKey(path)) return files.get(path);
         try {
             String value = mounted.read(path);
-            return value == null ? null : value.getBytes(StandardCharsets.UTF_8);
+            return value == null ? null : encode(value);
         } catch (IOException error) { throw new IllegalArgumentException(error.getMessage(), error); }
     }
     static final List<String> DEMOS = List.of("hello.ls", "demo.js", "move.sfm");
@@ -112,7 +112,7 @@ final class GuestDisk implements GitHistory.Files {
             Path file = root.resolve(path);
             if (!Files.isDirectory(file.getParent(), LinkOption.NOFOLLOW_LINKS)) throw new IOException("E_VOLUME");
             String text = snapshot(file);
-            bytes += validate("/" + path) + text.getBytes(StandardCharsets.UTF_8).length;
+            bytes += validate("/" + path, false) + text.getBytes(StandardCharsets.UTF_8).length;
             if (bytes > MAX_BYTES) throw new IOException("E_VOLUME_SIZE");
             source.put("/" + path, text);
         }
@@ -120,7 +120,7 @@ final class GuestDisk implements GitHistory.Files {
         if (external.getFileName() == null) throw new IOException("E_PATH");
         String name = external.getFileName().toString();
         if (!script(name) && !executable(name)) throw new IOException("E_SUFFIX");
-        if (validate("/data/" + name) > 108 || name.contains(" ")) throw new IOException("E_PATH");
+        if (validate("/data/" + name, false) > 108 || name.contains(" ")) throw new IOException("E_PATH");
         return new GuestDisk(source, Map.of("/" + name, snapshot(external)));
     }
 
@@ -194,13 +194,22 @@ final class GuestDisk implements GitHistory.Files {
         }
     }
 
-    private static int validate(String path) {
+    private static byte[] encode(String text) {
+        if (text.codePoints().anyMatch(c -> c >= Character.MIN_SURROGATE && c <= Character.MAX_SURROGATE))
+            throw new IllegalArgumentException("E_ENCODING");
+        return text.getBytes(StandardCharsets.UTF_8);
+    }
+
+    private int validate(String path) { return validate(path, installed()); }
+
+    private static int validate(String path, boolean installed) {
         if (path.equals("/")) return 1;
-        if (!path.startsWith("/") || path.length() > 254 || path.indexOf('\\') >= 0
-                || path.chars().anyMatch(Character::isISOControl) || !StandardCharsets.UTF_8.newEncoder().canEncode(path))
-            throw new IllegalArgumentException("E_PATH");
+        if (!path.startsWith("/") || path.length() > (installed ? 256 : 254) || path.indexOf('\\') >= 0
+                || path.chars().anyMatch(Character::isISOControl)) throw new IllegalArgumentException("E_PATH");
+        if (!StandardCharsets.UTF_8.newEncoder().canEncode(path))
+            throw new IllegalArgumentException(installed ? "E_ENCODING" : "E_PATH");
         int bytes = path.getBytes(StandardCharsets.UTF_8).length;
-        if (bytes > 254) throw new IllegalArgumentException("E_PATH");
+        if (!installed && bytes > 254) throw new IllegalArgumentException("E_PATH");
         for (String part : path.substring(1).split("/", -1))
             if (part.isEmpty() || part.equals(".") || part.equals("..")) throw new IllegalArgumentException("E_PATH");
         return bytes;
@@ -306,7 +315,7 @@ final class GuestDisk implements GitHistory.Files {
     @Override public void save(String path, String value) throws IOException {
         try {
             checkTarget(path, "/home");
-            store(path, value.getBytes(StandardCharsets.UTF_8));
+            store(path, encode(value));
         } catch (IllegalArgumentException invalid) { throw new IOException(invalid.getMessage()); }
     }
 
@@ -449,7 +458,12 @@ final class GuestDisk implements GitHistory.Files {
     L100Image program(String path) {
         byte[] image = lookup(2, path);
         try {
-            return L100Image.decode(utf8(image, 0), false, development);
+            if (image.length > fileLimit) throw new IllegalArgumentException("E_FILE_SIZE");
+            String text = utf8(image, 0);
+            if (text.startsWith("\ufeff")) text = text.substring(1);
+            if (text.endsWith("\r\n")) text = text.substring(0, text.length() - 2);
+            else if (text.endsWith("\n") || text.endsWith("\r")) text = text.substring(0, text.length() - 1);
+            return L100Image.decode(text, false, development);
         } catch (IllegalArgumentException invalid) {
             throw new IllegalArgumentException("IFN-1603");
         }

@@ -68,6 +68,7 @@ final class GuestTerminalChecks {
         }
         String text = "a".repeat(126) + "🧶工厂".repeat(1000);
         var files = new HashMap<>(Map.of("/os/kernel.lvm", kernel, "/empty", "", "/long", "a".repeat(16384)));
+        files.put("/crlf", "a".repeat(126) + "\r\n工厂🧶\rnext\n\nlast");
         var disk = new GuestDisk(files, Map.of("/说明", text));
         files.clear();
         var t = new GuestTerminal(disk, 1);
@@ -76,6 +77,8 @@ final class GuestTerminalChecks {
         command(t, "cat /data/说明", text);
         command(t, "cat /long", "a".repeat(16384));
         command(t, "cat /empty", "");
+        command(t, "cat /crlf", "a".repeat(126) + "\n工厂🧶\nnext\n\nlast");
+        require(disk.source("/crlf").contains("\r\n工厂🧶\r"), "Terminal display changed file bytes");
         reject(() -> new GuestDisk(Map.of("/bad", "a".repeat(16385)), null));
         reject(() -> new GuestDisk(Map.of("/data/override", "x"), Map.of()));
         reject(() -> new GuestDisk(Map.of("/a", "", "/a/b", ""), null));
@@ -132,6 +135,12 @@ final class GuestTerminalChecks {
     }
 
     private static void inputStream(GuestDisk disk) throws IOException {
+        String full = "中".repeat(37) + "🧶";
+        var bomOutput = new StringWriter();
+        var bomInput = new ByteArrayInputStream(("\ufeffecho " + full + "\r\necho \ufeffinside\rpwd\n").getBytes(StandardCharsets.UTF_8));
+        new GuestTerminal(disk, 2).run(bomInput, new PrintWriter(bomOutput));
+        require(bomOutput.toString().equals("LoomOS L100 OK\n" + PROMPT + full + "\n" + PROMPT
+                + "\ufeffinside\n" + PROMPT + "/\n" + PROMPT + System.lineSeparator()), "Single stream BOM and full input line");
         var input = new ByteArrayOutputStream();
         input.write(("echo " + "a".repeat(65536) + "exit\r\n").getBytes(StandardCharsets.UTF_8));
         input.write(0xff);

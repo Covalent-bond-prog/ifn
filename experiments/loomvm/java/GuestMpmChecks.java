@@ -29,6 +29,9 @@ final class GuestMpmChecks {
             command(t, "mpm info @0", "E_MPM_INDEX");
             command(t, "env get HTML__ESCAPE", "/os/bin/html.escape");
             command(t, "$HTML__ESCAPE 'A & B'", "A &amp; B");
+            command(t, "@2.heading '$MPM'", "<h1>$MPM</h1>");
+            command(t, "@2.heading $MPM", "<h1>/os/bin/mpm</h1>");
+            command(t, "@2.heading '工厂 🧶 $UNKNOWN test'", "<h1>工厂 🧶 $UNKNOWN test</h1>");
             command(t, "@2.heading $100", "<h1>$100</h1>");
             command(t, "/os/bin/html.cell ''", "<td></td>");
             command(t, "html.heading 'unclosed", "E_MPM_QUOTE");
@@ -51,6 +54,20 @@ final class GuestMpmChecks {
             command(t, "h", "PID 2\n<h1>A &amp; B</h1>\nexit 2 = 42");
             command(t, "write /home/m.js console.log(mpm.call('html.heading','A & B'));", "OK");
             command(t, "js /home/m.js", "PID 3\n<h1>A &amp; B</h1>\nexit 3 = 0");
+        }
+        try {
+            var args = MpmCatalog.arguments(MpmCatalog.expand("$V　$EMPTY '$NOT_SET' $V", name -> switch (name) {
+                case "V" -> "工厂 🧶 ' \" $UNSET | >";
+                case "EMPTY" -> "";
+                default -> throw new AssertionError("Expanded a literal");
+            }, true));
+            require(args.equals(List.of("工厂 🧶 ' \" $UNSET | >", "", "$NOT_SET", "工厂 🧶 ' \" $UNSET | >")),
+                    "Preserve argument boundaries, quotes and Unicode whitespace");
+            var api = new GuestMpm(new MpmCatalog(List.of()));
+            api.shell(new byte[]{'m', 'p', 'm', ' ', (byte)0xff, 0}).execute(disk);
+            throw new AssertionError("Malformed UTF-8 reached MPM");
+        } catch (IOException error) {
+            require("E_ENCODING".equals(error.getMessage()), "Unexpected MPM failure " + error);
         }
         var terminal = new GuestTerminal(disk, 256, 17408);
         terminal.boot();

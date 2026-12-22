@@ -17,6 +17,11 @@ final class GuestJs extends GuestInterpreter {
 
     String failure() { return failure; }
 
+    private int invalidText() {
+        failure = "E_UTF8";
+        return TYPE;
+    }
+
     GuestMpm.Call request(GuestMpm mpm) {
         var call = mpm.interpreted(service, arguments);
         arguments = null;
@@ -204,9 +209,15 @@ final class GuestJs extends GuestInterpreter {
             }
             case MPM -> {
                 if (!(stack[top - arg] instanceof String name)) return TYPE;
-                service = name;
+                var encoder = StandardCharsets.UTF_8.newEncoder();
+                if (!encoder.canEncode(name)) return invalidText();
                 var values = new java.util.ArrayList<String>();
-                for (int i = top - arg + 1; i < top; i++) values.add(display(stack[i]));
+                for (int i = top - arg + 1; i < top; i++) {
+                    String value = display(stack[i]);
+                    if (!encoder.canEncode(value)) return invalidText();
+                    values.add(value);
+                }
+                service = name;
                 arguments = List.copyOf(values);
                 for (int i = 0; i < arg; i++) pop();
                 cpu.detail = 7;
@@ -227,6 +238,7 @@ final class GuestJs extends GuestInterpreter {
                     if (i != top - arg) line.append(' ');
                     line.append(display(stack[i]));
                 }
+                if (!StandardCharsets.UTF_8.newEncoder().canEncode(line)) return invalidText();
                 byte[] output = line.append('\n').toString().getBytes(StandardCharsets.UTF_8);
                 if (output.length > Machine.LINE_BYTES) return OUTPUT;
                 for (int i = 0; i < arg; i++) pop();

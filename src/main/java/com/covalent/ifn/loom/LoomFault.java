@@ -45,8 +45,8 @@ public enum LoomFault {
             case "E_COMPUTE_CONFIG" -> CONFIG;
             case "E_PERM", "E_LOGIN", "E_AUTH_WAIT", "E_PASSWORD", "WAIT_ROOT_SETUP" -> ACCESS;
             case "E_SESSION", "E_CHANGED" -> SESSION;
-            case "E_COMMAND", "E_ARITY" -> COMMAND;
-            case "E_PATH", "E_NOENT", "E_NOTDIR", "E_ISDIR", "E_FILE_CHANGED", "E_FILE_SIZE", "E_ROFS", "E_EDITOR_SIZE" -> FILE;
+            case "E_COMMAND", "E_ARITY", "E_PIPE", "E_MPM_QUOTE", "E_OUTPUT_LIMIT" -> COMMAND;
+            case "E_ENCODING", "E_PATH", "E_EXIST", "E_NOTEMPTY", "E_CWD", "E_NOENT", "E_NOTDIR", "E_ISDIR", "E_FILE_CHANGED", "E_FILE_SIZE", "E_ROFS", "E_READONLY", "E_EDITOR_SIZE" -> FILE;
             case "E_IP", "E_IP_CONFLICT", "E_NO_NETWORK", "E_NO_SERVICE", "E_SERVICE_OFFLINE" -> NETWORK;
             case "E_NO_ROUTE", "E_ROUTE_LOOP", "E_HOP_LIMIT", "E_NO_SSH_SERVER" -> ROUTE;
             case "E_DEVICE", "E_NO_DEVICE", "E_DEVICE_OFFLINE", "E_NO_PORT", "E_SIDE" -> DEVICE;

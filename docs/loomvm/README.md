@@ -43,13 +43,13 @@
 | 可用物理 RAM 少于 2,048 B | 最小维护，`IFN-1101`。提示插入至少一张 1K 扩展卡 |
 | 以上通过 | 进入 K0，未接入外部算力也可启动 |
 
-**最小维护模式必须显眼且可恢复。** 终端常驻 `[ROM]`、原因、IFN 码和恢复提示，诊断不因翻页或清屏消失。仅允许 `help cpuinfo meminfo compute devices ping power ls cat reboot err`，power 只读。既有权限检查继续生效。禁止启动作业和接收新订单。`err 1101` 可查原因，修复后重新检测，`reboot` 只重新启动这一台。B 缺失仅影响数据盘访问。外部策略错误、适配器异常、仅板载分别提示 `IFN-1301/1302/1303`，保留板载运行能力。
+**最小维护模式必须显眼且可恢复。** 终端常驻 `[ROM]`、原因、IFN 码和恢复提示，诊断不因翻页或清屏消失。仅允许 `help cpuinfo meminfo compute devices ping power ls tree df more cat reboot err`，power 只读。既有权限检查继续生效。禁止启动作业和接收新订单。`err 1101` 可查原因，修复后重新检测，`reboot` 只重新启动这一台。B 缺失仅影响数据盘访问。外部策略错误、适配器异常、仅板载分别提示 `IFN-1301/1302/1303`，保留板载运行能力。
 
 ### 选取内核与镜像
 
 1. 保留 A 盘的 `/os/kernel` 清单。数字 ABI 1 和 `vfs proc io power net sched` 六个服务名仍为兼容基线。通过检查后，工厂绑定机器和 A 盘身份。插盘或写文件本身不能获得执行权。
 2. 游戏使用模组内的只读 `loom-k0/os/kernel.lvm`。独立终端从实验盘读取 `/os/kernel.lvm`。客体只接管本机虚拟 CPU，宿主保留维护入口、授权和订单账本。用户镜像由获授权的启动请求单独装载，角色必须为 U。
-3. 现有 [LoomVolume](../../src/main/java/com/covalent/ifn/loom/LoomVolume.java) 使用 IFNV 头、LFS1 文本数据和 CRC 校验。保持卷格式及留空策略。每份镜像是单行标准 Base64 文本，保留必要的 `=` 填充，无空白、换行或前缀。解码再编码必须逐字相同。文件上限 16,384 B，同时受实际卷剩余空间限制。
+3. 现有 [LoomVolume](../../src/main/java/com/covalent/ifn/loom/LoomVolume.java) 保留 IFNV 头、CRC 校验和 5% 预留空间。旧 LFS1 卷可直接读取，成功写入后升级至 LFS2。升级前请备份，详见[文件和目录](production.md#文件和目录)。每份镜像是单行标准 Base64 文本，保留必要的 `=` 填充，无空白、换行或前缀。解码再编码必须逐字相同。文件上限 16,384 B，同时受实际卷剩余空间限制。
 
 K0 保留 `run /home/hello.ls`，直接编译并执行当前源码。要独立保存可执行文件，在终端输入 `lsc /home/hello.ls -o /bin/hello.exl`，再用 `run /bin/hello.exl` 装载。旧的 `.lvm` 输出和启动命令仍然可用。两种后缀共用下表的 LVM1 格式，装载权限由镜像头中的角色决定。实验终端写入的文件仅在本次会话有效。
 

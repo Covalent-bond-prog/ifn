@@ -12,6 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.ItemStack;
 import static com.covalent.ifn.workshop.WorkshopBlock.Kind;
 
 public final class WorkshopMenu extends AEBaseMenu {
@@ -28,20 +29,39 @@ public final class WorkshopMenu extends AEBaseMenu {
     @GuiSync(16) public String entries = "";
     @GuiSync(17) public int side;
     @GuiSync(18) public int height;
-    @GuiSync(19) public int bits;
+    @GuiSync(19) public String detail = "";
     @GuiSync(20) public String batch = "0";
     @GuiSync(21) public int patterns;
     @GuiSync(22) public boolean powered;
     @GuiSync(23) public int switches;
     @GuiSync(24) public int cards;
+    @GuiSync(25) public String operator = "";
+    @GuiSync(26) public String status = "empty";
+    @GuiSync(27) public int revision;
+    private record Edit(int slot, int revision, String source) {}
+    private int inspected = -1;
+    private long slotRevision;
+    private ItemStack pattern = ItemStack.EMPTY;
+    private ItemStack machine = ItemStack.EMPTY;
+
     public WorkshopMenu(MenuType<WorkshopMenu> type, int id, Inventory inv, WorkshopController host) {
         super(type,id,inv,host);
         this.host = host;
         registerClientAction("change", Integer.class, change -> {
-            if (!stillValid(getPlayer()) || getPlayer().isSpectator()) return;
-            if (change == 0) host.tune();
-            else if (Math.abs((long)change) == 1) page = Math.clamp(page+change,0,Math.max(0,pages-1));
+            if (change == null || Math.abs((long)change) != 1 || !formed || pages <= firstPattern()
+                    || !stillValid(getPlayer()) || getPlayer().isSpectator()) return;
+            page = Math.clamp(page+change,firstPattern(),pages-1);
             update();
+        });
+        if (host.kind().simulated()) registerClientAction("operator", Edit.class, edit -> {
+            if (edit == null || edit.source() == null || !WorkshopController.accepted(edit.source())
+                    || !stillValid(getPlayer()) || getPlayer().isSpectator() || !formed
+                    || edit.slot() != page || edit.revision() != revision) return;
+            update();
+            if (formed && edit.revision() == revision && !pattern.isEmpty() && host.setOperator(page,edit.source())) {
+                inspected = -1;
+                update();
+            }
         });
         var slots = host.getInternalInventory();
         for (int i=0; i<slots.size(); i++) addSlot(new AppEngSlot(slots,i),SlotSemantics.STORAGE_CELL);
@@ -52,7 +72,9 @@ public final class WorkshopMenu extends AEBaseMenu {
         return super.stillValid(p) && !host.isRemoved() && host.getLevel() == p.level()
                 && p.distanceToSqr(host.getBlockPos().getCenter()) <= 64;
     }
+    public int firstPattern() { return host.kind() == Kind.PROCESSING ? 1 : 0; }
     public void change(int by) { sendClientAction("change",by); }
+    public void applyOperator(String source) { sendClientAction("operator",new Edit(page,revision,source)); }
     @Override public void broadcastChanges() {
         if (isServerSide() && getPlayer().getServer().getTickCount()%5 == 0) update();
         super.broadcastChanges();
@@ -62,10 +84,9 @@ public final class WorkshopMenu extends AEBaseMenu {
         formed = panel != null;
         entries = "";
         cards = host.cards();
-        bits = host.bits();
         batch = host.lastBatch().toString();
         patterns = host.published();
-        if (!formed) { powered = false; pages = 0; return; }
+        if (!formed) { powered = false; pages = 0; inspected = -1; return; }
         powered = panel.power().powered();
         var layout = panel.shape().layout();
         var room = layout.at(host.getBlockPos());
@@ -73,6 +94,28 @@ public final class WorkshopMenu extends AEBaseMenu {
         side = layout.sideLimit();
         height = layout.height();
         switches = layout.switches();
+        if (host.kind().simulated()) {
+            var inv = host.getInternalInventory();
+            pages = inv.size();
+            page = Math.clamp(page,firstPattern(),pages-1);
+            var stack = inv.getStackInSlot(page);
+            var unit = host.kind() == Kind.PROCESSING ? inv.getStackInSlot(0) : ItemStack.EMPTY;
+            var source = host.operator(page);
+            if (page != inspected || slotRevision != host.revision(page) || !operator.equals(source)
+                    || !ItemStack.matches(pattern,stack) || !ItemStack.matches(machine,unit)) {
+                slotRevision = host.revision(page);
+                pattern = stack.copy();
+                machine = unit.copy();
+                inspected = page;
+                operator = source;
+                revision++;
+            }
+            var info = host.inspect(page);
+            status = info.status();
+            detail = info.detail();
+            entries = String.join("\n",info.rows());
+            return;
+        }
         if (host.kind() != Kind.NETWORK) return;
         var bus = panel.bus();
         routes = bus.routerSlots();

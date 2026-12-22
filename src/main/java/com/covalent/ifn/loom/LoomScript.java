@@ -449,7 +449,7 @@ public final class LoomScript {
         int p;
 
         Parser(String src) {
-            Matcher m = TOKEN.matcher(src);
+            Matcher m = TOKEN.matcher(LoomEncoding.source(src));
             int line = 1;
             while (m.find()) {
                 String s = m.group();

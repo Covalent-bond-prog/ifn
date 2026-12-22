@@ -1,6 +1,10 @@
 package com.covalent.ifn.loom;
 
 import appeng.api.config.Actionable;
+import appeng.api.config.PowerMultiplier;
+import appeng.api.networking.energy.IEnergyService;
+import appeng.crafting.inv.ListCraftingInventory;
+import appeng.me.cluster.implementations.CraftingCPUCluster;
 import com.covalent.ifn.api.network.*;
 import com.covalent.ifn.api.workshop.*;
 import com.covalent.ifn.factory.FactoryBus;
@@ -166,7 +170,7 @@ final class WorkshopChecks {
         buffer.drops(drops);
         test.assertTrue(drops.size()==2 && drops.getLast().get(appeng.api.ids.AEComponents.STORAGE_CELL_INV).getFirst().amount()==Long.MAX_VALUE,"Recover queue");
     }
-    private static WorkshopController room(Level level, BlockPos corner, Block controller, Block... walls) {
+    static WorkshopController room(Level level, BlockPos corner, Block controller, Block... walls) {
         int width = walls.length*2+3;
         for (int x=0; x<width; x++) for (int z=0; z<width; z++) {
             var p = corner.offset(x,0,z);
@@ -215,13 +219,380 @@ final class WorkshopChecks {
         test.succeed();
     }
     private static ItemStack smelt(Item target) {
-        return PatternDetailsHelper.encodeProcessingPattern(List.of(new GenericStack(AEItemKey.of(Items.SAND),1)),
-                List.of(new GenericStack(AEItemKey.of(target),1)));
+        return smelt(target,1);
+    }
+    private static ItemStack smelt(Item target, long amount) {
+        return PatternDetailsHelper.encodeProcessingPattern(List.of(new GenericStack(AEItemKey.of(Items.SAND),amount)),
+                List.of(new GenericStack(AEItemKey.of(target),amount)));
+    }
+    private static final String DEFAULT = "/os/lib/greedy.ls";
+    private static final String ADVANCED = "/os/lib/descent.ls";
+    private static final int PID = 712;
+    private static final String SAND_SOLUTION = "0,1,4,0";
+
+    private static void operators(GameTestHelper test, LoomMachine host, WorkshopController sim, WorkshopController proc) {
+        var probe = new WorkshopBridge(host.router());
+        probe.refresh(host);
+        var oak = sim.inspect(0);
+        test.assertTrue(probe.patterns().size() == 2 && proc.published() == 1 && sim.published() == 1
+                && oak.status().equals("ready") && sim.operator(0).equals(DEFAULT)
+                && oak.rows().stream().anyMatch(row -> row.contains("minecraft:oak_log"))
+                && oak.rows().stream().anyMatch(row -> row.contains("minecraft:oak_planks"))
+                && proc.inspect(2).status().equals("recipe"), "Only verified recipes may be published " + oak);
+        test.assertTrue(!proc.setOperator(0, "@ls") && !proc.setOperator(1, "/home/../solver.ls")
+                && !proc.setOperator(1, "/data/solver.ls") && !proc.setOperator(1, "/home/solver.js")
+                && proc.setOperator(1, ADVANCED) && proc.setOperator(3, "/home/solver.ls"),
+                "Reject invalid paths and keep per-slot solvers");
+        proc.getInternalInventory().setItemDirect(0, Items.SMOKER.getDefaultInstance());
+        probe.refresh(host);
+        test.assertTrue(proc.published() == 0 && proc.inspect(1).status().equals("recipe"), "Recheck replacement machine");
+        proc.getInternalInventory().setItemDirect(0, Items.FURNACE.getDefaultInstance());
+        var saved = new CompoundTag();
+        var registry = test.getLevel().registryAccess();
+        proc.saveAdditional(saved, registry);
+        var restored = new WorkshopController(proc.getBlockPos(), proc.getBlockState());
+        restored.loadTag(saved, registry);
+        test.assertTrue(restored.operator(1).equals(ADVANCED) && restored.operator(3).equals("/home/solver.ls")
+                && restored.getInternalInventory().getStackInSlot(0).is(Items.FURNACE), "Restore solvers by slot");
+        test.assertTrue(proc.setOperator(3, "") && proc.operator(3).equals(DEFAULT), "Blank restores the default solver");
+    }
+
+    private static void operatorMenu(GameTestHelper test, WorkshopController proc) {
+        var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(test.getLevel());
+        var original = player.position();
+        player.setPos(proc.getBlockPos().getCenter());
+        var menu = new WorkshopMenu(WorkshopMenu.TYPE, 19, player.getInventory(), proc);
+        try {
+            var json = new com.google.gson.Gson();
+            test.assertTrue(menu.formed && menu.page == 1 && menu.status.equals("ready") && menu.operator.equals(ADVANCED)
+                    && menu.entries.contains("minecraft:glass"), "Machine slot excluded from solver menu");
+            String change = json.toJson(Map.of("slot", 1, "revision", menu.revision, "source", "@ls"));
+            proc.getInternalInventory().setItemDirect(0, Items.SMOKER.getDefaultInstance());
+            menu.receiveClientAction("operator", change);
+            test.assertTrue(proc.operator(1).equals(ADVANCED) && menu.status.equals("recipe"), "Reject stale machine edit");
+            proc.getInternalInventory().setItemDirect(0, Items.FURNACE.getDefaultInstance());
+            menu.receiveClientAction("change", "1");
+            test.assertTrue(menu.page == 2 && menu.status.equals("recipe"), "Show rejected recipe in its own slot");
+            menu.receiveClientAction("change", "-1");
+            test.assertTrue(menu.page == 1 && menu.status.equals("ready"), "Return to the furnace recipe");
+            menu.receiveClientAction("operator", json.toJson(Map.of("slot", 1, "revision", menu.revision, "source", "/os/kernel")));
+            test.assertTrue(proc.operator(1).equals(ADVANCED), "Refuse a non-solver path from the client");
+            menu.receiveClientAction("operator", json.toJson(Map.of("slot", 1, "revision", menu.revision, "source", "@ls")));
+            test.assertTrue(menu.status.equals("ready") && menu.operator.equals("@ls") && proc.operator(1).equals("@ls"),
+                    "Enable manual tickets from the workshop menu");
+        } finally {
+            menu.removed(player);
+            player.setPos(original);
+        }
+    }
+
+    private static String claim(GameTestHelper test, WorkshopBridge bridge, String item, int quantity) {
+        String id = bridge.next(PID);
+        test.assertTrue(!id.isBlank() && !id.startsWith("ERR_"), "Expected a manual ticket for " + item + ", got " + id);
+        test.assertTrue(bridge.read(PID, id, "size").equals("1") && bridge.read(PID, id, "item0").contains(item)
+                && bridge.read(PID, id, "qty0").equals(Integer.toString(quantity))
+                && bridge.read(PID, id, "target0").equals(Integer.toString(quantity)),
+                "Incorrect ticket for " + item + " " + bridge.read(PID, id, "qty0"));
+        return id;
+    }
+
+    private static void containers(GameTestHelper test, LoomMachine host, WorkshopController sim) {
+        var level = test.getLevel();
+        var cells = new ItemStack[9];
+        Arrays.fill(cells, ItemStack.EMPTY);
+        cells[0] = Items.HONEY_BOTTLE.getDefaultInstance();
+        var input = CraftingInput.of(1, 1, List.of(cells[0]));
+        var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level).orElseThrow();
+        var stack = PatternDetailsHelper.encodeCraftingPattern(recipe, cells,
+                recipe.value().assemble(input, level.registryAccess()), false, false);
+        sim.getInternalInventory().setItemDirect(1, stack);
+        sim.setOperator(1, "@ls");
+        var preview = sim.inspect(1);
+        test.assertTrue(preview.status().equals("ready") && preview.rows().size() == 3
+                && preview.rows().getLast().contains("minecraft:glass_bottle"), "Missing container row " + preview);
+        var probe = new WorkshopBridge(host.router());
+        probe.refresh(host);
+        var grid = host.mainGrid();
+        var cpu = (CraftingCPUCluster)grid.getCraftingService().getCpus().iterator().next();
+        var inventory = new ListCraftingInventory(k -> {});
+        var waiting = new ListCraftingInventory(k -> {});
+        var honey = AEItemKey.of(Items.HONEY_BOTTLE);
+        var bottle = AEItemKey.of(Items.GLASS_BOTTLE);
+        inventory.insert(honey, 5, Actionable.MODULATE);
+        var pattern = PatternDetailsHelper.decodePattern(stack, level);
+        test.assertTrue(probe.run(cpu, pattern, 5, inventory, waiting, grid.getEnergyService()) == null,
+                "A container recipe must wait for its calculation");
+        var id = claim(test, probe, "minecraft:honey_bottle", 5);
+        test.assertTrue(probe.read(PID, id, "hard0").equals("1")
+                && probe.commit(PID, id, "0,1,0,0").equals("ERR_CONSERVATION_VIOLATION")
+                && inventory.list.get(honey) == 5 && !probe.buffered(), "Container input cannot be approximated");
+        test.assertTrue(probe.commit(PID, id, "5,0,0,0").equals("OK"), "Accept an exact container solution");
+        test.runAfterDelay(39, () -> {
+            probe.flush();
+            test.assertTrue(probe.run(cpu, pattern, 5, inventory, waiting, grid.getEnergyService()) == null
+                    && inventory.list.get(honey) == 5 && !probe.buffered(), "No output before the 40th tick");
+        });
+        test.runAfterDelay(40, () -> {
+            probe.flush();
+            var sources = host.compute().selected();
+            var server = level.getServer();
+            int before = LoomBudget.available(server, sources, Integer.MAX_VALUE);
+            var batch = probe.run(cpu, pattern, 5, inventory, waiting, grid.getEnergyService());
+            test.assertTrue(batch != null && batch.count() == 5 && inventory.list.get(honey) == 0
+                    && LoomBudget.available(server, sources, Integer.MAX_VALUE) == before - 1
+                    && batch.products().equals(Map.of(AEItemKey.of(Items.SUGAR), 15L, bottle, 5L))
+                    && batch.returns().equals(Map.of(bottle, 5L)), "Container accounting " + sim.inspect(1));
+            sim.getInternalInventory().setItemDirect(1, ItemStack.EMPTY);
+            sim.setOperator(1, "");
+        });
+    }
+
+    private static void rejectedBatches(GameTestHelper test, LoomMachine host, WorkshopController proc) {
+        var grid = host.mainGrid();
+        var cpu = (CraftingCPUCluster)grid.getCraftingService().getCpus().iterator().next();
+        var probe = new WorkshopBridge(host.router());
+        probe.refresh(host);
+        var inventory = new ListCraftingInventory(k -> {});
+        var waiting = new ListCraftingInventory(k -> {});
+        var sand = AEItemKey.of(Items.SAND);
+        inventory.insert(sand, 32, Actionable.MODULATE);
+        var slots = proc.getInternalInventory();
+        var stack = slots.getStackInSlot(1).copy();
+        var pattern = PatternDetailsHelper.decodePattern(stack, test.getLevel());
+        var energy = new double[2];
+        var partial = (IEnergyService)java.lang.reflect.Proxy.newProxyInstance(IEnergyService.class.getClassLoader(),
+                new Class<?>[]{IEnergyService.class}, (proxy,method,args) -> switch (method.getName()) {
+                    case "extractAEPower" -> {
+                        double requested = (double)args[0];
+                        if (args[1] == Actionable.SIMULATE) yield requested;
+                        energy[0] += ((PowerMultiplier)args[2]).multiply(requested / 2);
+                        yield requested / 2;
+                    }
+                    case "injectPower" -> {
+                        if (args[1] == Actionable.MODULATE) energy[1] += (double)args[0];
+                        yield 0.0;
+                    }
+                    default -> throw new AssertionError(method);
+                });
+        slots.setItemDirect(1, ItemStack.EMPTY);
+        test.assertTrue(probe.run(cpu, pattern, 32, inventory, waiting, partial) == null && probe.next(PID).isEmpty()
+                && energy[0] == 0, "Do not issue tickets for a removed pattern");
+        slots.setItemDirect(1, stack);
+        var other = new WorkshopBridge(host.router());
+        other.refresh(host);
+        test.assertTrue(WorkshopBridge.dispatch(List.of(probe,other),cpu,pattern,32,inventory,waiting,partial,() -> true) == null
+                && other.next(PID).isEmpty(), "Dispatch one ticket per task");
+        String stale = claim(test, probe, "minecraft:sand", 32);
+        test.assertTrue(WorkshopBridge.dispatch(List.of(other,probe),cpu,pattern,32,inventory,waiting,partial,() -> true) == null
+                && other.next(PID).isEmpty() && probe.next(PID+1).isEmpty(), "Keep the issuer when routing order changes");
+        probe.release(PID);
+        test.assertTrue(probe.next(PID+1).equals(stale) && probe.commit(PID,stale,SAND_SOLUTION).equals("ERR_OWNER"),
+                "A different worker may resume an abandoned ticket");
+        probe.release(PID+1);
+        test.assertTrue(probe.next(PID).equals(stale), "Reclaim ungraded ticket");
+        slots.setItemDirect(0, Items.SMOKER.getDefaultInstance());
+        test.assertTrue(probe.commit(PID, stale, SAND_SOLUTION).equals("ERR_STALE") && inventory.list.get(sand) == 32
+                && energy[0] == 0 && !probe.buffered(), "Replacing a machine retires its outstanding tickets");
+        slots.setItemDirect(0, Items.FURNACE.getDefaultInstance());
+        test.assertTrue(probe.run(cpu, pattern, 32, inventory, waiting, partial) == null, "Reissue the ticket after repair");
+        String id = claim(test, probe, "minecraft:sand", 32);
+        test.assertTrue(!id.equals(stale) && probe.commit(PID, id, SAND_SOLUTION).equals("OK") && energy[0] == 0,
+                "Retiring a ticket must not block the repaired furnace");
+        test.runAfterDelay(17, () -> {
+            probe.flush();
+            var server = test.getLevel().getServer();
+            var sources = host.compute().selected();
+            int before = LoomBudget.available(server, sources, Integer.MAX_VALUE);
+            test.assertTrue(probe.run(cpu, pattern, 32, inventory, waiting, partial) == null
+                    && energy[0] > 0 && energy[0] == energy[1]
+                    && LoomBudget.available(server, sources, Integer.MAX_VALUE) == before && inventory.list.get(sand) == 32
+                    && !probe.buffered() && proc.lastBatch().signum() == 0 && proc.inspect(1).status().equals("power"),
+                    "Roll back partial power, CU and batch " + proc.inspect(1));
+            probe.clear();
+        });
+    }
+
+    private static void upstream(GameTestHelper test, LoomMachine host, WorkshopController sim) {
+        var level = test.getLevel();
+        var cells = new ItemStack[9];
+        Arrays.fill(cells, ItemStack.EMPTY);
+        cells[0] = Items.OAK_PLANKS.getDefaultInstance();
+        cells[3] = Items.OAK_PLANKS.getDefaultInstance();
+        var input = CraftingInput.of(1, 2, List.of(cells[0], cells[3]));
+        var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level).orElseThrow();
+        var stack = PatternDetailsHelper.encodeCraftingPattern(recipe, cells,
+                recipe.value().assemble(input, level.registryAccess()), false, false);
+        var slots = sim.getInternalInventory();
+        slots.setItemDirect(2, stack);
+        sim.setOperator(2, "@ls");
+        var probe = new WorkshopBridge(host.router());
+        probe.refresh(host);
+        var grid = host.mainGrid();
+        var cpu = (CraftingCPUCluster)grid.getCraftingService().getCpus().iterator().next();
+        var inventory = new ListCraftingInventory(k -> {});
+        var planks = AEItemKey.of(Items.OAK_PLANKS);
+        inventory.insert(planks, 6, Actionable.MODULATE);
+        var pattern = PatternDetailsHelper.decodePattern(stack, level);
+        test.assertTrue(probe.run(cpu, pattern, 3, inventory, new ListCraftingInventory(k -> {}), grid.getEnergyService()) == null,
+                "Issue a ticket using the log-to-plank dependency");
+        var id = probe.next(PID);
+        test.assertTrue(!id.isEmpty() && probe.read(PID, id, "size").equals("2")
+                && probe.read(PID, id, "item0").equals("minecraft:oak_planks") && probe.read(PID, id, "qty0").equals("6")
+                && probe.read(PID, id, "item1").equals("minecraft:oak_log") && probe.read(PID, id, "qty1").equals("2"),
+                "Six planks include two upstream logs " + sim.inspect(2));
+        var upstream = slots.getStackInSlot(0).copy();
+        slots.setItemDirect(0, ItemStack.EMPTY);
+        test.assertTrue(probe.commit(PID, id, "6,0,0,0,2,0,0,0").equals("ERR_STALE")
+                && inventory.list.get(planks) == 6 && !probe.buffered(), "An altered upstream pattern cancels the ticket");
+        slots.setItemDirect(0, upstream);
+        slots.setItemDirect(2, ItemStack.EMPTY);
+        sim.setOperator(2, "");
+    }
+
+    private static void groupedBatch(GameTestHelper test, LoomMachine host, WorkshopController proc, BigInteger max) {
+        var grouped = smelt(Items.GLASS, 64);
+        proc.getInternalInventory().setItemDirect(1, grouped);
+        var probe = new WorkshopBridge(host.router());
+        probe.refresh(host);
+        var grid = host.mainGrid();
+        var cpu = (CraftingCPUCluster)grid.getCraftingService().getCpus().iterator().next();
+        var inventory = new ListCraftingInventory(k -> {});
+        var waiting = new ListCraftingInventory(k -> {});
+        var sand = AEItemKey.of(Items.SAND);
+        inventory.insert(sand, 64, Actionable.MODULATE);
+        var server = test.getLevel().getServer();
+        var pattern = PatternDetailsHelper.decodePattern(grouped, test.getLevel());
+        test.assertTrue(probe.run(cpu, pattern, 1, inventory, waiting, grid.getEnergyService()) == null,
+                "Start a grouped processing ticket");
+        var id = claim(test, probe, "minecraft:sand", 64);
+        test.assertTrue(probe.read(PID, id, "batch").equals("64") && probe.commit(PID, id, "64,0,0,0").equals("OK"),
+                "One grouped recipe represents 64 furnace operations");
+        test.runAfterDelay(40, () -> {
+            probe.flush();
+            var sources = host.compute().selected();
+            int before = LoomBudget.available(server, sources, Integer.MAX_VALUE);
+            test.assertTrue(before >= 2 && LoomBudget.spend(server, sources, before - 1) == before - 1, "Prepare one CU");
+            test.assertTrue(probe.run(cpu, pattern, 1, inventory, waiting, grid.getEnergyService()) == null
+                    && inventory.list.get(sand) == 64 && LoomBudget.available(server, sources, 2) == 1
+                    && !probe.buffered(), "One CU cannot complete 64 furnace operations");
+        });
+        test.runAfterDelay(41, () -> {
+            probe.flush();
+            var sources = host.compute().selected();
+            int before = LoomBudget.available(server, sources, Integer.MAX_VALUE);
+            var batch = probe.run(cpu, pattern, 1, inventory, waiting, grid.getEnergyService());
+            test.assertTrue(batch != null && batch.count() == 1 && batch.products().equals(Map.of(AEItemKey.of(Items.GLASS), 64L))
+                    && proc.lastBatch().equals(BigInteger.valueOf(64)) && inventory.list.get(sand) == 0
+                    && LoomBudget.available(server, sources, Integer.MAX_VALUE) == before - 2
+                    && probe.commit(PID, id, "64,0,0,0").equals("ERR_REPLAY"),
+                    "One task must pay for 64 operations exactly once " + proc.inspect(1));
+            System.out.println("IFN_WORKSHOPS_OK rooms=6 tiers=3 batches=32+32+16x2 manual=107/17 auto=accepted upstream=2 menu=verified bottles=5 grouped=64 rollback=verified unique_dispatch=verified reclaim=verified u64=" + max);
+            solverOrders(test,host,proc);
+        });
+    }
+
+    private interface Step { void run() throws IOException; }
+    private static void later(GameTestHelper test,int delay,Step step) {
+        test.runAfterDelay(delay,() -> {
+            try { step.run(); } catch (IOException problem) { throw new IllegalStateException(problem); }
+        });
+    }
+
+    private static void solverOrders(GameTestHelper test,LoomMachine host,WorkshopController proc) {
+        var level = test.getLevel();
+        var grid = host.mainGrid();
+        var bridge = host.router().loom().workshops();
+        var stock = grid.getStorageService().getInventory();
+        var sand = AEItemKey.of(Items.SAND);
+        var glass = AEItemKey.of(Items.GLASS);
+        var source = IActionSource.ofMachine(host.router());
+        var owner = UUID.randomUUID();
+        LoomMachine.recordOwner(level,host.panel().machine(),owner);
+        host.memorySlot().cardInventory().setItemDirect(0,IfnItems.MEMORY_CARD_16K.get().getDefaultInstance());
+        proc.getInternalInventory().setItemDirect(1,smelt(Items.GLASS));
+        var extra = host.router().getBlockPos().north().above(2);
+        level.setBlockAndUpdate(extra,AEBlocks.CRAFTING_STORAGE_256K.block().defaultBlockState());
+        var authority = (com.covalent.ifn.block.RootControllerUnitBlockEntity)level.getBlockEntity(extra.below(2).west());
+        var device = level.getBlockEntity(extra);
+        long mac = com.covalent.ifn.net.NetworkIdentity.mac(device);
+        int ip = authority.subnet()+7;
+        test.assertTrue(authority.lease(mac,ip),"Solver CPU lease");
+        device.setData(com.covalent.ifn.registry.IfnAttachments.DEVICE_ADDRESS,
+                new com.covalent.ifn.net.DeviceAddress(ip,authority.prefixLength(),authority.gatewayOf(ip),mac));
+        later(test,20,() -> {
+            var disk = host.mount("/").volume();
+            disk.save("/home/manual.ls", """
+                    import "std/solver" as solver;
+                    let t = solver.next();
+                    if (t == "") { return 1; }
+                    if (solver.read(t,"qty0") != "32") { return 2; }
+                    if (solver.commit(t,"0,0,0,0") != "ERR_FIT") { return 3; }
+                    let solution = solver.coordinateDescent(t);
+                    if (solver.commit(t,solution) != "OK") { return 4; }
+                    if (solver.commit(t,solution) != "ERR_REPLAY") { return 5; }
+                    print solver.read(t,"status");
+                    return 42;
+                    """);
+            disk.save("/home/loop.ls", "while(true) {}");
+            disk.save("/home/approx.ls", """
+                    import "std/solver" as s;
+                    let t = s.next();
+                    s.commit(t,"3,0,4,0");
+                    """);
+        });
+        test.assertTrue(stock.extract(glass,32,Actionable.MODULATE,source)==32,"Remove prior production");
+        var plans = new LoomPlanner[5];
+        var orders = new ScriptIO.SubmittedCraft[5];
+        int[] pid = new int[1];
+        for (int i=0;i<5;i++) {
+            int phase = i;
+            int start = new int[]{120,480,1730,2230,2790}[i];
+            String path = new String[]{"@ls","@ls","/home/loop.ls","/home/approx.ls","@ls"}[i];
+            later(test,start,() -> {
+                LoomGameFactory.supplyPower(host);
+                test.assertTrue(proc.setOperator(1,path),"Select solver " + path);
+                if (phase != 1) test.assertTrue(stock.insert(sand,32,Actionable.MODULATE,source)==32,"Insert sand");
+                test.assertTrue(stock.extract(sand,Long.MAX_VALUE,Actionable.SIMULATE,source)==32,"Sand balance after cancellation");
+                plans[phase] = LoomPlanner.begin(level,grid,source,glass,32);
+            });
+            later(test,start+90,() -> {
+                test.assertTrue(plans[phase].result().isDone(),"Solver planning stalled");
+                orders[phase] = ScriptIO.submit(host,plans[phase],glass,32);
+            });
+            if (phase == 0) later(test,start+130,() -> {
+                String id = claim(test,bridge,"minecraft:sand",32);
+                orders[0].cpu().cancelJob();
+                test.assertTrue(bridge.commit(PID,id,SAND_SOLUTION).equals("ERR_STALE") && !bridge.buffered(),"Cancelled CPU ticket");
+            });
+            if (phase == 1) later(test,start+130,() -> {
+                test.assertTrue(host.compute().total() >= 256,"Idle CPU needed for player LS " + host.compute().total());
+                pid[0] = host.router().kernel().submit(host,"/home/manual.ls",null,owner,() -> false);
+            });
+            if (phase == 4) later(test,start+1220,() -> {
+                test.assertTrue(proc.inspect(1).status().equals("pending") && !bridge.buffered()
+                        && stock.extract(glass,32,Actionable.SIMULATE,source)==0,"Do not settle before timeout");
+            });
+            if (phase > 0) later(test,start+(phase == 1 ? 1100 : phase == 4 ? 1500 : 420),() -> {
+                var inspection = proc.inspect(1);
+                if (phase == 1) {
+                    var log = ScriptJobs.status(host,Integer.toString(pid[0]),false,owner,true);
+                    test.assertTrue(log.contains("DONE K0 exit=42") && log.contains("accepted"),"Native ticket solver " + log + " " + inspection);
+                }
+                String expected = phase == 2 ? "ERR_BUDGET" : phase == 4 ? "ERR_EXPIRED" : "accepted";
+                test.assertTrue(inspection.status().equals(expected) && (phase != 3 || inspection.detail().contains("L1=1"))
+                        && stock.extract(sand,1,Actionable.SIMULATE,source)==0
+                        && stock.extract(glass,Long.MAX_VALUE,Actionable.MODULATE,source)==32,"Solver order " + phase + " " + inspection);
+                if (phase == 4) {
+                    System.out.println("IFN_SOLVER_ORDERS_OK cancelled=1 native=42 replay=denied loop=baseline residual=1 expired=baseline glass=128");
+                    test.succeed();
+                }
+            });
+        }
     }
     static void run(GameTestHelper test) throws IOException {
         var max = new BigInteger("18446744073709551615");
-        test.assertTrue(WorkshopMath.capacity(8,8).equals(max) && WorkshopMath.cost(max,8)==8
-                && WorkshopMath.capacity(Integer.MAX_VALUE,1).equals(max),"Unsigned throughput");
+        test.assertTrue(WorkshopMath.U64.equals(max) && WorkshopMath.lanes(WorkshopMath.charge(max)).equals(max)
+                && WorkshopMath.lanes(WorkshopMath.charge(max)-1).compareTo(max)<0,"Unsigned throughput");
         test.assertTrue(WorkshopMath.fit(Long.MAX_VALUE,max,Map.of(1,1L),Map.of(2,4L),k->Long.MAX_VALUE,k->3L)==Long.MAX_VALUE/4,"Batch overflow");
         test.assertTrue(new WorkshopLayout(3,32,List.of()).routes(512)==4200000000L,"Route saturation");
         var level = test.getLevel();
@@ -277,7 +648,6 @@ final class WorkshopChecks {
         var materials=Map.of(press,1L,AEItemKey.of(Items.GOLD_INGOT),1L);
         test.assertTrue(WorkshopMachines.accepts(level,AEBlocks.INSCRIBER.stack(),materials,Map.of(press,1L,circuit,1L))
                 && !WorkshopMachines.accepts(level,AEBlocks.INSCRIBER.stack(),materials,Map.of(circuit,1L)),"Inscriber press conservation");
-        for (int i=0;i<3;i++) { sim.tune(); proc.tune(); }
         proc.getInternalInventory().setItemDirect(0,Items.FURNACE.getDefaultInstance());
         proc.getInternalInventory().setItemDirect(1,smelt(Items.GLASS));
         proc.getInternalInventory().setItemDirect(2,smelt(Items.DIAMOND));
@@ -288,6 +658,9 @@ final class WorkshopChecks {
         var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,input,level).orElseThrow();
         sim.getInternalInventory().setItemDirect(0,PatternDetailsHelper.encodeCraftingPattern(recipe,cells,
                 recipe.value().assemble(input,level.registryAccess()),false,false));
+        operators(test,host,sim,proc);
+        operatorMenu(test,proc);
+        test.runAtTickTime(480, () -> containers(test,host,sim));
         var drive=root.north();
         level.setBlockAndUpdate(drive,AEBlocks.DRIVE.block().defaultBlockState());
         level.setBlockAndUpdate(drive.above(),AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
@@ -315,6 +688,10 @@ final class WorkshopChecks {
                 var grid=host.mainGrid();
                 var bridge=host.router().loom().workshops();
                 test.assertTrue(grid!=null && bridge.patterns().size()==2 && proc.published()==1 && (step==2 ? pool : sim).published()==1,"Workshop patterns "+bridge.patterns()+" "+host.status());
+                if (step == 0) {
+                    rejectedBatches(test,host,proc);
+                    upstream(test,host,sim);
+                }
                 test.assertTrue(grid.getStorageService().getInventory().insert(material,32,Actionable.MODULATE,source)==32,"Insert material");
                 try { plans[step]=LoomPlanner.begin(level,grid,source,target,count); }
                 catch(IOException e) { throw new IllegalStateException(e); }
@@ -324,12 +701,35 @@ final class WorkshopChecks {
                 try { ScriptIO.submit(host,plans[step],target,count); }
                 catch(IOException e) { throw new IllegalStateException(e); }
             });
+            if (step == 0) test.runAtTickTime(start + 130, () -> {
+                var grid = host.mainGrid();
+                var bridge = host.router().loom().workshops();
+                test.assertTrue(proc.lastBatch().signum() == 0 && grid.getStorageService().getCachedInventory().get(target) == 0
+                        && grid.getCraftingService().getCpus().stream().anyMatch(cpu -> cpu.isBusy()),
+                        "A planned order waits for the player's solution");
+                String id = claim(test, bridge, "minecraft:sand", 32);
+                test.assertTrue(bridge.next(PID + 1).isEmpty() && bridge.read(PID + 1, id, "size").equals("ERR_OWNER")
+                        && bridge.commit(PID + 1, id, SAND_SOLUTION).equals("ERR_OWNER"), "Ticket PID ownership");
+                test.assertTrue(bridge.commit(PID, id, "0,0,0,0").equals("ERR_FIT") && !bridge.buffered()
+                        && proc.lastBatch().signum() == 0, "A zero vector cannot authorize a batch");
+                test.assertTrue(bridge.commit(PID, id, SAND_SOLUTION).equals("OK")
+                        && bridge.commit(PID, id, SAND_SOLUTION).equals("ERR_REPLAY")
+                        && bridge.read(PID, id, "detail").contains("cost=107 L1=0 ticks=17"),
+                        "One calculation for 32 sand " + proc.inspect(1));
+                test.runAfterDelay(16, () -> test.assertTrue(proc.lastBatch().signum() == 0 && !bridge.buffered()
+                        && grid.getStorageService().getCachedInventory().get(target) == 0, "Premature furnace output"));
+                test.runAfterDelay(75, () -> test.assertTrue(bridge.commit(PID, id, SAND_SOLUTION).equals("ERR_REPLAY")
+                        && bridge.read(PID, id, "status").equals("accepted"), "Keep the completed ticket receipt"));
+            });
             test.runAtTickTime(start+320,()->{
                 var stock=host.mainGrid().getStorageService().getCachedInventory();
                 var c=step==0?proc:step==1?sim:pool;
                 test.assertTrue(stock.get(material)==0 && stock.get(target)==count && c.lastBatch().equals(BigInteger.valueOf(step==2?2:32)),
                         "Batch "+step+" raw="+stock.get(material)+" product="+stock.get(target)+" count="+c.lastBatch());
-                if (step==1) {
+                if (step == 1) {
+                    test.assertTrue(sim.inspect(0).status().equals("accepted")
+                            && sim.inspect(0).detail().contains("cost=107 L1=0 ticks=17"),
+                            "Default greedy solver must run inside K0 " + sim.inspect(0));
                     cells[0]=Items.BIRCH_LOG.getDefaultInstance();
                     var birch=CraftingInput.of(1,1,List.of(cells[0]));
                     var birchRecipe=level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,birch,level).orElseThrow();
@@ -338,10 +738,7 @@ final class WorkshopChecks {
                     level.removeBlock(sim.getBlockPos(),false);
                     refresh.run();
                 }
-                if (step==2) {
-                    System.out.println("IFN_WORKSHOPS_OK rooms=6 tiers=3 batches=32+32+16x2 u64="+max);
-                    test.succeed();
-                }
+                if (step == 2) groupedBatch(test,host,proc,max);
             });
         }
     }

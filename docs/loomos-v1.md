@@ -1,6 +1,6 @@
 # LoomOS 规格 v1
 
-当前游戏中的独立作业、类、虚拟地址、网络库和路由命令，见[LS 实机语法表](../src/main/resources/assets/ifn/ae2guide/loom/language.md)、[LoomOS 命令](../src/main/resources/assets/ifn/ae2guide/loom/os.md)及[双厂通信](../src/main/resources/assets/ifn/ae2guide/loom/network.md)。以下保留该版本设计稿的范围和示例。
+当前游戏中的独立作业、类、虚拟地址、网络库和路由命令，见[LS 实机语法表](../src/main/resources/assets/ifn/ae2guide/loom/language.md)、[LoomOS 命令](../src/main/resources/assets/ifn/ae2guide/loom/os.md)及[双厂通信](../src/main/resources/assets/ifn/ae2guide/loom/network.md)。文件系统的实际命令与旧盘兼容性见[1.0.1 使用手册](loomvm/production.md#文件和目录)。以下保留该版本设计稿的范围和示例。
 
 > 适用：IFN 0.9+ 的 ME 集成工厂控制器。本文是实现契约。
 > 标记：**[沿用 v0.1]** 来自 `docs/design-v0.1.md`；**[设计]** 本文新增；**[开放]** 待李运昇拍板。冲突以 v0.1 为准；v0.1 没写的默认值均为 [设计]（正文只在关键判断处逐条标注）。

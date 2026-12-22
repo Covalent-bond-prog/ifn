@@ -16,7 +16,11 @@ public final class LoomOrderQuantityChecks {
         com.covalent.ifn.client.Ipv4FieldChecks.run();
         com.covalent.ifn.pool.PoolEthernetChecks.run();
         LoomResetChecks.run();
+        LoomVolumeChecks.run();
+        com.covalent.ifn.loom.k0.ShellProgramChecks.run();
         ComputeProviderChecks.run();
+        com.covalent.ifn.workshop.SimTicketChecks.run();
+        com.covalent.ifn.loom.k0.SolverWorkerChecks.run();
         LoomHardwareChecks.run();
 
         String source = """
@@ -36,6 +40,16 @@ public final class LoomOrderQuantityChecks {
                 }
                 """;
         var module = LoomProgram.compile(source);
+        for (String newline : List.of("\r\n", "\r")) {
+            String imported = "\uFEFF" + source.replace("\n", newline);
+            if (!module.equals(LoomProgram.compile(imported))) throw new AssertionError("Published module changed with BOM or CR");
+            try {
+                LoomProgram.compile(imported.replace("4294967296", "0"));
+                throw new AssertionError("Accepted zero count in imported script");
+            } catch (IOException expected) {
+                if (!expected.getMessage().startsWith("LoomScript line 5 ")) throw expected;
+            }
+        }
         var ops = module.functions().get("run");
         if (ops.get(1).count() != 4294967296L || ops.get(2).count() != Long.MAX_VALUE
                 || ops.get(3).count() != 128 || ops.get(4).count() != Long.MAX_VALUE

@@ -18,15 +18,27 @@ The ordinary `io`, `supply`, and `craft` statements and order declarations using
 
 ## K0 standard libraries
 
-Use `ls /os/lib/std` to see installed LS modules. Import a module by name, for example `import "std/ae2" as ae;`. In JS, use `mpm.call("std/time.tick")` to read the same service as text. JS supports `sleep(200)` and string filtering with `trim()`, `includes()` and `slice()`. A native LS file can also use `bindAll` with a `for … of` loop.
+Use `ls /os/lib/std` to list the eleven read-only LS standard libraries. Import a module by name, for example `import "std/ae2" as ae;`. In JS, use `mpm.call("std/time.tick")` to read the same service as text. JS supports `sleep(200)` and string filtering with `trim()`, `includes()` and `slice()`. A native LS file can also use `bindAll` with a `for … of` loop.
 
 | Module | Calls |
 | --- | --- |
 | `std/ae2` | `count`, `has`, `orders`. Call `poll()` after `craft(id, n)` to submit the plan and follow delivery. The LS statement `craft "minecraft:glass" x 1 timeout 1200` handles both steps. |
 | `std/device` | `bind` returns a single IP. `bindAll` returns one IP per line. Use `at`, `size`, `online`, `cap`, `count`, `free` and `capacity` to inspect a selection. |
-| `std/fs`, `std/time`, `std/env` | `read`, `exists`, `list`, `write` for files, `tick` and `day` for world time, `get` for variables. |
-| `std/process`, `std/net` | Send local text with `send(pid, text)`. Use `listen(name)` and `send(host, name, text)` for named mailboxes. `receive()` pops one message and `sender()` identifies its author. |
+| `std/lines` | `endOfLine` and `nextLine` scan UTF-8 text. `put`, `prefix` and `row` buffer output. `flush` sends the remaining bytes. |
+| `std/fs` | `read`, `exists`, `list` and `isDir` inspect paths. `entries` lists one name per line with a trailing slash for directories. `size` counts UTF-8 bytes in a file. `mkdir`, `write`, `copy`, `move` and `remove` require root. |
+| `std/time`, `std/env` | `tick` and `day` for world time, `get` for variables. |
+| `std/process`, `std/net` | `argc`, `argv` and `cwd` read launch arguments and the starting directory. `stdin()` reads pipe text, `write(text)` writes it unchanged and `resolve(path)` resolves relative paths. Send local text with `send(pid, text)`. Use `listen(name)` and `send(host, name, text)` for named mailboxes. `receive()` pops one message and `sender()` identifies its author. |
+| `std/solver` | Claim a [simulated workshop](../factory/workshops.md) ticket with `next()`. Read its row count and targets with `size(t)` and `target(t,i)`. Try `greedy(t)` or `coordinateDescent(t)`, then `commit(t,solution)`. Regular jobs require root and can check the result with `read(t,"detail")`. |
 | `std/sequence`, `std/transfer` | Supply an assembler or collect its output. Transfer items, fluids, chemicals and FE with the functions below. |
+
+Use absolute paths with `std/fs`. `read` preserves the BOM and original line endings. `write` writes the complete supplied text. Use `>>` in LoomShell to append. Invalid encoding raises `E_ENCODING`. `mkdir` creates missing parents. `copy(src,dst)` and `move(src,dst)` require a file and a complete, unused destination filename. `remove` deletes a file or an empty directory. Changes require root. The `/os` tree and `.exl` and `.lvm` files are protected. This program prints `2` each time it runs.
+
+~~~ls
+import "std/fs" as files;
+files.mkdir("/home/reports/shift");
+files.write("/home/reports/shift/status.txt", "OK");
+print files.size("/home/reports/shift/status.txt");
+~~~
 
 SFM programs use real containers. Replace the two example IPs with addresses from `devices` and save the file as `/home/line.sfm`.
 
@@ -36,6 +48,31 @@ EVERY 20 TICKS DO
     OUTPUT 1 TO "192.168.0.8" TOP SIDE
 END
 ~~~
+
+### Work with UTF-8 line offsets
+
+Save this program as `/home/number.ls` and run `cat /os/lib/hello.ls | run /home/number.ls`. Each line starts with its number, beginning at 1, followed by a tab.
+
+~~~ls
+import "std/process" as proc;
+import "std/lines" as lines;
+
+let data = proc.stdin();
+let pos = 0;
+let n = 1;
+while (pos < text.size(data)) {
+    let end = lines.endOfLine(data, pos);
+    lines.prefix(n, 9);
+    lines.row(data, pos, end);
+    pos = lines.nextLine(data, end);
+    n += 1;
+}
+return lines.flush();
+~~~
+
+Both `pos` and `end` are zero-based UTF-8 byte offsets. `endOfLine(data,pos)` finds the next CR, LF or end of the text. `nextLine(data,end)` skips both bytes of a CRLF pair. The loop checks `pos < text.size(data)` so it can process a final line without a newline.
+
+`prefix(n,9)` writes a decimal number and a tab. `row(data,pos,end)` copies bytes from `pos` up to but excluding `end` and adds LF. Use `put(b)` to write a single byte. All three share a 256-byte buffer allocated on first use. It flushes automatically at UTF-8 character boundaries. Call `flush()` before returning to send any remaining bytes. To copy the original text unchanged, use `proc.write(proc.stdin())`.
 
 ## Queries in the shell
 

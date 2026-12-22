@@ -3,6 +3,7 @@ package com.covalent.ifn.loom;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -73,13 +74,44 @@ public final class LoomBudget {
         return budget.spend(server.getTickCount(), sources, request);
     }
 
-    int spend(int tick, List<LoomCompute.Source> sources, int request) {
+    public static boolean trySpend(MinecraftServer server, List<LoomCompute.Source> sources, int request, BooleanSupplier commit) {
+        var budget = SERVERS.computeIfAbsent(server, ignored -> new LoomBudget());
+        return budget.trySpend(server.getTickCount(), sources, request, commit);
+    }
+
+    boolean trySpend(int tick, List<LoomCompute.Source> sources, int request, BooleanSupplier commit) {
+        if (request < 0) return false;
+        if (request == 0) return commit.getAsBoolean();
         var used = current(tick);
+        var reservation = new IdentityHashMap<Object,Integer>(Math.min(sources.size(), 4));
+        boolean committed = false;
+        try {
+            if (debit(used, sources, request, reservation) != request) return false;
+            committed = commit.getAsBoolean();
+            return committed;
+        } finally {
+            if (!committed) reservation.forEach((hardware, amount) -> {
+                long balance = used.get(hardware) - amount;
+                if (balance == 0) used.remove(hardware);
+                else used.put(hardware, balance);
+            });
+        }
+    }
+
+    int spend(int tick, List<LoomCompute.Source> sources, int request) {
+        return debit(current(tick), sources, request, null);
+    }
+
+    private static int debit(Map<Object,Long> used, List<LoomCompute.Source> sources, int request,
+                             Map<Object,Integer> reservation) {
         int remaining = request;
         for (var source : sources) {
             long spent = used.getOrDefault(source.hardware(),0L);
             int take = (int)Math.min(remaining,Math.max(0L,source.cuPerTick()-spent));
-            if (take > 0) used.put(source.hardware(),spent+take);
+            if (take > 0) {
+                used.put(source.hardware(),spent+take);
+                if (reservation != null) reservation.merge(source.hardware(),take,Integer::sum);
+            }
             remaining -= take;
             if (remaining==0) break;
         }

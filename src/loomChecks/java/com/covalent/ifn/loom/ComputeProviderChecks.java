@@ -32,5 +32,33 @@ final class ComputeProviderChecks {
         if (budget.spend(5, selected, 5) != 5 || budget.spend(5, secondFactory, 7) != 2
                 || budget.spend(6, secondFactory, 9) != 7)
             throw new AssertionError("Factories must share a per-tick hardware budget");
+        reservations(nativeCpu, selected.getFirst(), secondFactory.getFirst());
+    }
+
+    private static void reservations(LoomCompute.Source board, LoomCompute.Source pool, LoomCompute.Source peer) {
+        var budget = new LoomBudget();
+        var local = List.of(board, pool);
+        var shared = List.of(peer);
+        if (budget.trySpend(7, List.of(board, pool, peer), 10, () -> {
+            throw new AssertionError("A short reservation must never draw power");
+        }) || budget.spend(7, local, 10) != 9) throw new AssertionError("Partial reservation leaked CU");
+        if (budget.spend(8, shared, 1) != 1 || budget.trySpend(8, local, 5, () -> {
+            if (budget.spend(8, shared, 7) != 3) throw new AssertionError("Unprotected in-flight reservation");
+            return false;
+        }) || budget.spend(8, shared, 7) != 3 || budget.spend(8, local, 7) != 2)
+            throw new AssertionError("Rollback must preserve earlier and reentrant draws on shared hardware");
+        var failure = new IllegalStateException("Energy service unavailable");
+        try {
+            budget.trySpend(9, local, 9, () -> { throw failure; });
+            throw new AssertionError("Commit failure swallowed");
+        } catch (IllegalStateException expected) {
+            if (expected != failure) throw expected;
+        }
+        if (!budget.trySpend(9, local, 6, () -> true) || budget.spend(9, shared, 7) != 3
+                || budget.spend(9, local, 9) != 0 || budget.spend(10, local, 9) != 9)
+            throw new AssertionError("Failed or committed reservation billed incorrectly");
+        if (budget.trySpend(11, local, -1, () -> true) || !budget.trySpend(11, List.of(), 0, () -> true)
+                || budget.trySpend(11, List.of(), 0, () -> false))
+            throw new AssertionError("Invalid or zero-cost reservation");
     }
 }

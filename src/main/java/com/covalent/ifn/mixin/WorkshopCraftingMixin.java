@@ -34,26 +34,27 @@ public abstract class WorkshopCraftingMixin {
         for (var router : routers) if (router.loom().workshops().active()) bridges.add(router.loom().workshops());
         for (var pool : pools) pool.loomPrograms().collectWorkshops(bridges);
         if (bridges.isEmpty()) return;
-        var access = (WorkshopJobAccess) job;
+        var expected = job;
+        var access = (WorkshopJobAccess) expected;
         var tasks = access.ifn$tasks().entrySet().iterator();
         while (tasks.hasNext()) {
             var task = tasks.next();
             var progress = (WorkshopProgressAccess) task.getValue();
             long remaining = progress.ifn$remaining();
             if (remaining <= 0) continue;
-            for (var bridge : bridges) {
-                var batch = bridge.run(cluster,task.getKey(),remaining,inventory,access.ifn$waiting(),energy);
-                if (batch == null) continue;
-                if (remaining == batch.count()) tasks.remove();
-                else progress.ifn$remaining(remaining - batch.count());
-                for (var product : batch.products().entrySet())
-                    access.ifn$waiting().insert(product.getKey(),product.getValue(),Actionable.MODULATE);
-                for (var item : batch.returns().entrySet())
-                    ((WorkshopTimeAccess) access.ifn$tracker()).ifn$containers(item.getValue(),item.getKey().getType());
-                cluster.markDirty();
-                result.setReturnValue(1);
-                return;
-            }
+            var pattern = task.getKey();
+            var batch = WorkshopBridge.dispatch(bridges,cluster,pattern,remaining,inventory,access.ifn$waiting(),energy,
+                    () -> job == expected && access.ifn$tasks().get(pattern) == progress && progress.ifn$remaining() == remaining);
+            if (batch == null) continue;
+            if (remaining == batch.count()) tasks.remove();
+            else progress.ifn$remaining(remaining - batch.count());
+            for (var product : batch.products().entrySet())
+                access.ifn$waiting().insert(product.getKey(),product.getValue(),Actionable.MODULATE);
+            for (var item : batch.returns().entrySet())
+                ((WorkshopTimeAccess) access.ifn$tracker()).ifn$containers(item.getValue(),item.getKey().getType());
+            cluster.markDirty();
+            result.setReturnValue(1);
+            return;
         }
     }
 }

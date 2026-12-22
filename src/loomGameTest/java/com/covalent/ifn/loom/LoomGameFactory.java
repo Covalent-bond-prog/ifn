@@ -1,17 +1,21 @@
 package com.covalent.ifn.loom;
 
 import appeng.api.orientation.IOrientationStrategy;
+import appeng.core.definitions.AEBlocks;
 import com.covalent.ifn.block.*;
 import com.covalent.ifn.factory.*;
 import com.covalent.ifn.item.FactoryDiskItem;
+import com.covalent.ifn.net.DeviceAddress;
 import com.covalent.ifn.registry.IfnItems;
 import com.covalent.ifn.storage.FactoryVolumes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import java.io.IOException;
 import java.util.List;
+import java.util.UUID;
 import static com.covalent.ifn.registry.IfnBlocks.*;
 
 public final class LoomGameFactory {
@@ -28,6 +32,35 @@ public final class LoomGameFactory {
         var input = FactoryPattern.parts(factory.router().getBlockPos(), 0).get(1);
         var hatch = (EnergyHatchBlockEntity) factory.router().getLevel().getBlockEntity(input);
         factory.panel().power().receive(hatch, 100_000, false);
+    }
+
+    static LoomMachine shellHost(GameTestHelper test) throws IOException {
+        var level = test.getLevel();
+        var host = build(test, test.absolutePos(new BlockPos(2, 2, 2)));
+        host.memorySlot().cardInventory().setItemDirect(0, IfnItems.MEMORY_CARD_16K.get().getDefaultInstance());
+        var player = FakePlayerFactory.getMinecraft(level);
+        var router = host.router().getBlockPos();
+        player.setPos(router.getCenter());
+        var user = player.getUUID();
+        LoomMachine.recordOwner(level, host.panel().machine(), user);
+        LoomLogin.set(host, player, UUID.randomUUID().toString());
+
+        var drive = router.north();
+        level.setBlockAndUpdate(drive, AEBlocks.DRIVE.block().defaultBlockState());
+        level.setBlockAndUpdate(drive.above(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        level.setBlockAndUpdate(drive.east(), AEBlocks.CRAFTING_STORAGE_64K.block().defaultBlockState());
+        level.setBlockAndUpdate(drive.west(), ROOT_CONTROLLER_UNIT.get().defaultBlockState());
+        var authority = (RootControllerUnitBlockEntity) level.getBlockEntity(drive.west());
+        int ip = authority.subnet() + 2;
+        for (var pos : List.of(drive, router, drive.east(), drive.above())) {
+            var device = level.getBlockEntity(pos);
+            long mac = com.covalent.ifn.net.NetworkIdentity.mac(device);
+            test.assertTrue(authority.lease(mac, ip), "Utility test lease");
+            device.setData(com.covalent.ifn.registry.IfnAttachments.DEVICE_ADDRESS,
+                    new DeviceAddress(ip, authority.prefixLength(), authority.gatewayOf(ip), mac));
+            ip++;
+        }
+        return host;
     }
 
     public static LoomMachine build(GameTestHelper test, BlockPos origin) throws IOException {

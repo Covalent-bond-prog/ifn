@@ -12,9 +12,12 @@ import static com.covalent.ifn.factory.FactoryNumbers.*;
 
 public final class LoomHardware {
     public static final List<String> MAINTENANCE_COMMANDS = List.of(
-            "help", "cpuinfo", "meminfo", "compute", "devices", "ping", "power", "ls", "cat", "reboot", "err");
+            "help", "cpuinfo", "meminfo", "compute", "devices", "ping", "power", "ls", "tree", "df", "more", "cat", "reboot", "err");
     public static final List<String> OFF_COMMANDS = List.of("help", "power", "err", "reboot");
-    public record Status(boolean powered, int memory, UUID disk, LoomFault diskFault) {
+    public record Status(boolean powered, int memory, UUID disk, LoomFault diskFault, String detail) {
+        public Status(boolean powered, int memory, UUID disk, LoomFault diskFault) {
+            this(powered, memory, disk, diskFault, "");
+        }
         public LoomFault fault() {
             if (!powered) return LoomFault.POWER;
             if (diskFault != null) return diskFault;
@@ -28,7 +31,7 @@ public final class LoomHardware {
             return (powered ? MAINTENANCE_COMMANDS : OFF_COMMANDS).contains(command);
         }
         public void requireReady() throws IOException {
-            if (!ready()) throw new IOException(fault().code);
+            if (!ready()) throw new IOException(detail.isEmpty() ? fault().code : fault().code + " " + detail);
         }
     }
 
@@ -136,6 +139,7 @@ public final class LoomHardware {
             return status;
         invalidate();
         LoomFault fault = null;
+        String detail = "";
         if (powered) {
             if (disk == null) fault = LoomFault.NO_BOOT;
             else if (duplicate) fault = LoomFault.DUPLICATE;
@@ -146,9 +150,12 @@ public final class LoomHardware {
                     try { policy = LoomCompute.Policy.parse(mount.volume().read("/os/etc/compute.json")); }
                     catch (IOException invalid) { policyFault = LoomFault.CONFIG; }
                 }
-            } catch (IOException failure) { fault = LoomFault.VOLUME; }
+            } catch (IOException failure) {
+                fault = LoomFault.VOLUME;
+                if ("E_ENCODING".equals(failure.getMessage())) detail = "E_ENCODING";
+            }
         }
-        status = new Status(powered, memory, disk, fault);
+        status = new Status(powered, memory, disk, fault, detail);
         if (!status.equals(terminalState)) {
             for (var terminal : terminals) terminal.clearMemory();
             terminalState = status;

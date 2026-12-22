@@ -124,8 +124,12 @@ public final class NetInfoBuilder {
         boolean cable = isCable(be, node);
         if (cable) {
             data.putBoolean("plainCable", true);
-            data.putBoolean("aeChannelTooltip", be instanceof IPartHost host
-                    && host.getPart(null) instanceof appeng.parts.networking.IUsedChannelProvider);
+            if (be instanceof IPartHost host
+                    && host.getPart(null) instanceof appeng.parts.networking.IUsedChannelProvider provider) {
+                data.putBoolean("aeChannelTooltip", true);
+                data.putInt("usedChannels", provider.getUsedChannelsInfo());
+                data.putInt("maxChannels", provider.getMaxChannelsInfo());
+            }
         }
 
         if (be instanceof PoolControllerBlockEntity pool) {
@@ -239,8 +243,10 @@ public final class NetInfoBuilder {
         data.putBoolean("powered", node.isPowered());
         data.putBoolean("needsChannel", node.hasFlag(GridFlags.REQUIRE_CHANNEL));
         data.putBoolean("channel", node.meetsChannelRequirements());
-        data.putInt("usedChannels", node.getUsedChannels());
-        data.putInt("maxChannels", node.getMaxChannels());
+        if (!data.getBoolean("aeChannelTooltip")) {
+            data.putInt("usedChannels", node.getUsedChannels());
+            data.putInt("maxChannels", node.getMaxChannels());
+        }
         var authorities = ChannelGate.authorities(grid);
         data.putInt("authorities", authorities.size());
         RootControllerUnitBlockEntity root = RootServerDetector.findRoot(grid);

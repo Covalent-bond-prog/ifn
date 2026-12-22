@@ -1,14 +1,13 @@
 package com.covalent.ifn.loom;
 
+import com.covalent.ifn.loom.mpm.MpmCatalog;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.util.*;
-import java.util.regex.Pattern;
 
 public final class MpmEnvironment {
     public static final String FILE = "/os/etc/environment.json";
-    private static final Pattern VARIABLE = Pattern.compile("(?<!\\S)\\$([A-Z][A-Z0-9_]*)(?=\\s|$)");
     private final LoomMachine.Mount mount;
     private final Map<String,String> custom = new TreeMap<>();
 
@@ -25,6 +24,7 @@ public final class MpmEnvironment {
             for (var e : object.entrySet()) {
                 if (!valid(e.getKey()) || !e.getValue().isJsonPrimitive() || !e.getValue().getAsJsonPrimitive().isString())
                     throw new IllegalArgumentException();
+                LoomEncoding.require(e.getValue().getAsString());
                 result.put(e.getKey(), e.getValue().getAsString());
             }
             return result;
@@ -65,13 +65,10 @@ public final class MpmEnvironment {
     }
 
     public String expand(String text) throws IOException {
-        var matcher = VARIABLE.matcher(text);
-        var result = new StringBuilder();
-        while (matcher.find()) {
-            String key = matcher.group(1);
-            String value = get(key);
-            matcher.appendReplacement(result, java.util.regex.Matcher.quoteReplacement(value));
-        }
-        return matcher.appendTail(result).toString();
+        return MpmCatalog.expand(text, this::get, false);
+    }
+
+    public String expandArguments(String text) throws IOException {
+        return MpmCatalog.expand(text, this::get, true);
     }
 }

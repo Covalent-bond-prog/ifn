@@ -311,7 +311,27 @@ public final class LoomBootstrap {
         }
     }
 
+    private void utilities(Path compiler, Path sources, List<String> names) throws IOException {
+        String third = Files.readString(compiler, StandardCharsets.US_ASCII);
+        for (String name : names) {
+            String program = Files.readString(sources.resolve(name + ".ls"));
+            String image = compile(name, third, program, GRANT);
+            L100Image.decode(image, false);
+            var boot = new TreeMap<>(standard);
+            boot.put("/home/" + name + ".ls", program);
+            byte[] code = LoomCompiler.compile(new GuestDisk(boot, null), "/home/" + name + ".ls");
+            LoomUtilsChecks.verify(kernel, image, name);
+            LoomUtilsChecks.verify(kernel, L100Image.encode(code, false, 0), name);
+            save(name, image);
+        }
+    }
+
     public static void main(String[] args) throws IOException {
+        if (args.length >= 7 && args[0].equals("--utils")) {
+            new LoomBootstrap(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]))
+                    .utilities(Path.of(args[4]), Path.of(args[5]), List.of(args).subList(6, args.length));
+            return;
+        }
         if (args.length < 3 || args.length > 4)
             throw new IllegalArgumentException("LoomBootstrap DISK TOOLCHAIN OUTPUT [SOURCE]");
         new LoomBootstrap(Path.of(args[0]), Path.of(args[1]), Path.of(args[2]))

@@ -20,7 +20,10 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     public static final MenuType<FactoryLoomShellMenu> TYPE = MenuTypeBuilder
             .create(FactoryLoomShellMenu::new, ITerminalHost.class)
             .buildUnregistered(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "loom_shell"));
-    public static final List<String> COMMANDS = List.of("help","cpuinfo","meminfo","err","reboot","pwd","cd","ls","cat","nano","compute","print","dmesg","plan","resources","devices","inspect","cancel","run","ps","top","deps","kill","ping","resolve","firewall","route","tunnel","unpublish","orders","recover","deliver","power","passwd","factory-reset","mpm","env","kernel","lsc","js","sfm","check","legacy","pause","resume","send","service","request");
+    public static final List<String> COMMANDS = java.util.stream.Stream.of(
+            LoomFileCommands.READ, LoomFileCommands.WRITE, LoomTextCommands.FILTERS, LoomTextCommands.SOURCES,
+            List.of("help","cpuinfo","meminfo","err","reboot","cd","more","clear","nano","vim","compute","print","plan","resources","inspect","cancel","run","top","deps","kill","ping","resolve","firewall","route","tunnel","unpublish","recover","deliver","power","passwd","factory-reset","mpm","env","lsc","js","sfm","sh","check","legacy","pause","resume","send","service","request"))
+            .flatMap(Collection::stream).toList();
     @GuiSync(10) public String output = "LoomShell";
     @GuiSync(11) public String fileName = "";
     @GuiSync(12) public String fileText = "";
@@ -113,6 +116,8 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     private UUID sessionDisk;
     private LoomHardware.Status observed;
     @GuiSync(31) public String hardwareCode = "";
+    @GuiSync(32) public boolean vimEditor;
+    @GuiSync(33) public int saveRevision;
     public boolean restricted() { return !hardwareCode.isEmpty(); }
     public boolean offline() { return hardwareCode.equals(LoomFault.POWER.code) || hardwareCode.equals(LoomFault.OFFLINE.code); }
     public List<String> commands() {
@@ -127,8 +132,15 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         domain = host instanceof com.covalent.ifn.block.DomainTerminalBlockEntity terminal ? terminal : null;
         mobile=host instanceof com.covalent.ifn.item.FactoryWirelessTerminal.Host terminal?terminal:null;
         router=host instanceof FactoryRouterBlockEntity r?r:null;
+        registerClientAction("meStorage", () -> {
+            if (domain != null && domain.permits(getPlayer()) && stillValid(getPlayer())) {
+                appeng.menu.MenuOpener.open(com.covalent.ifn.menu.FactoryStorageMenu.TYPE,
+                        getPlayer(), getLocator());
+            }
+        });
         registerClientAction("line",String.class,this::handle);
-        registerClientAction("saveText",String.class,this::save);
+        registerClientAction("saveText", String.class, value -> save(value, false));
+        registerClientAction("saveAndClose", String.class, value -> save(value, true));
         registerClientAction("closeFile",this::closeFile);
         registerClientAction("editorDevices",String.class, query -> editorQuery =
                 !fileName.isEmpty() && query.length() <= 160 ? query : "");
@@ -154,12 +166,14 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     }
 
     public void submit(String value) { sendClientAction("line",value); }
+    public void openMeStorage() { sendClientAction("meStorage"); }
     public String prompt() {
         if (restricted()) return (offline() ? "[OFF] " : "[ROM] ") + identity + " $";
         return identity + (wireless() && !remoteConnected ? "" : ":" + directory) + " $";
     }
 
     private void detachPage() {
+        moreOutput = "";
         localPage=null; remotePage=null; savedPage=null; view=null; pageId="";
         restoredInput=""; restoredDraft=""; lastCommand=""; hasRestoredDraft=false;
         restoredTop=restoredCaret=restoredScroll=0;
@@ -209,6 +223,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             original = page.contains("original") ? page.getString("original") : null;
             fileText = original == null ? "" : original;
             fileName = path; edited = mount; editedMachine = host.panel().machine();
+            vimEditor = page.getBoolean("vim");
             hasRestoredDraft = page.contains("draft");
             restoredDraft = page.getString("draft");
             restoredTop = page.getInt("topLine");
@@ -243,6 +258,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         page.putString("history",lastCommand);
         if (edited!=null) {
             page.putString("file",fileName); page.putUUID("volume",edited.id());
+            if (vimEditor) page.putBoolean("vim", true);
             if(original!=null) page.putString("original",original);
         }
         if (view!=null && view.file().equals(fileName) && !passwordPrompt) {
@@ -284,26 +300,23 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     }
 
     private String resolve(String path) throws IOException {
-        if (path.isBlank() || path.indexOf('\\')>=0 || path.chars().anyMatch(Character::isISOControl))
-            throw new IOException("E_PATH");
-        String absolute=path.startsWith("/") ? path : directory+"/"+path;
-        var parts=new ArrayDeque<String>();
-        for (String part:absolute.split("/")) {
-            if (part.isEmpty() || part.equals(".")) continue;
-            if (part.equals("..")) parts.pollLast();
-            else parts.addLast(part);
-        }
-        return LoomVolume.path("/"+String.join("/",parts));
+        return LoomVolume.resolve(directory, path);
     }
-    public void saveText(String value) {
-        if (new com.google.gson.Gson().toJson(value).length()>32767) {
-            output += "\n" + LoomFault.tagged("E_EDITOR_SIZE");
-            return;
+    public void saveText(String value) { saveText(value, false); }
+    public boolean saveText(String value, boolean close) {
+        if (!LoomEncoding.valid(value)) {
+            output += "\n" + LoomFault.tagged("E_ENCODING");
+            return false;
         }
-        sendClientAction("saveText",value);
+        if (value.length() > 12000 || new com.google.gson.Gson().toJson(value).length()>32767) {
+            output += "\n" + LoomFault.tagged("E_EDITOR_SIZE");
+            return false;
+        }
+        sendClientAction(close ? "saveAndClose" : "saveText", value);
+        return true;
     }
     public void leaveEditor() { sendClientAction("closeFile"); }
-    private void closeFile() { view=null; fileName=""; fileText=""; edited=null; original=null; editorQuery=""; editorDevices=""; }
+    private void closeFile() { vimEditor=false; view=null; fileName=""; fileText=""; edited=null; original=null; editorQuery=""; editorDevices=""; }
 
     private void trimLocalRam(int reservedBytes){
         if(mobile==null || remoteConnected)return;
@@ -312,10 +325,27 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         while(first<bytes.length && (bytes[first]&0xc0)==0x80)first++;
         if(first>0)output=new String(bytes,first,bytes.length-first,java.nio.charset.StandardCharsets.UTF_8);
     }
+    private String moreOutput = "";
+
+    private void pageOutput(String message) {
+        if (message.length() <= 2500) {
+            moreOutput = "";
+            report(message);
+            return;
+        }
+        int split = message.lastIndexOf('\n', 2400);
+        if (split < 1200) {
+            split = 2400;
+            if (Character.isLowSurrogate(message.charAt(split))) split--;
+        }
+        moreOutput = message.substring(split + (message.charAt(split) == '\n' ? 1 : 0));
+        report(message.substring(0, split) + "\n" + text("shell.ifn.next_page"));
+    }
+
     private void report(String message) {
-        if (message.length()>2560) message=message.substring(0,2560);
+        message = LoomEncoding.prefix(message, 2560);
         String joined = output + "\n" + message;
-        output = joined.substring(Math.max(0,joined.length()-4800));
+        output = LoomEncoding.suffix(joined, 4800);
         trimLocalRam(0);
         if (vm!=null) vm.log(message);
     }
@@ -336,7 +366,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             return true;
         }
         if (!cmd.equals("cd")) return false;
-        var path = resolve(arg.isEmpty() ? "/" : arg);
+        var path = resolve(arg.isEmpty() ? "/" : LoomFileCommands.singlePath(arg));
         if (!path.equals("/net") && !path.startsWith("/net/")) return false;
         var parts = path.split("/", 4);
         var target = parts.length > 2 ? LoomLogin.find(domain.network(), LoomPing.ipv4(parts[2])) : null;
@@ -420,6 +450,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         }
         report(text(hw.powered() ? "shell.ifn.boot.maintenance" : "shell.ifn.boot.off"));
         report(diagnostic(hw.fault()));
+        if (!hw.detail().isEmpty()) report(hint(hw.detail()));
         if (hw.powered() && hw.diskFault() != null && hw.memory() < BOOT_BYTES) report(diagnostic(LoomFault.RAM));
         report(text("shell.ifn.boot.commands") + String.join(" ", commands()));
     }
@@ -505,14 +536,16 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     }
 
     private void handle(String raw) {
-        if (!isServerSide() || raw.length()>512 || raw.contains("\n")) return;
+        if (!isServerSide() || raw.length()>512 || raw.contains("\n") || raw.contains("\r")) return;
+        if (!passwordPrompt && raw.startsWith("\uFEFF")) raw = raw.substring(1);
         int now=getPlayer().getServer().getTickCount();
         if (now==lastRequest) return;
         lastRequest=now;
-        var pair=raw.strip().split("\\s+",2);
+        var pair=raw.strip().split("\\s+|(?=[|>])",2);
         String cmd=pair[0].toLowerCase(Locale.ROOT), arg=pair.length==2 ? pair[1].strip() : "";
         if (!cmd.equals("factory-reset")) { resetDisk = null; resetMachine = null; }
         try {
+            LoomEncoding.require(raw);
             if(beforeTop!=null){output=beforeTop;beforeTop=null;if(cmd.equals("q")||cmd.equals("cancel"))return;}
             if(mobile!=null && !remoteConnected){
                 int bytes=raw.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
@@ -532,7 +565,9 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             }
             view=null;
             lastCommand = cmd.equals("passwd") ? "passwd" : raw.strip();
-            String context = List.of("ls", "cat", "nano", "cd","ping","run","ps","kill").contains(cmd) ? raw.strip() : pair[0];
+            if (!cmd.equals("more")) moreOutput = "";
+            String context = LoomFileCommands.READ.contains(cmd) || LoomFileCommands.WRITE.contains(cmd)
+                    || List.of("cat", "nano", "vim", "cd","ping","run","ps","kill").contains(cmd) ? raw.strip() : pair[0];
             report(prompt()+" "+context);
             if (domain != null && domainCommand(cmd, arg)) return;
             if(mobile!=null && cmd.equals("exit")) {
@@ -603,15 +638,42 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             }
             if (domain == null && !LoomLogin.configured(host) && (hw.ready() || !root(host)))
                 throw new IOException("WAIT_ROOT_SETUP");
-            if (hw.ready() && (cmd.startsWith("$") || arg.contains("$"))) {
-                var env = new MpmEnvironment(host);
-                cmd = env.expand(pair[0]).toLowerCase(Locale.ROOT);
-                arg = env.expand(arg);
+            var env = hw.ready() && (cmd.startsWith("$") || arg.contains("$")) ? new MpmEnvironment(host) : null;
+            if (env != null) cmd = env.expand(pair[0]).toLowerCase(Locale.ROOT);
+            if (LoomTextCommands.supports(cmd)) {
+                textCommand(host, hw, cmd, arg, env);
+                return;
+            }
+            if ((arg.contains("|") || arg.contains(">")) && (cmd.equals("sh") || LoomTextCommands.program(cmd) || commandName(cmd))) {
+                var plan = LoomTextCommands.parse(arg, FactoryLoomShellMenu::commandName);
+                if (plan.composed()) {
+                    hw.requireReady();
+                    String args = env == null ? plan.args() : env.expandArguments(plan.args());
+                    pipeline(host, plan, env, program(host, cmd, args, false), "");
+                    return;
+                }
             }
             if (cmd.startsWith("/os/bin/") && (cmd.equals("/os/bin/mpm") || MpmRegistry.current().tools().containsKey(cmd.substring(8))))
                 cmd = cmd.substring(8);
             cmd = MpmRegistry.expandIndex(packageIndex, cmd);
+            if (env != null) {
+                boolean words = LoomFileCommands.WRITE.contains(cmd) || LoomTextCommands.program(cmd)
+                        || List.of("sh", "legacy", "request", "lsc", "cd", "nano", "vim", "deps", "check", "unpublish").contains(cmd)
+                        || MpmRegistry.current().tools().containsKey(cmd) || commandName(cmd);
+                arg = words ? env.expandArguments(arg) : env.expand(arg);
+            }
+            if (LoomFileCommands.WRITE.contains(cmd)) {
+                var files = new LoomFileCommands(host, this::resolve, directory);
+                report(files.run(cmd, arg, root(host)).text());
+                paths = "";
+                return;
+            }
             switch (cmd) {
+                case "more" -> {
+                    if (moreOutput.isEmpty()) report(text("shell.ifn.end_pages"));
+                    else pageOutput(moreOutput);
+                }
+                case "clear" -> output = "";
                 case "mpm" -> {
                     if (arg.equalsIgnoreCase("index")) {
                         report("MPM · " + packageIndex.size());
@@ -646,12 +708,11 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                     due = 16; checkAfter = 0;
                     report("[16 CU] request");
                 }
-                case "kernel" -> report(host.router().kernel().status());
                 case "pause","resume","send" -> report(ScriptJobs.control(host,cmd,arg,getPlayer().getUUID(),root(host)));
-                case "ps","kill" -> report(ScriptJobs.status(host,arg,cmd.equals("kill"),getPlayer().getUUID(),root(host)));
+                case "kill" -> report(ScriptJobs.status(host,arg,true,getPlayer().getUUID(),root(host)));
                 case "top" -> {beforeTop=output;nextTop=0;}
                 case "deps" -> {
-                    String path=resolve(arg);
+                    String path=resolve(LoomFileCommands.singlePath(arg));
                     List<String> rows=new ArrayList<>();scriptDeps(host,path,new LinkedHashSet<>(),rows);
                     report(String.join("\n",rows));
                 }
@@ -680,32 +741,9 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                     if (words.size() != 3 || !words.get(1).equals("-o")) throw new IOException("lsc <file.ls> -o <file.exl>");
                     launch(host, resolve(words.getFirst()), resolve(words.getLast()));
                 }
-                case "check", "js", "sfm", "legacy" -> {
-                    String path = resolve(arg);
-                    if ((cmd.equals("js") || cmd.equals("sfm")) && !path.endsWith("." + cmd)) throw new IOException("E_SUFFIX");
-                    launch(host, path, cmd.equals("check") ? "" : cmd.equals("legacy") ? "legacy" : null);
-                }
-                case "run" -> {
-                    if(arg.isBlank())throw new IOException(text("shell.ifn.run_script_publish"));
-                    int space=arg.lastIndexOf(' ');
-                    boolean publishing=space>=0 && arg.substring(space+1).equalsIgnoreCase("publish");
-                    String path=resolve(publishing?arg.substring(0,space).strip():arg);
-                    if(publishing){
-                        router.loom().publish(host,path,getPlayer());report(text("shell.ifn.published")+path);
-                    }else{
-                        if (path.lastIndexOf('.') <= path.lastIndexOf('/')) {
-                            var file = host.mount(path);
-                            if (file.volume().read(file.name()) == null) {
-                                String local = path + ".exl";
-                                if (arg.contains("/") || file.volume().read(file.name() + ".exl") != null) path = local;
-                                else path = commandFile(host, arg);
-                            }
-                        }
-                        launch(host, path, null);
-                    }
-                }
-                case "unpublish" -> { String path=resolve(arg); router.loom().unpublish(host,path,getPlayer()); report("unpublished "+path); }
-                case "orders" -> report(router.loom().status());
+                case "check" -> launch(host, resolve(LoomFileCommands.singlePath(arg)), "");
+                case "run", "js", "sfm", "sh", "legacy" -> runProgram(host, cmd, arg);
+                case "unpublish" -> { String path=resolve(LoomFileCommands.singlePath(arg)); router.loom().unpublish(host,path,getPlayer()); report("unpublished "+path); }
                 case "deliver" -> { router.loom().finishDelivery(host,getPlayer(),arg); report("received "+arg); }
                 case "recover" -> { router.loom().recover(host,getPlayer(),arg); report("recovered "+arg); }
                 case "cancel" -> { pending=null; cancelPlan(); report("ok"); }
@@ -723,15 +761,6 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                             appeng.api.stacks.AEItemKey.of(item),quantity);
                     started=router.getLevel().getGameTime();
                     report("plan ["+preview.backend()+"] "+arg);
-                }
-                case "devices" -> {
-                    var members = host.panel().bus().members();
-                    var devices = members.stream().filter(m -> m.needsAddress()).toList();
-                    for (var m : devices) {
-                        String address = m.address() == 0 ? text("shell.ifn.awaiting_dhcp") : com.covalent.ifn.net.DeviceAddress.text(m.address());
-                        report(address + "  " + m.name());
-                    }
-                    report(text("shell.ifn.addressable_devices") + devices.size() + text("shell.ifn.suffix_17") + (members.size() - devices.size()) + text("shell.ifn.channel_only_parts"));
                 }
                 case "inspect" -> {
                     var args=arg.split("\\s+");
@@ -757,26 +786,17 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                     }
                     report(rows.isEmpty()?"0":String.join("\n",rows));
                 }
-                case "pwd" -> report(directory);
-                case "cd", "ls" -> {
-                    boolean change=cmd.equals("cd");
-                    String dir = arg.isEmpty() ? (change ? "/" : directory) : resolve(arg);
-                    var m=host.mount(dir);
-                    if(!m.volume().isDirectory(m.name()) && m.volume().read(m.name())!=null) throw new IOException("E_NOTDIR");
-                    var entries=m.volume().list(m.name());
-                    var prefix=dir.equals("/")?"/":dir+"/";
-                    paths=String.join("\n",entries.stream().map(n->prefix+n).limit(80).toList());
-                    if(change) {
-                        directory=dir;
-                        if(remoteConnected) LoomLogin.changeDirectory(getPlayer().getUUID(),dir);
-                    } else report(entries.isEmpty() ? text("shell.ifn.empty_directory") : String.join("  ",entries));
+                case "cd" -> {
+                    String dir = arg.isEmpty() ? "/" : resolve(LoomFileCommands.singlePath(arg));
+                    var m = host.mount(dir);
+                    var entries = m.volume().list(m.name());
+                    String prefix = dir.equals("/") ? "/" : dir + "/";
+                    paths = String.join("\n", entries.stream().map(n -> prefix + n).limit(80).toList());
+                    directory = dir;
+                    if (remoteConnected) LoomLogin.changeDirectory(getPlayer().getUUID(), dir);
                 }
-                case "cat" -> {
-                    String path = resolve(arg);
-                    report(MpmRegistry.current().displayFile(path, read(host.mount(path)), getPlayer()));
-                }
-                case "nano" -> {
-                    String path=resolve(arg);
+                case "nano", "vim" -> {
+                    String path = resolve(LoomFileCommands.singlePath(arg));
                     view=null;
                     var m=host.mount(path);
                     if (!root(host)) throw new IOException("E_PERM");
@@ -786,6 +806,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                     edited = m;
                     editedMachine = host.panel().machine();
                     fileText = original == null ? "" : MpmRegistry.current().displayFile(path, original, getPlayer());
+                    vimEditor = cmd.equals("vim");
                     fileName = path;
                 }
                 case "compute", "cpuinfo" -> reportCpu(host,cmd.equals("compute"));
@@ -797,12 +818,10 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                             call.name().equals("vm.alloc") ? m.memory()-m.usedMemory() : Integer.MAX_VALUE); due=call.cost(); checkAfter=0;
                     report("["+due+" CU] "+arg);
                 }
-                case "dmesg" -> report(vm.execute(new LoomBuiltins.Call("log.tail",List.of("12")),(ServerLevel)router.getLevel()));
                 default -> {
                     var f = MpmRegistry.current().tools().get(cmd);
                     if (f == null) {
-                        if (!arg.isEmpty()) throw new IOException("E_COMMAND");
-                        launch(host, commandFile(host, cmd), null);
+                        launch(host, commandFile(host, cmd), null, MpmRegistry.arguments(arg));
                         return;
                     }
                     if (pending != null) throw new IOException("E_BUSY");
@@ -817,21 +836,183 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         } catch(IOException ex) { report(hint(ex.getMessage())); }
     }
 
-    private static String commandFile(LoomMachine host, String name) throws IOException {
-        if (name.endsWith(".exl")) name = name.substring(0, name.length()-4);
-        String directory = name.startsWith("/os/bin/") ? "/os/bin/" : name.startsWith("/bin/") ? "/bin/" : "";
-        name = name.substring(directory.length());
-        if (name.isBlank() || !name.codePoints().allMatch(c -> Character.isLetterOrDigit(c) || c == '-' || c == '_'))
-            throw new IOException("E_COMMAND");
-        var volume = host.mount("/").volume();
-        for (String prefix : directory.isEmpty() ? List.of("/os/bin/", "/bin/") : List.of(directory)) {
-            String path = prefix + name + ".exl";
-            if (volume.read(path) != null) return path;
+    private String fileText(LoomMachine host, String name) throws IOException {
+        String path = resolve(name);
+        var file = host.mount(path);
+        if (file.volume().isDirectory(file.name())) throw new IOException("E_ISDIR");
+        return MpmRegistry.current().displayFile(path, read(file), getPlayer());
+    }
+
+    private String which(LoomMachine host, String arg) throws IOException {
+        var words = MpmRegistry.arguments(arg);
+        if (words.size() != 1) throw new IOException("E_ARITY which <command>");
+        String name = MpmRegistry.expandIndex(packageIndex, words.getFirst().toLowerCase(Locale.ROOT));
+        if (name.equals("mpm") || MpmRegistry.current().tools().containsKey(name)) return "/os/bin/" + name;
+        if (COMMANDS.contains(name)) return name + "  " + text("shell.ifn.builtin");
+        return commandFile(host, name);
+    }
+
+    private String devices(LoomMachine host) throws IOException {
+        var members = host.panel().bus().members();
+        int count = 0;
+        var result = new StringBuilder();
+        for (var m : members) {
+            if (!m.needsAddress()) continue;
+            String address = m.address() == 0 ? text("shell.ifn.awaiting_dhcp") : DeviceAddress.text(m.address());
+            result.append(address).append("  ").append(m.name()).append('\n');
+            count++;
+            if (result.length() > LoomTextCommands.LIMIT) return result.append("… [E_OUTPUT_LIMIT]").toString();
         }
-        throw new IOException("E_COMMAND");
+        return result.append(text("shell.ifn.addressable_devices")).append(count).append(text("shell.ifn.suffix_17"))
+                .append(members.size() - count).append(text("shell.ifn.channel_only_parts")).toString();
+    }
+
+    private void textCommand(LoomMachine host, LoomHardware.Status hardware, String cmd, String raw, MpmEnvironment env) throws IOException {
+        var plan = LoomTextCommands.parse(raw, FactoryLoomShellMenu::commandName);
+        if (plan.composed()) hardware.requireReady();
+        boolean writing = plan.target() != null;
+        if (writing && !root(host)) throw new IOException("E_PERM");
+        String arg = env == null ? plan.args() : cmd.equals("ps") ? env.expand(plan.args()) : env.expandArguments(plan.args());
+        var files = new LoomFileCommands(host, this::resolve, directory);
+        String data;
+        boolean stream = cmd.equals("cat") || cmd.equals("echo") || LoomTextCommands.FILTERS.contains(cmd);
+        if (LoomFileCommands.READ.contains(cmd)) {
+            var listing = files.run(cmd, arg, false, plan.composed());
+            if (!listing.warning().isEmpty()) report(listing.warning());
+            if (listing.paths() != null) paths = String.join("\n", listing.paths());
+            data = listing.text();
+            if (cmd.equals("df")) data = text("shell.ifn.volumes") + "\n" + data;
+            if (!plan.composed() && data.isEmpty()) {
+                report(text(cmd.equals("find") ? "gui.ifn.loomshell.no_match" : "shell.ifn.empty_directory"));
+                return;
+            }
+        } else data = switch (cmd) {
+            case "cat" -> fileText(host, LoomFileCommands.singlePath(arg));
+            case "echo" -> LoomTextCommands.echo(arg);
+            case "which" -> which(host, arg);
+            case "devices" -> devices(host);
+            case "pwd" -> directory;
+            case "ps" -> ScriptJobs.status(host, arg, false, getPlayer().getUUID(), root(host));
+            case "kernel" -> host.router().kernel().status();
+            case "orders" -> router.loom().status();
+            case "dmesg" -> vm.execute(new LoomBuiltins.Call("log.tail", List.of("12")), (ServerLevel) router.getLevel());
+            default -> LoomTextCommands.filter(cmd, arg, null, path -> fileText(host, path));
+        };
+        if (plan.composed()) {
+            if (!stream && !data.isEmpty() && !data.endsWith("\n")) data += "\n";
+            if (plan.hasProgram()) {
+                pipeline(host, plan, env, null, data);
+                return;
+            }
+            data = plan.apply(data, env);
+        }
+        if (writing) {
+            String target = env == null ? plan.target() : env.expandArguments(plan.target());
+            files.redirect(LoomFileCommands.singlePath(target), plan.append(), data, root(host));
+            report("OK");
+        } else if (data.isEmpty() && (cmd.equals("grep") || !plan.filters().isEmpty())) {
+            report(text("gui.ifn.loomshell.no_match"));
+        } else {
+            if ((!plan.filters().isEmpty() || stream && !cmd.equals("cat")) && data.endsWith("\n")) data = data.substring(0, data.length() - 1);
+            pageOutput(data);
+        }
+    }
+
+    private void pipeline(LoomMachine host, LoomTextCommands.Plan plan, MpmEnvironment env,
+                          LoomTextCommands.Program first, String input) throws IOException {
+        String target = null;
+        if (plan.target() != null) {
+            if (!root(host)) throw new IOException("E_PERM");
+            target = resolve(LoomFileCommands.singlePath(env == null ? plan.target() : env.expandArguments(plan.target())));
+        }
+        var stages = new ArrayList<LoomTextCommands.Stage>();
+        for (String step : plan.filters()) {
+            var pair = step.split("\\s+", 2);
+            String name = pair[0].toLowerCase(Locale.ROOT);
+            String args = pair.length > 1 ? pair[1] : "";
+            if (env != null) args = env.expandArguments(args);
+            if (LoomTextCommands.FILTERS.contains(name)) {
+                var filter = new LoomTextCommands.Filter(name, args);
+                if (first == null) input = filter.apply(input);
+                else stages.add(filter);
+            } else {
+                var program = program(host, name, args, false);
+                if (first == null) first = program;
+                else stages.add(program);
+            }
+        }
+        if (first == null) throw new IOException("E_PIPE");
+        var invocation = new ScriptJobs.Invocation(directory, first.arguments(), input);
+        launch(host, first.path(), null, invocation, new LoomTextCommands.Pipeline(stages, target, plan.append()));
+    }
+
+    private static boolean commandName(String name) {
+        return !name.isEmpty() && !COMMANDS.contains(name) && !MpmRegistry.current().tools().containsKey(name)
+                && name.codePoints().allMatch(c -> Character.isLetterOrDigit(c) || c == '-' || c == '_');
+    }
+
+    private static String commandFile(LoomMachine host, String name) throws IOException {
+        return LoomPrograms.commandFile(name, host.mount("/").volume()::read);
+    }
+
+    private void runProgram(LoomMachine host, String command, String raw) throws IOException {
+        var program = program(host, command, raw, true);
+        if (program != null) launch(host, program.path(), command.equals("legacy") ? "legacy" : null, program.arguments());
+    }
+
+    private LoomTextCommands.Program program(LoomMachine host, String command, String raw, boolean allowPublish) throws IOException {
+        if (!List.of("run", "js", "sfm", "sh", "legacy").contains(command))
+            return new LoomTextCommands.Program(commandFile(host, command), MpmRegistry.arguments(raw));
+        if (raw.isBlank() && command.equals("sh")) throw new IOException("E_ARITY sh <file.sh> [args]");
+        if (raw.isBlank()) throw new IOException(text("shell.ifn.run_script_publish"));
+        boolean run = command.equals("run");
+        int last = raw.lastIndexOf(' ');
+        boolean publish = run && last >= 0 && raw.substring(last + 1).equalsIgnoreCase("publish");
+        String literal = publish ? raw.substring(0, last).strip() : raw;
+        List<String> words;
+        if (!literal.startsWith("'") && !literal.startsWith("\"") && literal.length() <= 256
+                && (literal.contains(" ") || literal.contains("'") || literal.contains("\""))
+                && !literal.contains(" -- ") && !literal.endsWith(" --") && existingProgram(host, literal)) {
+            words = publish ? List.of(literal, "publish") : List.of(literal);
+        } else words = MpmRegistry.arguments(raw);
+        if (words.isEmpty() || words.getFirst().isBlank()) throw new IOException("E_PATH");
+        String name = words.getFirst();
+        String path = resolve(name);
+        if (path.endsWith(".sh")) publish = false;
+        if (publish && words.size() > 2 && !words.get(1).equals("--")) throw new IOException(text("shell.ifn.run_script_publish"));
+        if (publish && words.size() == 2) {
+            if (!allowPublish) throw new IOException("E_PIPE");
+            router.loom().publish(host, path, getPlayer());
+            report(text("shell.ifn.published") + path);
+            return null;
+        }
+        return LoomPrograms.resolve(directory, command, words, file -> {
+            var mount = host.mount(file);
+            return mount.volume().read(mount.name());
+        });
+    }
+
+    private boolean existingProgram(LoomMachine host, String name) throws IOException {
+        String path;
+        try { path = resolve(name); }
+        catch (IOException invalid) { return false; }
+        var file = host.mount(path);
+        return file.volume().read(file.name()) != null || path.lastIndexOf('.') <= path.lastIndexOf('/')
+                && path.length() <= 252 && file.volume().read(file.name() + ".exl") != null;
     }
 
     private void launch(LoomMachine host, String path, String target) throws IOException {
+        launch(host, path, target, List.of());
+    }
+
+    private void launch(LoomMachine host, String path, String target, List<String> arguments) throws IOException {
+        var invocation = target == null || target.equals("legacy")
+                ? new ScriptJobs.Invocation(directory, arguments) : ScriptJobs.Invocation.DEFAULT;
+        launch(host, path, target, invocation, null);
+    }
+
+    private void launch(LoomMachine host, String path, String target, ScriptJobs.Invocation invocation,
+                        LoomTextCommands.Pipeline pipeline) throws IOException {
         var user = getPlayer().getUUID();
         var terminal = domain;
         var server = getPlayer().getServer();
@@ -849,7 +1030,9 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                 return live != null && live.page() == session.page() && live.machine().equals(host.panel().machine());
             };
         }
-        int job = host.router().kernel().submit(host, path, target, user, delegated);
+        int job = pipeline == null
+                ? host.router().kernel().submit(host, path, target, user, delegated, invocation)
+                : host.router().kernel().submit(host, path, target, user, delegated, invocation, pipeline);
         report(text("shell.ifn.started_ls_job") + job + " · ps " + job + text("shell.ifn.to_view_output"));
     }
 
@@ -926,7 +1109,15 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             case "E_IP" -> text("shell.ifn.invalid_ip");
             case "E_NO_NETWORK" -> text("shell.ifn.offline");
             case "E_COMPUTE_CONFIG" -> text("shell.ifn.check_compute");
+            case "E_ENCODING" -> text("shell.ifn.encoding");
             case "E_PATH" -> text("shell.ifn.invalid_path");
+            case "E_EXIST" -> text("shell.ifn.exists");
+            case "E_NOTEMPTY" -> text("shell.ifn.not_empty");
+            case "E_ROFS", "E_READONLY" -> text("shell.ifn.read_only");
+            case "E_PIPE" -> text("shell.ifn.pipe");
+            case "E_MPM_QUOTE" -> text("shell.ifn.quote");
+            case "E_OUTPUT_LIMIT" -> text("shell.ifn.output_limit");
+            case "E_CWD" -> text("shell.ifn.cwd_busy");
             case "E_NOTDIR" -> text("shell.ifn.expected_a_directory_got_a_file");
             case "E_COMMAND" -> text("shell.ifn.unknown_command_type_help_for_a_list");
             case "E_NOENT" -> text("shell.ifn.file_missing");
@@ -1041,9 +1232,12 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         super.broadcastChanges();
     }
 
-    private void save(String text) {
-        if (!isServerSide() || edited==null || text.length()>12000) return;
+    private void save(String text, boolean close) {
+        if (!isServerSide() || edited == null) return;
+        saveRevision++;
         try {
+            LoomEncoding.require(text);
+            if (text.length() > 12000) throw new IOException("E_EDITOR_SIZE");
             var host=machine();
             checkSession(host);
             if (edited==null) throw new IOException("E_SESSION");
@@ -1057,6 +1251,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             if (fileName.equals("/os/kernel") || fileName.equals("/os/etc/compute.json")) host.router().hardware().invalidate();
             original=text; fileText=text;
             report(text("shell.ifn.saved")+fileName);
+            if (close) closeFile();
         } catch(IOException ex) { report(hint(ex.getMessage())); }
     }
 }

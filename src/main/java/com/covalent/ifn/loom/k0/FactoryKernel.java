@@ -102,10 +102,13 @@ public final class FactoryKernel implements Machine.Observer {
         int due;
         long handle;
         boolean paused;
-        final StringBuilder line = new StringBuilder();
+        final ProcessPipe pipe;
+        ShellRunner shell;
+        Process parent;
 
         Process(ScriptJobs.Job job, String path, String target, String source, ProcessFiles files,
-                UUID user, BooleanSupplier delegated) throws IOException {
+                UUID user, BooleanSupplier delegated, ProcessPipe pipe) throws IOException {
+            this.pipe = pipe;
             this.job = job;
             this.path = path;
             this.target = target;
@@ -115,28 +118,36 @@ public final class FactoryKernel implements Machine.Observer {
             this.delegated = delegated;
             original = target == null || target.isEmpty() ? null : files.read(target);
             due = Math.max(1, (source.getBytes(StandardCharsets.UTF_8).length + 126) / 127)
-                    * (GuestDisk.script(path) ? 12 : 4);
-        }
-
-        void flush() {
-            if (!line.isEmpty()) {
-                job.print(line.toString());
-                line.setLength(0);
-            }
+                    * (GuestDisk.script(path) || path.endsWith(".sh") ? 12 : 4);
         }
     }
 
     public int submit(LoomMachine m, String path, String target, UUID user, BooleanSupplier delegated) throws IOException {
+        return submit(m, path, target, user, delegated, ScriptJobs.Invocation.DEFAULT);
+    }
+
+    public int submit(LoomMachine m, String path, String target, UUID user, BooleanSupplier delegated,
+                      ScriptJobs.Invocation invocation) throws IOException {
+        var plan = target == null && LoomVolume.utility(path)
+                ? new LoomTextCommands.Pipeline(List.of(), null, false) : null;
+        return submit(m, path, target, user, delegated, invocation, plan);
+    }
+
+    public int submit(LoomMachine m, String path, String target, UUID user, BooleanSupplier delegated,
+                      ScriptJobs.Invocation invocation, LoomTextCommands.Pipeline plan) throws IOException {
         ensure(m);
-        boolean legacy = "legacy".equals(target) || target == null && !GuestDisk.script(path)
-                && !path.endsWith(".exl") && !path.endsWith(".lvm");
-        if (!legacy && !GuestDisk.script(path) && !path.endsWith(".exl") && !path.endsWith(".lvm")) throw new IOException("E_SUFFIX");
+        boolean shell = path.endsWith(".sh");
+        if (shell && target != null && !target.isEmpty()) throw new IOException("E_SUFFIX");
+        boolean nativeFile = GuestDisk.script(path) || path.endsWith(".exl") || path.endsWith(".lvm");
+        boolean legacy = "legacy".equals(target) || target == null && !shell && !nativeFile;
+        if (plan != null && (legacy || shell || target != null)) throw new IOException("E_PIPE");
+        if (!legacy && !shell && !nativeFile) throw new IOException("E_SUFFIX");
         if (!legacy && target != null && !target.isEmpty() && (!path.endsWith(".ls") || !target.endsWith(".exl")))
             throw new IOException("E_SUFFIX");
         var mount = m.mount(path);
         String source = mount.volume().read(mount.name());
         if (source == null) throw new IOException("E_NOENT " + path);
-        var job = ScriptJobs.submit(m, path, user, delegated);
+        var job = ScriptJobs.submit(m, path, user, delegated, invocation);
         try {
             if (legacy) {
                 job.legacy(source);
@@ -144,7 +155,15 @@ public final class FactoryKernel implements Machine.Observer {
             }
             if (target != null && !target.isEmpty() && !job.root(m)) throw new IOException("E_PERM");
             var files = job.files();
-            jobs.put(job.pid(), new Process(job, path, target, source, files, user, delegated));
+            ProcessPipe pipe = null;
+            if (plan != null) {
+                if (plan.target() != null && !job.root(m)) throw new IOException("E_PERM");
+                pipe = new ProcessPipe(plan, files);
+                job.stage(path, invocation.arguments(), invocation.stdin());
+            }
+            var process = new Process(job, path, target, source, files, user, delegated, pipe);
+            if (shell && target == null) process.shell = new ShellRunner(path, source, invocation, job);
+            jobs.put(job.pid(), process);
             ScriptJobs.schedule(host);
             return job.pid();
         } catch (IOException | RuntimeException e) {
@@ -153,9 +172,37 @@ public final class FactoryKernel implements Machine.Observer {
         }
     }
 
+    private void stage(Process p, ProcessPipe pipe, LoomTextCommands.Program program) throws IOException {
+        var next = new Process(p.job, program.path(), null, pipe.source(program.path()), p.files, p.user, p.delegated, pipe);
+        next.parent = p.shell != null ? p : p.parent;
+        jobs.put(p.job.pid(), next);
+    }
+
+    private void queueShell(Process p) {
+        p.due = 8;
+        jobs.put(p.job.pid(), p);
+    }
+
     private void launch(Process p) {
         try {
+            if (p.shell != null) {
+                jobs.remove(p.job.pid());
+                if (!p.shell.loaded()) p.files.unchanged(p.path, p.source);
+                else p.files.checkVolume(p.path);
+                var next = p.shell.step(host, p.source);
+                if (next != null) stage(p, next.pipe(), next.program());
+                else if (p.shell.done()) p.shell.finish();
+                else queueShell(p);
+                return;
+            }
             p.files.unchanged(p.path, p.source);
+            if (p.path.endsWith(".sh")) {
+                new ShellProgram(p.source);
+                p.job.print("OK " + p.path);
+                p.job.end("DONE K0");
+                jobs.remove(p.job.pid());
+                return;
+            }
             var mpm = new GuestMpm(MpmRegistry.current().guest(host, p.user, p.delegated));
             mpm.bindSystem(FactoryCalls.bind(host, p.job, p.files));
             var disk = GuestDisk.mounted(mpm, p.files);
@@ -179,7 +226,7 @@ public final class FactoryKernel implements Machine.Observer {
                 p.handle = vm.launch(disk, p.path, p.job.bytes(), inventory);
             } catch (IllegalArgumentException unsupported) {
                 String reason = Objects.toString(unsupported.getMessage(), "");
-                if (!p.path.endsWith(".ls") || !reason.startsWith("E_LS") || reason.endsWith(" limit")
+                if (p.pipe != null || !p.path.endsWith(".ls") || !reason.startsWith("E_LS") || reason.endsWith(" limit")
                         || reason.endsWith("circular import")) throw unsupported;
                 p.job.legacy(p.source);
                 p.job.print("LS compatibility · " + unsupported.getMessage());
@@ -191,7 +238,7 @@ public final class FactoryKernel implements Machine.Observer {
         } catch (IOException | RuntimeException | StackOverflowError failure) {
             cancel(p.job.pid());
             p.job.print(Objects.toString(failure.getMessage(), "E_SCRIPT"));
-            p.job.end("FAILED K0");
+            p.job.end("FAILED K0" + location(p));
         }
     }
 
@@ -253,18 +300,55 @@ public final class FactoryKernel implements Machine.Observer {
     }
     @Override public void output(long handle, String text) {
         var p = handles.get(handle);
-        if (p == null) return;
-        for (int i = 0; i < text.length(); i++) {
-            char ch = text.charAt(i);
-            if (ch == '\n') p.flush();
-            else if (p.line.length() < 256) p.line.append(ch);
-        }
+        if (p != null) p.job.write(text);
     }
+    private static String location(Process p) {
+        var shell = p.parent == null ? p.shell : p.parent.shell;
+        return shell == null ? "" : shell.location();
+    }
+
     @Override public void exit(long handle, long result, String failure, int pc) {
         var p = handles.remove(handle);
         if (p == null) return;
         jobs.remove(p.job.pid());
-        p.flush();
-        p.job.end(failure == null ? "DONE K0 exit=" + result : "FAILED K0 " + failure + " pc=" + pc);
+        p.job.flush();
+        if (failure != null) {
+            p.job.end("FAILED K0 " + failure + " pc=" + pc + location(p));
+            return;
+        }
+        if (p.pipe != null) {
+            try {
+                if (p.parent != null) p.files.checkVolume(p.parent.path);
+                if (result == 0) {
+                    var next = p.pipe.advance(p.job);
+                    if (next != null) {
+                        stage(p, p.pipe, next);
+                        return;
+                    }
+                } else if (p.parent == null) {
+                    p.job.end("FAILED K0 exit=" + result);
+                    return;
+                } else p.pipe.failed(p.job);
+                if (p.parent != null) {
+                    p.parent.shell.resume(result);
+                    queueShell(p.parent);
+                    return;
+                }
+            } catch (IOException | RuntimeException error) {
+                if (p.parent != null && error instanceof IOException io) {
+                    try {
+                        p.parent.shell.recover(io);
+                        queueShell(p.parent);
+                        return;
+                    } catch (IOException fatal) {
+                        p.job.end("FAILED K0 " + fatal.getMessage() + location(p));
+                        return;
+                    }
+                }
+                p.job.end("FAILED K0 " + Objects.toString(error.getMessage(), "E_PIPE") + location(p));
+                return;
+            }
+        }
+        p.job.end("DONE K0 exit=" + result);
     }
 }

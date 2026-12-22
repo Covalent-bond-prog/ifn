@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 public record MpmCatalog(List<Library> libraries) {
     public MpmCatalog {
@@ -48,6 +49,35 @@ public record MpmCatalog(List<Library> libraries) {
     @FunctionalInterface
     public interface Handler {
         String invoke(GitHistory.Files files, List<String> args) throws IOException;
+    }
+
+    @FunctionalInterface
+    public interface Variable {
+        String get(String name) throws IOException;
+    }
+
+    private static final Pattern VARIABLE = Pattern.compile("(?<!\\P{javaWhitespace})\\$([A-Z][A-Z0-9_]*)(?!\\P{javaWhitespace})");
+
+    public static String expand(String text, Variable variables, boolean arguments) throws IOException {
+        if (text.indexOf('$') < 0) return text;
+        var matcher = VARIABLE.matcher(text);
+        var result = new StringBuilder();
+        int i = 0;
+        char quote = 0;
+        while (matcher.find()) {
+            while (i < matcher.start()) {
+                char c = text.charAt(i++);
+                if (quote != 0) {
+                    if (c == quote) quote = 0;
+                } else if (c == '\'' || c == '"') quote = c;
+            }
+            if (quote != 0) continue;
+            String value = variables.get(matcher.group(1));
+            if (arguments) value = "'" + value.replace("'", "'\"'\"'") + "'";
+            matcher.appendReplacement(result, java.util.regex.Matcher.quoteReplacement(value));
+            if (result.length() > 65536) throw new IOException("E_OUTPUT_LIMIT");
+        }
+        return matcher.appendTail(result).toString();
     }
 
     public static List<String> arguments(String input) throws IOException {
