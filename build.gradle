@@ -331,6 +331,9 @@ simulationDistance:5
 maxFps:60
 onboardAccessibility:false
 ''', 'UTF-8')
+            def settings = options.readLines('UTF-8').findAll { !it.startsWith('soundCategory_master:') }
+            settings.add('soundCategory_master:0.0')
+            options.setText(settings.join('\n') + '\n', 'UTF-8')
         }
         doLast {
             if (!new File(clientDir.get().asFile,'saves/' + world + '/ifn-passed.txt').isFile())

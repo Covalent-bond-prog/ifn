@@ -102,7 +102,7 @@ public class RouterScreen extends AEBaseScreen<RouterMenu> {
     @Override
     protected void init() {
         super.init();
-        frequency = new AETextField(style, font, leftPos + 198, topPos + 63, 48, 16);
+        frequency = new AETextField(style, font, leftPos + 131, topPos + 63, 63, 16);
         frequency.setMaxLength(10);
         frequency.setFilter(value -> value.isEmpty() || value.matches("[0-9]{1,10}") && Long.parseLong(value) <= Integer.MAX_VALUE);
         displayedFrequency = -1;

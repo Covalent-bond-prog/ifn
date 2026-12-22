@@ -28,6 +28,8 @@ ROM 现附带[十一个标准库模块](src/main/resources/assets/ifn/ae2guide/_
 
 DHCP 修改网段前缀或网关后，保留原 IP 的设备也会刷新子网掩码和网关。为 `/25` 到 `/30` 的子网新增地址池时，建议范围会避开网络地址、网关和广播地址。
 
+无线路由器装上闪电频道卡后，频率输入框和「设频」按钮不再重叠。英文版的掩码标签可完整显示。
+
 本分支还移植了 0.4.8 至 0.4.10 的游戏更新。
 
 1. **0.4.8** 重排路由器面板和租约列表，区分「自动领取」与「应用网段」。ME 过载集成工厂控制终端采用 AE2 风格的显示屏，右键打开 ME 存储，蹲下右键进入 LoomShell。左侧按钮可在两者间切换，沿用原有网络权限检查。
@@ -61,6 +63,8 @@ Factory files and text pipelines use UTF-8. Writes do not add a BOM. LS, JS, SFM
 Use `service list` to inspect services and `service enable` to register startup scripts. The read-only `httpd`, `gitd` and `dfsd` services default to off and operate only inside the game. Requests from other factories require a firewall rule. Rebooting ends ordinary processes and restarts enabled scripts from the beginning.
 
 DHCP now refreshes the subnet mask and gateway on devices that keep their IP address after a configuration change. Suggested address pools for `/25` through `/30` subnets exclude the network, gateway and broadcast addresses.
+
+On wireless routers with a Lightning Frequency Card, the frequency field and **Tune** button now sit side by side. The English **Netmask** label fits beside the address field.
 
 This branch also includes gameplay updates from 0.4.8 through 0.4.10.
 

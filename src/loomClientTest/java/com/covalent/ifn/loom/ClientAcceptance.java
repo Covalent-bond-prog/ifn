@@ -34,6 +34,7 @@ public final class ClientAcceptance {
     private static final String EDIT_PATH = "/home/beta.ls";
     private static final String EDIT_TEXT = "print \"工厂 UTF-8\";";
     private static int frames, seen, ticks, last = -1;
+    private static net.minecraft.client.gui.screens.Screen lastScreen;
     private static final String WORLD = System.getProperty("ifn.testWorld", "");
 
     private static void click(net.minecraft.client.gui.screens.Screen screen, net.minecraft.client.gui.components.AbstractWidget widget) {
@@ -95,6 +96,9 @@ public final class ClientAcceptance {
         var mc = Minecraft.getInstance();
         if (WORLD.isEmpty() || mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
         if (!ready && ++frames >= 30 && mc.screen == null) {
+            float volume = mc.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MASTER);
+            if (volume != 0.0f) throw new AssertionError("Test client master volume " + volume);
+            System.out.println("IFN_CLIENT_AUDIO_OK master=" + volume);
             for (var entry : ReleaseContentChecks.BLOCKS) {
                 var block = entry.get();
                 var missing = mc.getModelManager().getMissingModel();
@@ -120,6 +124,10 @@ public final class ClientAcceptance {
             }
             System.out.println("IFN_CLIENT_MODELS_OK renderedModels=13 items=13 pages=" + pages.size() + " maxLines=" + max);
             ready = true;
+        }
+        if (lastScreen != mc.screen) {
+            lastScreen = mc.screen;
+            seen = 0;
         }
         if (mc.screen instanceof WorkshopScreen view && view.getMenu().formed) {
             var menu = view.getMenu();
@@ -148,7 +156,25 @@ public final class ClientAcceptance {
                 seen = 0;
             }
         }
-        if (!routerSeen && mc.screen instanceof com.covalent.ifn.client.RouterScreen && ++seen > 12) {
+        if (!routerSeen && mc.screen instanceof com.covalent.ifn.client.RouterScreen router && ++seen > 12) {
+            if (mc.font.width(net.minecraft.client.resources.language.I18n.get("gui.ifn.router.mask")) > 54)
+                throw new AssertionError("Router mask label overlaps field");
+            if (LIGHTNING && seen == 13) {
+                if (!router.getMenu().lightning) throw new AssertionError("Missing lightning card");
+                var input = router.children().stream().filter(appeng.client.gui.widgets.AETextField.class::isInstance)
+                        .map(appeng.client.gui.widgets.AETextField.class::cast).filter(w -> w.visible).findFirst().orElseThrow();
+                var tune = router.children().stream().filter(net.minecraft.client.gui.components.Button.class::isInstance)
+                        .map(net.minecraft.client.gui.components.Button.class::cast)
+                        .filter(w -> w.getMessage().getString().equals(net.minecraft.client.resources.language.I18n.get("gui.ifn.router.tune")))
+                        .findFirst().orElseThrow();
+                if (input.getRight() >= tune.getX()) throw new AssertionError("Overlapping frequency controls");
+                click(router,input);
+                input.selectAll();
+                for (char ch : "314159".toCharArray()) router.charTyped(ch,0);
+                click(router,tune);
+                return;
+            }
+            if (LIGHTNING && (seen < 19 || router.getMenu().frequency != 314159)) return;
             Screenshot.grab(mc.gameDirectory,"ifn-ROUTER.png",mc.getMainRenderTarget(),msg -> {});
             routerSeen = true;
             seen = 0;
@@ -271,14 +297,17 @@ public final class ClientAcceptance {
         });
         t += 145;
         var router = root.south(6);
-        level.setBlockAndUpdate(router,NETWORK_ROUTER_L3.get().defaultBlockState());
+        level.setBlockAndUpdate(router,(LIGHTNING ? WIRELESS_ROUTERS.get("wireless_router_l3").get()
+                : NETWORK_ROUTER_L3.get()).defaultBlockState());
+        var routerHost = (com.covalent.ifn.block.NetworkRouterBlockEntity)level.getBlockEntity(router);
+        if (LIGHTNING) routerHost.getUpgrades().setItemDirect(0,IfnItems.LIGHTNING_CARD.get().getDefaultInstance());
         test.runAtTickTime(t,() -> player.teleportTo(router.getX()+0.5,router.getY(),router.getZ()+1.5));
         test.runAtTickTime(t+20,() -> appeng.menu.MenuOpener.open(com.covalent.ifn.menu.RouterMenu.TYPE,player,
                 appeng.menu.locator.MenuLocators.forBlockEntity(level.getBlockEntity(router))));
         test.runAtTickTime(t+70,() -> {
-            test.assertTrue(routerSeen,"Router UI");
+            test.assertTrue(routerSeen && (!LIGHTNING || routerHost.frequency() == 314159),"Router UI " + routerHost.frequency());
             player.closeContainer();
-            System.out.println("IFN_CLIENT_ROUTER_OK");
+            System.out.println("IFN_CLIENT_ROUTER_OK frequency=" + routerHost.frequency());
             if (!LIGHTNING) test.succeed();
         });
         if (!LIGHTNING) return;

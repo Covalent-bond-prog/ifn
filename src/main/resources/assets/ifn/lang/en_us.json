@@ -417,7 +417,7 @@
   "gui.ifn.router.apply": "Apply subnet",
   "gui.ifn.router.claim": "Auto subnet",
   "gui.ifn.router.clear": "Clear",
-  "gui.ifn.router.mask": "Subnet mask",
+  "gui.ifn.router.mask": "Netmask",
   "gui.ifn.router.incomplete": "Fill in all four parts of the subnet and mask.",
   "gui.ifn.ipv4.address": "IP address",
   "gui.ifn.ipv4.start": "Start address",
