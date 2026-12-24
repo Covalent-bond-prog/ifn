@@ -1,4 +1,4 @@
-# IFN 1.0.1 · LoomVM 开发分支 / LoomVM development branch
+# IFN 1.0.2 · LoomVM 开发分支 / LoomVM development branch
 
 ## 中文
 
