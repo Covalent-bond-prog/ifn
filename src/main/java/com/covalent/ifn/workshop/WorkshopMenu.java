@@ -17,7 +17,12 @@ import static com.covalent.ifn.workshop.WorkshopBlock.Kind;
 
 public final class WorkshopMenu extends AEBaseMenu {
     public static final MenuType<WorkshopMenu> TYPE = MenuTypeBuilder.create(WorkshopMenu::new,WorkshopController.class)
-            .withMenuTitle(c -> c.kind() == Kind.NETWORK ? Component.translatable("gui.ifn.workshop.panel") : c.getBlockState().getBlock().getName())
+            .withMenuTitle(c -> Component.translatable(switch (c.kind()) {
+                case NETWORK -> "gui.ifn.workshop.panel";
+                case CRAFTING -> "gui.ifn.workshop.crafting";
+                case SIMULATION -> "gui.ifn.workshop.simulation";
+                case PROCESSING -> "gui.ifn.workshop.processing";
+            }))
             .buildUnregistered(ResourceLocation.parse("ifn:workshop"));
     public final WorkshopController host;
     @GuiSync(10) public boolean formed;
@@ -93,7 +98,7 @@ public final class WorkshopMenu extends AEBaseMenu {
         devices = room.devices().size();
         side = layout.sideLimit();
         height = layout.height();
-        switches = layout.switches();
+        switches = layout.switches() - (panel.rackPower() ? 0 : layout.mounted());
         if (host.kind().simulated()) {
             var inv = host.getInternalInventory();
             pages = inv.size();

@@ -82,6 +82,13 @@ public final class IfnBlocks {
     public static final Supplier<Block> SEALED_PRESSURE_WALL = wall("sealed_pressure_wall",WorkshopMaterials.SEALED_PRESSURE);
     public static final Supplier<Block> HEATPROOF_WALL = wall("heatproof_wall",WorkshopMaterials.HEATPROOF);
     public static final Supplier<Block> SHIELDED_WALL = wall("shielded_wall",WorkshopMaterials.SHIELDED);
+    public static final Supplier<Block> RACK = BLOCKS.register("rack", com.covalent.ifn.workshop.RackBlock::new);
+    public static final Supplier<Block> WORKSHOP_LIGHT = BLOCKS.register("workshop_light",
+            () -> new Block(BlockBehaviour.Properties.of().strength(3, 8).sound(SoundType.GLASS).lightLevel(state -> 15)));
+    public static final Supplier<Block> RADIATOR = simple("radiator", 4);
+    public static final Supplier<Block> SHIELDED_DOOR = BLOCKS.register("shielded_door", com.covalent.ifn.workshop.WorkshopDoor::new);
+    public static final Supplier<Block> GLASS_DOOR = BLOCKS.register("glass_door", com.covalent.ifn.workshop.WorkshopDoor::new);
+    public static final Supplier<Block> SEALED_DOOR = BLOCKS.register("sealed_door", com.covalent.ifn.workshop.WorkshopDoor::new);
     public static final Supplier<Block> NETWORK_ROOM_CONTROLLER = BLOCKS.register("network_room_controller",
             () -> new com.covalent.ifn.workshop.WorkshopBlock(com.covalent.ifn.workshop.WorkshopBlock.Kind.NETWORK));
     public static final Supplier<Block> CRAFTING_WORKSHOP_CONTROLLER = BLOCKS.register("crafting_workshop_controller",

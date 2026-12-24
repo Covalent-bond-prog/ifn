@@ -13,6 +13,17 @@ item_ids:
   - ifn:sealed_pressure_wall
   - ifn:heatproof_wall
   - ifn:shielded_wall
+  - ifn:rack
+  - ifn:workshop_light
+  - ifn:radiator
+  - ifn:shielded_door
+  - ifn:glass_door
+  - ifn:sealed_door
+  - ifn:rack_switch_p1200
+  - ifn:rack_switch_p1500
+  - ifn:rack_switch_p1900
+  - ifn:rack_switch_h600
+  - ifn:rack_switch_h900p
   - ifn:network_room_controller
   - ifn:crafting_workshop_controller
   - ifn:simulated_crafting_controller
@@ -39,6 +50,22 @@ Right-click the controller and use the arrows to browse device names, LAN addres
 | 3 | 96×96 | 16 |
 
 Each switch inside a valid network room doubles the factory router's base forwarding slots. The total is capped at 4,200,000,000. Actual devices still need [cabling, channels and addresses](lan.md).
+
+## Racks and workshop doors
+
+Each rack has 8U, numbered from the bottom. Use a switch on the front to fill two consecutive units. If there is no space above, the rack tries the unit below. Right-click either half with an empty hand to remove the switch. Sneak and right-click with an empty hand to inspect it. Stack two racks to hold eight switches. Other equipment blocks occupy 1U and remain off. Existing ME switches work either on their own or as 2U modules.
+
+A powered factory runs rack switches in valid network rooms. Each doubles the base slots. Then each copper port adds one slot, subject to the same factory cap. Optical ports and switching speeds are reserved for Star Sky Craft.
+
+| Model | Copper | Optical | Switching speed |
+| --- | --- | --- | --- |
+| IFN P1200 | 8 | 2 | 24 Gbps |
+| IFN P1500 | 16 | 4 | 48 Gbps |
+| IFN P1900 | 24 | 4 | 128 Gbps |
+| IFN H600 | 6 | 6 | 240 Gbps |
+| IFN H900P | 12 | 8 | 480 Gbps |
+
+Glass doors fit all wall types. Shielded doors fit shielded walls. Sealed doors fit pressure, sealed pressure and cleanroom walls. Face across the wall when placing. Pair matching doors with opposite outer hinges for manual and redstone control. Open doors still complete the wall. Ceiling lights emit light level 15. Ceiling radiators are decorative.
 
 ## Crafting workshop
 
@@ -147,3 +174,25 @@ Each simulated workshop can run up to 18,446,744,073,709,551,615 operations per 
 <RecipesFor id="ifn:simulated_crafting_controller" />
 
 <RecipesFor id="ifn:simulated_processing_controller" />
+
+<RecipesFor id="ifn:rack" />
+
+<RecipesFor id="ifn:workshop_light" />
+
+<RecipesFor id="ifn:radiator" />
+
+<RecipesFor id="ifn:shielded_door" />
+
+<RecipesFor id="ifn:glass_door" />
+
+<RecipesFor id="ifn:sealed_door" />
+
+<RecipesFor id="ifn:rack_switch_p1200" />
+
+<RecipesFor id="ifn:rack_switch_p1500" />
+
+<RecipesFor id="ifn:rack_switch_p1900" />
+
+<RecipesFor id="ifn:rack_switch_h600" />
+
+<RecipesFor id="ifn:rack_switch_h900p" />

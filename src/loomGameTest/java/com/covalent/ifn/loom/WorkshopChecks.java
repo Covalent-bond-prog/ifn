@@ -589,12 +589,90 @@ final class WorkshopChecks {
             });
         }
     }
+    private static void rackAndDoors(GameTestHelper test, LoomMachine host, WorkshopController network, Runnable refresh) {
+        var level = test.getLevel();
+        var pos = network.getBlockPos().south();
+        level.setBlockAndUpdate(pos, RACK.get().defaultBlockState());
+        var rack = (RackBlockEntity) level.getBlockEntity(pos);
+        var models = RackSwitchItem.Model.values();
+        for (int i=0; i<4; i++) {
+            var stack = IfnItems.RACK_SWITCHES.get(models[i]).get().getDefaultInstance();
+            test.assertTrue(rack.mount(i*2, stack) == i*2 && rack.anchor(i*2+1) == i*2, "Mount 2U " + i);
+            test.assertTrue(rack.mount(i*2+1, stack) == -1, "Overlap");
+        }
+        test.assertTrue(rack.mount(7, Items.FURNACE.getDefaultInstance()) == -1 && !rack.running(0), "Full, no power");
+        var saved = rack.saveWithoutMetadata(level.registryAccess());
+        var copy = new RackBlockEntity(pos, rack.getBlockState());
+        copy.loadWithComponents(saved,level.registryAccess());
+        test.assertTrue(copy.switches()==4 && copy.copperPorts()==54 && copy.eject(7).is(IfnItems.RACK_SWITCHES.get(models[3]).get())
+                && copy.eject(6).isEmpty(), "2U save and eject once");
+        var h900p = IfnItems.RACK_SWITCHES.get(RackSwitchItem.Model.H900P).get().getDefaultInstance();
+        test.assertTrue(copy.mount(7,h900p)==6 && copy.copperPorts()==60 && copy.switches()==4
+                && !copy.getInternalInventory().insertItem(7,Items.CHEST.getDefaultInstance(),false).isEmpty()
+                && copy.eject(8).isEmpty() && !copy.fits(Integer.MAX_VALUE,h900p), "Top 2U, automation and rack bounds");
+        copy.eject(6);
+        test.assertTrue(copy.mount(6,IfnItems.NETWORK_SWITCH.get().getDefaultInstance())==6
+                && copy.switches()==4 && copy.anchor(7)==6 && copy.copperPorts()==48, "Legacy switch occupies 2U");
+        refresh.run();
+        var layout = host.panel().shape().layout();
+        test.assertTrue(layout.mounted()==4 && layout.switches()==5 && layout.routes(16,true)==566
+                && layout.routes(16,false)==32 && layout.routes(0,true)==0, "Copper ports, rack power and legacy switch");
+        host.panel().serverTick();
+        test.assertTrue(rack.running(1) && rack.running(7) && host.panel().bus().routerSlots()==layout.routes(8), "Live switch");
+        rack.eject(1);
+        test.assertTrue(rack.mount(0, Items.FURNACE.getDefaultInstance())==0 && !rack.running(0)
+                && rack.mount(1, Items.CHEST.getDefaultInstance())==1 && rack.switches()==3, "Passive equipment");
+        var entrance = network.getBlockPos().north();
+        var second = entrance.east();
+        var door = (WorkshopDoor) SHIELDED_DOOR.get();
+        var left = door.defaultBlockState().setValue(WorkshopDoor.FACING, Direction.NORTH);
+        var right = left.setValue(WorkshopDoor.HINGE,net.minecraft.world.level.block.state.properties.DoorHingeSide.RIGHT);
+        for (var p : List.of(entrance,second)) {
+            var state = p.equals(entrance) ? left : right;
+            level.setBlock(p,state,2);
+            level.setBlockAndUpdate(p.above(),state.setValue(WorkshopDoor.HALF,net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        }
+        refresh.run();
+        test.assertTrue(network.panel() != null && rack.running(7) && host.panel().bus().routerSlots()==174,
+                "Closed double door and route cache refreshed after eject");
+        var signal = entrance.north();
+        level.setBlockAndUpdate(signal,Blocks.REDSTONE_BLOCK.defaultBlockState());
+        refresh.run();
+        test.assertTrue(network.panel()!=null && level.getBlockState(second.above()).getValue(WorkshopDoor.OPEN), "Open pair");
+        level.removeBlock(signal,false);
+        test.assertTrue(!level.getBlockState(second).getValue(WorkshopDoor.OPEN), "Pair closes together");
+        level.removeBlock(second,false);
+        level.setBlockAndUpdate(signal,Blocks.REDSTONE_BLOCK.defaultBlockState());
+        level.setBlock(second,right,2);
+        door.setPlacedBy(level,second,right,null,door.asItem().getDefaultInstance());
+        test.assertTrue(level.getBlockState(second).getValue(WorkshopDoor.POWERED)
+                && level.getBlockState(second.above()).getValue(WorkshopDoor.OPEN), "New leaf joins powered door");
+        level.removeBlock(entrance.above(),false);
+        test.assertTrue(!level.getBlockState(second).getValue(WorkshopDoor.POWERED)
+                && !level.getBlockState(second.above()).getValue(WorkshopDoor.OPEN), "Removed signal-bearing leaf releases partner");
+        level.removeBlock(signal,false);
+        refresh.run();
+        test.assertTrue(network.panel()==null && host.panel().shape().layout().switches()==0
+                && !rack.running(7) && host.panel().bus().routerSlots()==8, "Broken door disconnects rack");
+        for (var p : List.of(entrance,second)) for (int i=0;i<2;i++)
+            level.setBlockAndUpdate(p.above(i),SHIELDED_WALL.get().defaultBlockState());
+        level.removeBlock(pos,false);
+        refresh.run();
+        var memory = host.memorySlot();
+        var original = memory.cardInventory().getStackInSlot(3);
+        memory.cardInventory().setItemDirect(3,IfnItems.MEMORY_CARD_256K.get().getDefaultInstance());
+        test.assertTrue((memory.cardFaces() >>> 12)==5, "Fourth RAM tier");
+        memory.cardInventory().setItemDirect(3,original);
+        System.out.println("IFN_RACK_OK units=8 switches=4 double-door=ok passive=off");
+    }
+
     static void run(GameTestHelper test) throws IOException {
         var max = new BigInteger("18446744073709551615");
         test.assertTrue(WorkshopMath.U64.equals(max) && WorkshopMath.lanes(WorkshopMath.charge(max)).equals(max)
                 && WorkshopMath.lanes(WorkshopMath.charge(max)-1).compareTo(max)<0,"Unsigned throughput");
         test.assertTrue(WorkshopMath.fit(Long.MAX_VALUE,max,Map.of(1,1L),Map.of(2,4L),k->Long.MAX_VALUE,k->3L)==Long.MAX_VALUE/4,"Batch overflow");
-        test.assertTrue(new WorkshopLayout(3,32,List.of()).routes(512)==4200000000L,"Route saturation");
+        var saturated = new WorkshopLayout(3,32,List.of());
+        test.assertTrue(saturated.routes(1)==4200000000L && saturated.routes(Integer.MAX_VALUE)==4200000000L,"Route saturation");
         var level = test.getLevel();
         var root = test.absolutePos(new BlockPos(2,2,2));
         var host = LoomGameFactory.build(test,root);
@@ -609,6 +687,7 @@ final class WorkshopChecks {
         Runnable refresh = ()->FactoryMultiblock.refresh(level,host.panel().getBlockPos());
         refresh.run();
         test.assertTrue(host.panel().shape()!=null && host.panel().shape().layout().rooms().size()==4 && network.panel()!=null,"Four workshops");
+        rackAndDoors(test, host, network, refresh);
         int[] sides={32,48,80,96}, heights={8,9,10,16};
         for (int i=0;i<4;i++) {
             if (i>0) network.getInternalInventory().setItemDirect(i-1,IfnItems.RANGE_CARD.get().getDefaultInstance());

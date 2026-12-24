@@ -103,6 +103,7 @@ public final class IfnMod {
         }
         event.enqueueWork(com.covalent.ifn.workshop.WorkshopLayout::register);
         event.enqueueWork(com.covalent.ifn.api.network.NetworkRegistry::initialize);
+        ((com.covalent.ifn.workshop.RackBlock) IfnBlocks.RACK.get()).bind();
         for (var holder : IfnBlocks.WORKSHOPS) ((com.covalent.ifn.workshop.WorkshopBlock) holder.get()).bind();
         appeng.api.upgrades.Upgrades.add(IfnItems.RANGE_CARD.get(), IfnBlocks.NETWORK_ROOM_CONTROLLER.get(), 3);
         bindRouter(IfnBlocks.NETWORK_ROUTER_L3);

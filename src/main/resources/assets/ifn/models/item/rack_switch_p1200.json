@@ -1,0 +1,51 @@
+{
+  "parent": "ifn:block/workshop/rack_switch_p1200",
+  "display": {
+    "gui": {
+      "rotation": [
+        23,
+        202,
+        0
+      ],
+      "translation": [
+        0,
+        5.2,
+        0
+      ],
+      "scale": [
+        1.12,
+        1.12,
+        1.12
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        170,
+        0
+      ],
+      "translation": [
+        0,
+        4,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.8,
+        0.8
+      ]
+    },
+    "ground": {
+      "translation": [
+        0,
+        4,
+        0
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    }
+  }
+}

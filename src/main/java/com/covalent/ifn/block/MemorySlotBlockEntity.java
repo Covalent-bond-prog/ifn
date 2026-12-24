@@ -82,6 +82,35 @@ public class MemorySlotBlockEntity extends AEBaseInvBlockEntity implements IFact
         spentMilliUnits += items ? moved * FluidType.BUCKET_VOLUME : moved;
     }
 
+    private int clientCards;
+
+    public int cardFaces() {
+        int mask = 0;
+        for (int slot = 0; slot < SLOT_COUNT; slot++) {
+            if (card.getStackInSlot(slot).getItem() instanceof MemoryCardItem item) {
+                int index = 1 + Long.numberOfTrailingZeros(item.capacityBytes() / 1024) / 2;
+                mask |= index << (4 * slot);
+            }
+        }
+        return mask;
+    }
+    @Override public void onChangeInventory(AppEngInternalInventory inv, int slot) {
+        if (level != null && !level.isClientSide) markForUpdate();
+    }
+    @Override protected void writeToStream(net.minecraft.network.RegistryFriendlyByteBuf buf) {
+        super.writeToStream(buf);
+        buf.writeShort(cardFaces());
+    }
+    @Override protected boolean readFromStream(net.minecraft.network.RegistryFriendlyByteBuf buf) {
+        boolean changed = super.readFromStream(buf);
+        int old = clientCards;
+        clientCards = buf.readUnsignedShort();
+        return changed || old != clientCards;
+    }
+    @Override public net.neoforged.neoforge.client.model.data.ModelData getModelData() {
+        return super.getModelData().derive().with(com.covalent.ifn.workshop.SlotFaces.CONTENTS, clientCards).build();
+    }
+
     public int cardCount() {
         int count = 0;
         for (int slot = 0; slot < SLOT_COUNT; slot++) {

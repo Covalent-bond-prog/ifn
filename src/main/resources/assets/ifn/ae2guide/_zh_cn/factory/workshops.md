@@ -13,6 +13,17 @@ item_ids:
   - ifn:sealed_pressure_wall
   - ifn:heatproof_wall
   - ifn:shielded_wall
+  - ifn:rack
+  - ifn:workshop_light
+  - ifn:radiator
+  - ifn:shielded_door
+  - ifn:glass_door
+  - ifn:sealed_door
+  - ifn:rack_switch_p1200
+  - ifn:rack_switch_p1500
+  - ifn:rack_switch_p1900
+  - ifn:rack_switch_h600
+  - ifn:rack_switch_h900p
   - ifn:network_room_controller
   - ifn:crafting_workshop_controller
   - ifn:simulated_crafting_controller
@@ -39,6 +50,22 @@ item_ids:
 | 3 | 96×96 | 16 |
 
 每台位于有效弱电室内的交换机使工厂路由器的基础转发槽翻倍。全厂上限为 4,200,000,000 个槽位。这个数字是路由容量，实际设备还要满足[布线、频道和地址](lan.md)要求。
+
+## 机柜与车间门
+
+机柜每格 8U，底部为 U1。用交换机右击正面选定的层位，安装时占用连续 2U。上方放不下时会尝试紧邻的下方。空手右击任一半即可取回，蹲下空手右击查看状态。两格高的机柜可以装八台交换机。普通设备方块可作为 1U 设备放入，弱电室仅给交换机供电。独立的 ME 交换机也可以继续放在室内，或装入机柜占 2U。
+
+工厂供电、弱电室成型时，机柜交换机参与翻倍，最后再加上它们的电口总数，每个电口增加一个路由槽，仍受全厂上限约束。光口和交换速度预留给星空工艺。
+
+| 型号 | 电口 | 光口 | 交换速度 |
+| --- | --- | --- | --- |
+| IFN P1200 | 8 | 2 | 24 Gbps |
+| IFN P1500 | 16 | 4 | 48 Gbps |
+| IFN P1900 | 24 | 4 | 128 Gbps |
+| IFN H600 | 6 | 6 | 240 Gbps |
+| IFN H900P | 12 | 8 | 480 Gbps |
+
+玻璃门通用，屏蔽门用于屏蔽墙，密封门适配耐压、耐压密封和超净墙。门朝向应垂直于墙面。并排放置同种门，合页朝外，右击或用红石即可联动。开门仍保留车间判定。吊顶机灯提供 15 级光照，集成冷排可嵌入吊顶，当前只用于装饰。
 
 ## 合成车间
 
@@ -147,3 +174,25 @@ return 0;
 <RecipesFor id="ifn:simulated_crafting_controller" />
 
 <RecipesFor id="ifn:simulated_processing_controller" />
+
+<RecipesFor id="ifn:rack" />
+
+<RecipesFor id="ifn:workshop_light" />
+
+<RecipesFor id="ifn:radiator" />
+
+<RecipesFor id="ifn:shielded_door" />
+
+<RecipesFor id="ifn:glass_door" />
+
+<RecipesFor id="ifn:sealed_door" />
+
+<RecipesFor id="ifn:rack_switch_p1200" />
+
+<RecipesFor id="ifn:rack_switch_p1500" />
+
+<RecipesFor id="ifn:rack_switch_p1900" />
+
+<RecipesFor id="ifn:rack_switch_h600" />
+
+<RecipesFor id="ifn:rack_switch_h900p" />

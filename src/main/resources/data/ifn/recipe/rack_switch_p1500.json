@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CVC",
+    "LWL",
+    "IVI"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "V": {
+      "item": "ae2:fluix_glass_cable"
+    },
+    "L": {
+      "item": "ae2:logic_processor"
+    },
+    "W": {
+      "item": "ifn:network_switch"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "id": "ifn:rack_switch_p1500",
+    "count": 1
+  }
+}

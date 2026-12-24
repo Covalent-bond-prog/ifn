@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SS",
+    "QQ",
+    "SS"
+  ],
+  "key": {
+    "S": {
+      "item": "ifn:shielded_wall"
+    },
+    "Q": {
+      "item": "ae2:quartz_glass"
+    }
+  },
+  "result": {
+    "id": "ifn:shielded_door",
+    "count": 2
+  }
+}

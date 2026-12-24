@@ -1,6 +1,7 @@
 package com.covalent.ifn.registry;
 
 import com.covalent.ifn.IfnMod;
+import com.covalent.ifn.workshop.RackSwitchItem;
 import com.covalent.ifn.item.ComputerNetworksItem;
 import com.covalent.ifn.item.NetworkGogglesItem;
 import com.covalent.ifn.item.NetworkToolItem;
@@ -52,6 +53,20 @@ public final class IfnItems {
     public static final Supplier<Item> SEALED_PRESSURE_WALL = blockItem("sealed_pressure_wall", IfnBlocks.SEALED_PRESSURE_WALL);
     public static final Supplier<Item> HEATPROOF_WALL = blockItem("heatproof_wall", IfnBlocks.HEATPROOF_WALL);
     public static final Supplier<Item> SHIELDED_WALL = blockItem("shielded_wall", IfnBlocks.SHIELDED_WALL);
+    public static final Supplier<Item> RACK = blockItem("rack", IfnBlocks.RACK);
+    public static final Supplier<Item> WORKSHOP_LIGHT = blockItem("workshop_light", IfnBlocks.WORKSHOP_LIGHT);
+    public static final Supplier<Item> RADIATOR = blockItem("radiator", IfnBlocks.RADIATOR);
+    public static final Supplier<Item> SHIELDED_DOOR = door("shielded_door", IfnBlocks.SHIELDED_DOOR);
+    public static final Supplier<Item> GLASS_DOOR = door("glass_door", IfnBlocks.GLASS_DOOR);
+    public static final Supplier<Item> SEALED_DOOR = door("sealed_door", IfnBlocks.SEALED_DOOR);
+    private static Supplier<Item> door(String name, Supplier<Block> block) {
+        return track(ITEMS.register(name, () -> new net.minecraft.world.item.DoubleHighBlockItem(block.get(), new Item.Properties())));
+    }
+    public static final java.util.Map<RackSwitchItem.Model, Supplier<Item>> RACK_SWITCHES = new java.util.EnumMap<>(RackSwitchItem.Model.class);
+    static {
+        for (var model : RackSwitchItem.Model.values())
+            RACK_SWITCHES.put(model, track(ITEMS.register(model.id(), () -> new RackSwitchItem(model))));
+    }
     public static final Supplier<Item> NETWORK_ROOM_CONTROLLER = blockItem("network_room_controller", IfnBlocks.NETWORK_ROOM_CONTROLLER);
     public static final Supplier<Item> CRAFTING_WORKSHOP_CONTROLLER = blockItem("crafting_workshop_controller", IfnBlocks.CRAFTING_WORKSHOP_CONTROLLER);
     public static final Supplier<Item> SIMULATED_CRAFTING_CONTROLLER = blockItem("simulated_crafting_controller", IfnBlocks.SIMULATED_CRAFTING_CONTROLLER);

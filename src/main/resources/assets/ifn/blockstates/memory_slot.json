@@ -1,33 +1,33 @@
 {
   "variants": {
     "facing=north,formed=false": {
-      "model": "ifn:block/memory_slot"
+      "model": "ifn:block/memory_slot_populated"
     },
     "facing=east,formed=false": {
-      "model": "ifn:block/memory_slot",
+      "model": "ifn:block/memory_slot_populated",
       "y": 90
     },
     "facing=south,formed=false": {
-      "model": "ifn:block/memory_slot",
+      "model": "ifn:block/memory_slot_populated",
       "y": 180
     },
     "facing=west,formed=false": {
-      "model": "ifn:block/memory_slot",
+      "model": "ifn:block/memory_slot_populated",
       "y": 270
     },
     "facing=north,formed=true": {
-      "model": "ifn:block/memory_slot_formed"
+      "model": "ifn:block/memory_slot_formed_populated"
     },
     "facing=east,formed=true": {
-      "model": "ifn:block/memory_slot_formed",
+      "model": "ifn:block/memory_slot_formed_populated",
       "y": 90
     },
     "facing=south,formed=true": {
-      "model": "ifn:block/memory_slot_formed",
+      "model": "ifn:block/memory_slot_formed_populated",
       "y": 180
     },
     "facing=west,formed=true": {
-      "model": "ifn:block/memory_slot_formed",
+      "model": "ifn:block/memory_slot_formed_populated",
       "y": 270
     }
   }

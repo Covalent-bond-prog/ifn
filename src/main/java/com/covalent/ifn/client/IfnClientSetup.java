@@ -54,7 +54,16 @@ public final class IfnClientSetup {
     }
 
     @SubscribeEvent
+    public static void registerModels(ModelEvent.RegisterAdditional event) {
+        SlotModel.register(event);
+        WorkshopDoorRenderer.register(event);
+    }
+
+    @SubscribeEvent
     public static void registerGeometry(ModelEvent.RegisterGeometryLoaders event) {
+        IGeometryLoader<SlotModel.Geometry> slots = (json, context) -> new SlotModel.Geometry(
+                ResourceLocation.parse(json.get("parent").getAsString()), json.get("rack").getAsBoolean());
+        event.register(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "slots"), slots);
         IGeometryLoader<FactoryFloorModel.Geometry> floor =
                 (json, context) -> new FactoryFloorModel.Geometry(ResourceLocation.parse(json.get("parent").getAsString()));
         event.register(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "factory_floor"), floor);
@@ -80,6 +89,7 @@ public final class IfnClientSetup {
     public static void registerRenderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.FACTORY_DRIVE.get(), DriveLedBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.SEQUENCE.get(), SequenceMachineRenderer::new);
+        event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.WORKSHOP_DOOR.get(), WorkshopDoorRenderer::new);
     }
     private IfnClientSetup() {
     }

@@ -33,6 +33,14 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
     private BlockPos floorMin;
     private com.covalent.ifn.workshop.WorkshopLayout layout = com.covalent.ifn.workshop.WorkshopLayout.EMPTY;
     private int cooldown;
+    private boolean rackPower;
+    public boolean rackPower() { return rackPower; }
+    private void switchRackPower(boolean on) {
+        if (rackPower == on) return;
+        rackPower = on;
+        layout.powerRacks(level, on);
+        if (layout.mounted() != 0) invalidateBus();
+    }
     private transient FactoryBus cachedBus;
     private java.util.List<appeng.api.implementations.blockentities.IChestOrDrive> mounted = java.util.List.of();
     private transient long cachedBusTick = Long.MIN_VALUE;
@@ -76,7 +84,9 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
         this.rotation = shape.rotation();
         this.floorSide = shape.floorSide();
         this.floorMin = shape.floorMin();
+        if (rackPower) layout.disconnectRemovedRacks(level, shape.layout());
         this.layout = shape.layout();
+        if (rackPower) layout.powerRacks(level, true);
         bindWorkshops();
         invalidateBus();
         setChanged();
@@ -91,6 +101,7 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
         suspendFloor();
     }
     public void suspendFloor() {
+        switchRackPower(false);
         this.formed = false;
         mounted = java.util.List.of();
         this.layout = com.covalent.ifn.workshop.WorkshopLayout.EMPTY;
@@ -104,10 +115,12 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
         cachedBus = null;
     }
     @Override public void setRemoved() {
+        switchRackPower(false);
         invalidateBus();
         super.setRemoved();
     }
     @Override public void onChunkUnloaded() {
+        switchRackPower(false);
         invalidateBus();
         super.onChunkUnloaded();
     }
@@ -130,15 +143,19 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
         if (level == null || level.isClientSide) {
             return;
         }
-        if(master && formed) power.update();
+        switchRackPower(master && formed && power.powered());
         if (--cooldown > 0) {
             return;
         }
         int interval = FactoryMultiblock.REFRESH_INTERVAL;
         cooldown = interval - Math.floorMod(level.getGameTime() + worldPosition.hashCode(), interval);
+        var oldLayout = layout;
         FactoryMultiblock.refresh(level, worldPosition);
         if (master && formed) {
-            bindWorkshops();
+            if (oldLayout == layout) {
+                bindWorkshops();
+                if (rackPower) layout.powerRacks(level, true);
+            }
             var drives = bus().mountedDrives();
             if (!drives.equals(mounted)) {
                 mounted = drives;

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "ifn:block/workshop/flank",
+    "end": "ifn:block/radiator"
+  }
+}

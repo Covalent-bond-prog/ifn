@@ -1,0 +1,5 @@
+{
+  "loader": "ifn:slots",
+  "parent": "ifn:block/workshop/rack_frame",
+  "rack": true
+}

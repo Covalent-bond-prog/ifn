@@ -21,7 +21,8 @@ import static com.covalent.ifn.registry.IfnBlocks.*;
 final class ReleaseContentChecks {
     static final List<Supplier<Block>> BLOCKS = List.of(WORKSHOP_FLOOR,SOUNDPROOF_WALL,REINFORCED_WALL,
             CLEANROOM_WALL,PRESSURE_WALL,SEALED_PRESSURE_WALL,HEATPROOF_WALL,SHIELDED_WALL,NETWORK_ROOM_CONTROLLER,
-            CRAFTING_WORKSHOP_CONTROLLER,SIMULATED_CRAFTING_CONTROLLER,SIMULATED_PROCESSING_CONTROLLER,DFS_CONTROLLER);
+            CRAFTING_WORKSHOP_CONTROLLER,SIMULATED_CRAFTING_CONTROLLER,SIMULATED_PROCESSING_CONTROLLER,DFS_CONTROLLER,
+            WORKSHOP_LIGHT,RADIATOR,RACK,SHIELDED_DOOR,GLASS_DOOR,SEALED_DOOR);
 
     private static void place(net.minecraft.server.level.ServerLevel level, BlockPos pos, ItemStack stack) {
         var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
@@ -53,10 +54,17 @@ final class ReleaseContentChecks {
             var result = matched.value().assemble(input,registry);
             test.assertTrue(matched.id().equals(id) && result.is(item) && result.getCount() > 0,"Craft " + id + " got " + matched.id());
             var pos = test.absolutePos(new BlockPos(2 + i++,2,2));
+            if (block instanceof net.minecraft.world.level.block.DoorBlock)
+                level.setBlockAndUpdate(pos.below(), WORKSHOP_FLOOR.get().defaultBlockState());
             place(level,pos,result.copyWithCount(1));
             test.assertTrue(level.getBlockState(pos).is(block),"Block placement " + id);
             var be = level.getBlockEntity(pos);
             if (block instanceof WorkshopWallBlock wall) test.assertTrue(walls.add(wall.material()),"Wall material " + id);
+            if (block instanceof net.minecraft.world.level.block.DoorBlock) {
+                test.assertTrue(level.getBlockState(pos.above()).is(block) && be instanceof com.covalent.ifn.workshop.DoorMotion,
+                        "Two halves and lower renderer " + id);
+                test.assertTrue(Block.getDrops(level.getBlockState(pos.above()),level,pos.above(),null).isEmpty(), "Upper half duplication");
+            }
             if (WORKSHOPS.contains(entry)) test.assertTrue(be instanceof WorkshopController,"Missing controller " + id);
             if (entry == DFS_CONTROLLER) {
                 var node = (DfsControllerBlockEntity)be;
@@ -76,6 +84,14 @@ final class ReleaseContentChecks {
             }
         }
         test.assertTrue(walls.size() == 7,"Missing wall types");
+        for (var model : IfnItems.RACK_SWITCHES.values()) {
+            var id = BuiltInRegistries.ITEM.getKey(model.get());
+            var recipe = (ShapedRecipe)manager.byKey(id).orElseThrow().value();
+            var grid = recipe.getIngredients().stream().map(ing -> ing.isEmpty() ? ItemStack.EMPTY : ing.getItems()[0].copy()).toList();
+            var input = CraftingInput.of(recipe.getWidth(),recipe.getHeight(),grid);
+            var result = manager.getRecipeFor(RecipeType.CRAFTING,input,level).orElseThrow().value().assemble(input,registry);
+            test.assertTrue(result.is(model.get()), "Rack switch recipe " + id);
+        }
         for (var target : Map.of(IfnItems.MEMORY_SLOT.get(),IfnItems.MEMORY_CARD_1K.get(),
                 IfnItems.FACTORY_CONTROLLER_PANEL.get(),BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:1k_crafting_storage"))).entrySet()) {
             var recipe = SequenceRecipes.available(manager).stream().map(RecipeHolder::value)
@@ -85,7 +101,7 @@ final class ReleaseContentChecks {
         }
         var book = IfnItems.COMPUTER_NETWORKS.get().getDefaultInstance().get(DataComponents.WRITTEN_BOOK_CONTENT);
         test.assertTrue(book != null && book.pages().size() == 100,"Library page count");
-        System.out.println("IFN_CONTENT_OK crafted=13 placed=13 drops=13 walls=7 dfs=16384 onboard=2 book=100");
+        System.out.println("IFN_CONTENT_OK crafted=24 placed=19 drops=19 walls=7 dfs=16384 onboard=2 book=100");
         test.succeed();
     }
 }

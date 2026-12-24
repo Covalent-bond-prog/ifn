@@ -14,12 +14,36 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import static com.covalent.ifn.api.workshop.WorkshopMaterials.*;
 import static com.covalent.ifn.api.workshop.WorkshopRegistry.*;
 
-public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms) {
+public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, int mounted, int copperPorts) {
+    public WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms) {
+        this(cards, switches, rooms, 0, 0);
+    }
     public static final WorkshopLayout EMPTY = new WorkshopLayout(0, 0, List.of());
     public static final long MAX_ROUTES = 4_200_000_000L;
     public int sideLimit() { return switch (cards) { case 1 -> 48; case 2 -> 80; case 3 -> 96; default -> 32; }; }
     public int height() { return switch (cards) { case 1 -> 9; case 2 -> 10; case 3 -> 16; default -> 8; }; }
-    public long routes(int base) { return Math.min(MAX_ROUTES, (long) base << Math.min(30, switches)); }
+    public long routes(int base) { return routes(base, true); }
+    public long routes(int base, boolean rackPower) {
+        if (base <= 0) return 0;
+        int count = rackPower ? switches : switches - mounted;
+        long baseRoutes = (long) base << Math.min(32, count);
+        return Math.min(MAX_ROUTES, baseRoutes + (rackPower ? copperPorts : 0));
+    }
+    private static void setRackPower(Level level, BlockPos pos, boolean powered) {
+        if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof RackBlockEntity rack)
+            rack.setPowered(powered);
+    }
+    public void powerRacks(Level level, boolean powered) {
+        for (var room : rooms) if (room.type().id().equals(NETWORK))
+            for (var pos : room.devices()) setRackPower(level, pos, powered);
+    }
+    public void disconnectRemovedRacks(Level level, WorkshopLayout next) {
+        if (rooms.equals(next.rooms)) return;
+        var retained = new HashSet<BlockPos>();
+        for (var room : next.rooms) if (room.type().id().equals(NETWORK)) retained.addAll(room.devices());
+        for (var room : rooms) if (room.type().id().equals(NETWORK))
+            for (var pos : room.devices()) if (!retained.contains(pos)) setRackPower(level, pos, false);
+    }
     public WorkshopLayout { rooms = List.copyOf(rooms); }
     public WorkshopRoom at(BlockPos control) {
         for (var room : rooms) if (room.controllers().contains(control)) return room;
@@ -29,7 +53,7 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms) 
         var event = new RegisterWorkshopsEvent();
         event.register(WorkshopType.builder(NETWORK,IfnBlocks.NETWORK_ROOM_CONTROLLER.get(),SHIELDED)
                 .placement(WorkshopType.Placement.FLOOR_OR_WALL).controllers(Integer.MAX_VALUE)
-                .devices(be -> be instanceof NetworkSwitchBlockEntity).build());
+                .devices(be -> be instanceof NetworkSwitchBlockEntity || be instanceof RackBlockEntity).build());
         event.register(WorkshopType.builder(CRAFTING,IfnBlocks.CRAFTING_WORKSHOP_CONTROLLER.get(),SOUNDPROOF,SHIELDED)
                 .devices(be -> be instanceof MolecularAssemblerBlockEntity).build());
         event.register(WorkshopType.builder(SIMULATION,IfnBlocks.SIMULATED_CRAFTING_CONTROLLER.get(),SHIELDED,REINFORCED)
@@ -126,7 +150,14 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms) 
                 changed = true;
             }
         } while (changed && !pending.isEmpty());
-        return new WorkshopLayout(cards,switches.size(),rooms);
+        int legacy = 0, mounted = 0, ports = 0;
+        for (var pos : switches) {
+            if (level.getBlockEntity(pos) instanceof RackBlockEntity rack) {
+                mounted += rack.switches();
+                ports += rack.copperPorts();
+            } else legacy++;
+        }
+        return new WorkshopLayout(cards,legacy + mounted,rooms,mounted,ports);
     }
 
     private static Shell locate(Level level, BlockPos floor, int side, BlockPos controller, WorkshopType type) {
@@ -139,7 +170,7 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms) 
             var p = center.relative(d);
             while (p.getX() >= floor.getX() && p.getX() < floor.getX()+side
                     && p.getZ() >= floor.getZ() && p.getZ() < floor.getZ()+side) {
-                if (layers.getFirst().equals(wall(level.getBlockState(p).getBlock()))) {
+                if (matches(level, p, layers.getFirst(), d.getAxis())) {
                     edges.put(d,p);
                     if (p.equals(center.relative(d))) adjacent = true;
                     break;
@@ -157,6 +188,18 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms) 
                 || shell.z2+extra >= floor.getZ()+side ? null : shell;
     }
 
+    private static boolean matches(Level level, BlockPos pos, Wall required, Direction.Axis axis) {
+        var state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof WorkshopDoor door)) return required.equals(wall(state.getBlock()));
+        if (!door.accepts(required) || state.getValue(WorkshopDoor.FACING).getAxis() != axis) return false;
+        var half = state.getValue(WorkshopDoor.HALF);
+        var pair = level.getBlockState(half == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER
+                ? pos.above() : pos.below());
+        return pair.is(door) && pair.getValue(WorkshopDoor.HALF) != half
+                && pair.getValue(WorkshopDoor.FACING) == state.getValue(WorkshopDoor.FACING)
+                && pair.getValue(WorkshopDoor.HINGE) == state.getValue(WorkshopDoor.HINGE);
+    }
+
     private record Shell(WorkshopType type, int x1, int z1, int x2, int z2) {
         int height(Level level, int y) {
             var layers = type.walls();
@@ -169,10 +212,10 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms) 
             for (int h=1; h<=16; h++) {
                 for (int i=0; i<layers.size(); i++) {
                     var material = layers.get(i);
-                    for (int x=x1-i; x<=x2+i; x++) if (!material.equals(wall(level.getBlockState(p.set(x,y+h,z1-i)).getBlock()))
-                            || !material.equals(wall(level.getBlockState(p.set(x,y+h,z2+i)).getBlock()))) return type.ceiling()==null ? h-1 : 0;
-                    for (int z=z1-i+1; z<z2+i; z++) if (!material.equals(wall(level.getBlockState(p.set(x1-i,y+h,z)).getBlock()))
-                            || !material.equals(wall(level.getBlockState(p.set(x2+i,y+h,z)).getBlock()))) return type.ceiling()==null ? h-1 : 0;
+                    for (int x=x1-i; x<=x2+i; x++) if (!matches(level, p.set(x,y+h,z1-i), material, Direction.Axis.Z)
+                            || !matches(level, p.set(x,y+h,z2+i), material, Direction.Axis.Z)) return type.ceiling()==null ? h-1 : 0;
+                    for (int z=z1-i+1; z<z2+i; z++) if (!matches(level, p.set(x1-i,y+h,z), material, Direction.Axis.X)
+                            || !matches(level, p.set(x2+i,y+h,z), material, Direction.Axis.X)) return type.ceiling()==null ? h-1 : 0;
                 }
                 if (type.ceiling()!=null && h>type.min().height() && roof(level,p,y+h)) return h-1;
             }

@@ -257,7 +257,7 @@ public final class FactoryBus {
         }
 
         Set<BlockPos> core = new HashSet<>(parts);
-        var network = FactoryNetwork.scan(level, shape, core, shape.layout().routes(findRouterSlots(level, parts)));
+        var network = FactoryNetwork.scan(level, shape, core, shape.layout().routes(findRouterSlots(level, parts), master != null && master.rackPower()));
         long routerSlots = network.routes;
         var aliases = new java.util.HashMap<BlockPos, BlockPos>();
         Set<BlockPos> externalSet = new HashSet<>();

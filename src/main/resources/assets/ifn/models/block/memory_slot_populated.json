@@ -1,0 +1,5 @@
+{
+  "loader": "ifn:slots",
+  "parent": "ifn:block/memory_slot",
+  "rack": false
+}

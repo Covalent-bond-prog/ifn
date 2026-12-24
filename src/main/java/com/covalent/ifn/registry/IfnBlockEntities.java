@@ -38,6 +38,13 @@ public final class IfnBlockEntities {
     public static final Supplier<BlockEntityType<com.covalent.ifn.block.DnsServerBlockEntity>> NETWORK_DNS =
             BLOCK_ENTITIES.register("network_dns", () -> BlockEntityType.Builder.of(com.covalent.ifn.block.DnsServerBlockEntity::new,IfnBlocks.NETWORK_DNS.get()).build(null));
 
+    public static final Supplier<BlockEntityType<com.covalent.ifn.workshop.RackBlockEntity>> RACK =
+            BLOCK_ENTITIES.register("rack", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.workshop.RackBlockEntity::new, IfnBlocks.RACK.get()).build(null));
+    public static final Supplier<BlockEntityType<com.covalent.ifn.workshop.DoorMotion>> WORKSHOP_DOOR =
+            BLOCK_ENTITIES.register("workshop_door", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.workshop.DoorMotion::new, IfnBlocks.SHIELDED_DOOR.get(),
+                    IfnBlocks.GLASS_DOOR.get(), IfnBlocks.SEALED_DOOR.get()).build(null));
     public static final Supplier<BlockEntityType<com.covalent.ifn.workshop.WorkshopController>> WORKSHOP =
             BLOCK_ENTITIES.register("workshop", () -> BlockEntityType.Builder.of(
                     com.covalent.ifn.workshop.WorkshopController::new,
