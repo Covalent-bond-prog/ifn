@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "ifn:block/reinforced_wall"
+      "model": "ifn:block/reinforced_wall_connected"
     }
   }
 }

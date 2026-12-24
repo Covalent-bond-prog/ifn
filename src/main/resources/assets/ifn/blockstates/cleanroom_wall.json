@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "ifn:block/cleanroom_wall"
+      "model": "ifn:block/cleanroom_wall_connected"
     }
   }
 }

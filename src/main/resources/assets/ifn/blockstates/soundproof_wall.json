@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "ifn:block/soundproof_wall"
+      "model": "ifn:block/soundproof_wall_connected"
     }
   }
 }

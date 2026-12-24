@@ -15,6 +15,10 @@ item_ids:
   - ifn:shielded_wall
   - ifn:rack
   - ifn:workshop_light
+  - ifn:workshop_strip_light
+  - ifn:workshop_grid_light
+  - ifn:workshop_ring_light
+  - ifn:workshop_ray_light
   - ifn:radiator
   - ifn:shielded_door
   - ifn:glass_door
@@ -65,7 +69,24 @@ A powered factory runs rack switches in valid network rooms. Each doubles the ba
 | IFN H600 | 6 | 6 | 240 Gbps |
 | IFN H900P | 12 | 8 | 480 Gbps |
 
-Glass doors fit all wall types. Shielded doors fit shielded walls. Sealed doors fit pressure, sealed pressure and cleanroom walls. Face across the wall when placing. Pair matching doors with opposite outer hinges for manual and redstone control. Open doors still complete the wall. Ceiling lights emit light level 15. Ceiling radiators are decorative.
+Glass doors fit all wall types. Shielded doors fit shielded walls. Sealed doors fit pressure, sealed pressure and cleanroom walls. Face across the wall when placing. Pair matching doors with opposite outer hinges for manual and redstone control. Open doors still complete the wall. Adjacent walls of the same material share a continuous trim.
+
+## Ceiling lights and radiators
+
+<Row>
+  <ItemImage id="ifn:workshop_light" scale="2" />
+  <ItemImage id="ifn:workshop_strip_light" scale="2" />
+  <ItemImage id="ifn:workshop_grid_light" scale="2" />
+  <ItemImage id="ifn:workshop_ring_light" scale="2" />
+  <ItemImage id="ifn:workshop_ray_light" scale="2" />
+  <ItemImage id="ifn:radiator" scale="2" />
+</Row>
+
+Fit ceiling lights flush or hang them in rows for light level 15. Craft a diffuse panel and use a stonecutter to choose a twin tube, grid or ring light. Each style converts back to one diffuse panel in the stonecutter.
+
+Craft a violet beam light from one diffuse panel, two amethyst shards and one block of Quartz Glass. The beam shines up to 16 blocks straight down and casts a violet spot on the first solid surface it hits. Nearby blocks still use vanilla lighting without a color tint.
+
+All five lights and the radiator are registered ceiling fixtures. For a workshop that requires a roof, fill the ceiling with the specified wall material. You can swap any interior ceiling tile for a light or radiator and back again. The walls around the perimeter still need their required materials. Radiator fans spin on the client without changing power use or production speed.
 
 ## Crafting workshop
 
@@ -178,6 +199,8 @@ Each simulated workshop can run up to 18,446,744,073,709,551,615 operations per 
 <RecipesFor id="ifn:rack" />
 
 <RecipesFor id="ifn:workshop_light" />
+
+<RecipesFor id="ifn:workshop_ray_light" />
 
 <RecipesFor id="ifn:radiator" />
 

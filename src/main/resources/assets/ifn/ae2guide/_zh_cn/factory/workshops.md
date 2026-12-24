@@ -15,6 +15,10 @@ item_ids:
   - ifn:shielded_wall
   - ifn:rack
   - ifn:workshop_light
+  - ifn:workshop_strip_light
+  - ifn:workshop_grid_light
+  - ifn:workshop_ring_light
+  - ifn:workshop_ray_light
   - ifn:radiator
   - ifn:shielded_door
   - ifn:glass_door
@@ -65,7 +69,24 @@ item_ids:
 | IFN H600 | 6 | 6 | 240 Gbps |
 | IFN H900P | 12 | 8 | 480 Gbps |
 
-玻璃门通用，屏蔽门用于屏蔽墙，密封门适配耐压、耐压密封和超净墙。门朝向应垂直于墙面。并排放置同种门，合页朝外，右击或用红石即可联动。开门仍保留车间判定。吊顶机灯提供 15 级光照，集成冷排可嵌入吊顶，当前只用于装饰。
+玻璃门通用，屏蔽门用于屏蔽墙，密封门适配耐压、耐压密封和超净墙。门朝向应垂直于墙面。并排放置同种门，合页朝外，右击或用红石即可联动。开门仍保留车间判定。同种墙壁相邻时自动连成整面。
+
+## 吊顶机灯与集成冷排
+
+<Row>
+  <ItemImage id="ifn:workshop_light" scale="2" />
+  <ItemImage id="ifn:workshop_strip_light" scale="2" />
+  <ItemImage id="ifn:workshop_grid_light" scale="2" />
+  <ItemImage id="ifn:workshop_ring_light" scale="2" />
+  <ItemImage id="ifn:workshop_ray_light" scale="2" />
+  <ItemImage id="ifn:radiator" scale="2" />
+</Row>
+
+吊顶机灯提供 15 级光照，可成排嵌入或悬挂。先合成漫射平板，再用切石机改成双管、格栅或环形。三种款式都能用切石机还原成漫射平板，每次一盏换一盏。
+
+用一盏漫射平板、两枚紫水晶碎片和一块石英玻璃合成紫光射线灯。紫色光束从灯底垂直射下，最远 16 格，在遇到的第一个实体表面留下紫色光斑。周围方块仍使用原版的无色光照。
+
+五款机灯和集成冷排都已注册为车间吊顶设备。需要封顶的车间可用规定材质的车间墙壁填满吊顶，也可以把其中任意一格换成灯或冷排。四周的墙壁仍要按车间要求搭建。集成冷排的风扇在客户端持续转动，不改变工厂能耗和生产速度。
 
 ## 合成车间
 
@@ -178,6 +199,8 @@ return 0;
 <RecipesFor id="ifn:rack" />
 
 <RecipesFor id="ifn:workshop_light" />
+
+<RecipesFor id="ifn:workshop_ray_light" />
 
 <RecipesFor id="ifn:radiator" />
 

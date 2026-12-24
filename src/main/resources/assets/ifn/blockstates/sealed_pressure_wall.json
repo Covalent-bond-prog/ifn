@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "ifn:block/sealed_pressure_wall"
+      "model": "ifn:block/sealed_pressure_wall_connected"
     }
   }
 }

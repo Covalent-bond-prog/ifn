@@ -41,6 +41,9 @@ public final class IfnBlockEntities {
     public static final Supplier<BlockEntityType<com.covalent.ifn.workshop.RackBlockEntity>> RACK =
             BLOCK_ENTITIES.register("rack", () -> BlockEntityType.Builder.of(
                     com.covalent.ifn.workshop.RackBlockEntity::new, IfnBlocks.RACK.get()).build(null));
+    public static final Supplier<BlockEntityType<com.covalent.ifn.workshop.WorkshopRayLight.Emitter>> WORKSHOP_RAY_LIGHT =
+            BLOCK_ENTITIES.register("workshop_ray_light", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.workshop.WorkshopRayLight.Emitter::new, IfnBlocks.WORKSHOP_RAY_LIGHT.get()).build(null));
     public static final Supplier<BlockEntityType<com.covalent.ifn.workshop.DoorMotion>> WORKSHOP_DOOR =
             BLOCK_ENTITIES.register("workshop_door", () -> BlockEntityType.Builder.of(
                     com.covalent.ifn.workshop.DoorMotion::new, IfnBlocks.SHIELDED_DOOR.get(),

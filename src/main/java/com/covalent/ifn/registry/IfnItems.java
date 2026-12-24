@@ -55,6 +55,10 @@ public final class IfnItems {
     public static final Supplier<Item> SHIELDED_WALL = blockItem("shielded_wall", IfnBlocks.SHIELDED_WALL);
     public static final Supplier<Item> RACK = blockItem("rack", IfnBlocks.RACK);
     public static final Supplier<Item> WORKSHOP_LIGHT = blockItem("workshop_light", IfnBlocks.WORKSHOP_LIGHT);
+    public static final Supplier<Item> WORKSHOP_STRIP_LIGHT = blockItem("workshop_strip_light", IfnBlocks.WORKSHOP_STRIP_LIGHT);
+    public static final Supplier<Item> WORKSHOP_GRID_LIGHT = blockItem("workshop_grid_light", IfnBlocks.WORKSHOP_GRID_LIGHT);
+    public static final Supplier<Item> WORKSHOP_RING_LIGHT = blockItem("workshop_ring_light", IfnBlocks.WORKSHOP_RING_LIGHT);
+    public static final Supplier<Item> WORKSHOP_RAY_LIGHT = blockItem("workshop_ray_light", IfnBlocks.WORKSHOP_RAY_LIGHT);
     public static final Supplier<Item> RADIATOR = blockItem("radiator", IfnBlocks.RADIATOR);
     public static final Supplier<Item> SHIELDED_DOOR = door("shielded_door", IfnBlocks.SHIELDED_DOOR);
     public static final Supplier<Item> GLASS_DOOR = door("glass_door", IfnBlocks.GLASS_DOOR);

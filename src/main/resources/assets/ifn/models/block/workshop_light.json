@@ -1,75 +1,9 @@
 {
-  "parent": "minecraft:block/block",
-  "render_type": "solid",
+  "parent": "ifn:block/workshop/ceiling_light",
+  "render_type": "cutout",
   "textures": {
-    "particle": "#end",
-    "end": "ifn:block/workshop_light",
-    "edge": "ifn:block/workshop/light_edge"
-  },
-  "elements": [
-    {
-      "from": [
-        0,
-        0,
-        0
-      ],
-      "to": [
-        16,
-        16,
-        16
-      ],
-      "faces": {
-        "up": {
-          "texture": "#end",
-          "neoforge_data": {
-            "block_light": 15,
-            "sky_light": 15
-          },
-          "cullface": "up"
-        },
-        "down": {
-          "texture": "#end",
-          "neoforge_data": {
-            "block_light": 15,
-            "sky_light": 15
-          },
-          "cullface": "down"
-        },
-        "east": {
-          "texture": "#edge",
-          "neoforge_data": {
-            "block_light": 15,
-            "sky_light": 15
-          },
-          "cullface": "east"
-        },
-        "west": {
-          "texture": "#edge",
-          "neoforge_data": {
-            "block_light": 15,
-            "sky_light": 15
-          },
-          "cullface": "west"
-        },
-        "north": {
-          "texture": "#edge",
-          "neoforge_data": {
-            "block_light": 15,
-            "sky_light": 15
-          },
-          "cullface": "north"
-        },
-        "south": {
-          "texture": "#edge",
-          "neoforge_data": {
-            "block_light": 15,
-            "sky_light": 15
-          },
-          "cullface": "south"
-        }
-      },
-      "shade": false
-    }
-  ],
-  "ambientocclusion": false
+    "edge": "ifn:block/workshop/light_edge",
+    "bezel": "ifn:block/workshop/bezel",
+    "lens": "ifn:block/workshop_light"
+  }
 }

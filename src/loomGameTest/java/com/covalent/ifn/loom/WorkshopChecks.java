@@ -35,11 +35,13 @@ import static com.covalent.ifn.registry.IfnBlocks.*;
 final class WorkshopChecks {
     private static final ResourceLocation DUST = ResourceLocation.parse("ifn_test:dust_free");
     private static final ResourceLocation PARENT = ResourceLocation.parse("ifn_test:equipment_room");
+    private static final WorkshopMaterials.Fixture UV = new WorkshopMaterials.Fixture(ResourceLocation.parse("ifn_test:uv"));
     static void register(RegisterWorkshopsEvent event) {
         var wall = new WorkshopMaterials.Wall(ResourceLocation.parse("ifn_test:filtered"));
         var floor = new WorkshopMaterials.Floor(ResourceLocation.parse("ifn_test:sealed"));
         event.wall(Blocks.WHITE_CONCRETE,wall);
         event.floor(Blocks.POLISHED_ANDESITE,floor);
+        event.fixture(Blocks.SEA_LANTERN,UV);
         event.register(WorkshopType.builder(DUST,Blocks.DROPPER,wall).floors(floor).minimum(3,3,2)
                 .ceiling(wall).requires(WorkshopRegistry.NETWORK).inside(PARENT)
                 .devices(be -> be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity)
@@ -55,6 +57,48 @@ final class WorkshopChecks {
                 ? NetworkProvider.Supply.OFFLINE : NetworkProvider.Supply.allSides(Long.MAX_VALUE,Integer.MAX_VALUE));
         event.transmitter(Blocks.LIME_CONCRETE,(state,face) -> true);
     }
+    private static void ceiling(GameTestHelper test, BlockPos panel, BlockPos control, Runnable refresh) {
+        var level = test.getLevel();
+        var roof = control.above(2);
+        var inserts = List.of(WORKSHOP_LIGHT.get(), WORKSHOP_STRIP_LIGHT.get(), WORKSHOP_GRID_LIGHT.get(),
+                WORKSHOP_RING_LIGHT.get(), WORKSHOP_RAY_LIGHT.get(), RADIATOR.get(), Blocks.SEA_LANTERN);
+        for (int i=0; i<inserts.size(); i++) {
+            var block = inserts.get(i);
+            var expected = block == Blocks.SEA_LANTERN ? UV
+                    : block == RADIATOR.get() ? WorkshopMaterials.FAN : WorkshopMaterials.LIGHT;
+            test.assertTrue(expected.equals(WorkshopRegistry.fixture(block)) && WorkshopRegistry.wall(block)==null
+                    && !WorkshopRegistry.factoryFloor(block), "Fixture identity " + block);
+            level.setBlockAndUpdate(roof.offset(i%3,0,i/3),block.defaultBlockState());
+        }
+        refresh.run();
+        test.assertTrue(WorkshopRegistry.at(level,panel,control).map(r -> r.height()==2).orElse(false),"Mixed ceiling");
+        var ray = roof.offset(1,0,1);
+        test.assertTrue(level.getBlockEntity(ray) instanceof WorkshopRayLight.Emitter
+                && WorkshopRayLight.trace(level,ray)==2, "Ray must reach the floor");
+        level.setBlockAndUpdate(ray.below(),Blocks.SMOOTH_STONE_SLAB.defaultBlockState());
+        test.assertTrue(WorkshopRayLight.trace(level,ray)==0.5f, "Ray missed a slab");
+        level.setBlockAndUpdate(ray.below(),Blocks.STONE.defaultBlockState());
+        test.assertTrue(WorkshopRayLight.trace(level,ray)==0, "Ray leaked through a block");
+        level.removeBlock(ray.below(),false);
+        test.assertTrue(WorkshopRayLight.trace(level,ray)==2, "Ray did not return after removing obstruction");
+        level.setBlockAndUpdate(roof,Blocks.WHITE_CONCRETE.defaultBlockState());
+        refresh.run();
+        test.assertTrue(WorkshopRegistry.at(level,panel,control).isPresent(),"Wall in light position");
+        level.setBlockAndUpdate(roof.west(),WORKSHOP_LIGHT.get().defaultBlockState());
+        refresh.run();
+        test.assertTrue(WorkshopRegistry.at(level,panel,control).isEmpty(),"Pendant cannot replace the wall perimeter");
+        level.setBlockAndUpdate(roof.west(),Blocks.WHITE_CONCRETE.defaultBlockState());
+        for (var block : List.of(Blocks.SHROOMLIGHT, PRESSURE_WALL.get(), Blocks.AIR)) {
+            level.setBlockAndUpdate(roof,block.defaultBlockState());
+            refresh.run();
+            test.assertTrue(WorkshopRegistry.at(level,panel,control).isEmpty(),"Invalid ceiling accepted " + block);
+        }
+        for (int i=0; i<inserts.size(); i++)
+            level.setBlockAndUpdate(roof.offset(i%3,0,i/3),Blocks.WHITE_CONCRETE.defaultBlockState());
+        refresh.run();
+        test.assertTrue(WorkshopRegistry.at(level,panel,control).isPresent(),"Restored wall-only ceiling");
+        System.out.println("IFN_CEILING_FIXTURES_OK lights=5 fan=1 addon=1 perimeter=ok");
+    }
     private static void addon(GameTestHelper test, LoomMachine host, BlockPos root, Runnable refresh) {
         var level=test.getLevel();
         var start=root.east(20).south(2);
@@ -69,7 +113,6 @@ final class WorkshopChecks {
         }
         var parent=start.offset(1,0,1);
         var control=start.offset(3,0,3);
-        var roof=control.above(2);
         level.setBlockAndUpdate(parent,Blocks.CHISELED_BOOKSHELF.defaultBlockState());
         level.setBlockAndUpdate(control,Blocks.DROPPER.defaultBlockState());
         level.setBlockAndUpdate(control.south(),Blocks.CHEST.defaultBlockState());
@@ -78,10 +121,7 @@ final class WorkshopChecks {
         test.assertTrue(panel.formed(),"Missing host after replacing floor: "+com.covalent.ifn.factory.FactoryFloorScan.scan(level,root.below()).problem());
         var nested=WorkshopRegistry.at(level,panel.getBlockPos(),control).orElseThrow(()->new IllegalStateException("No addon room: "+panel.shape().layout().rooms().stream().map(r -> r.type().id()).toList()));
         test.assertTrue(nested.type().id().equals(DUST) && nested.height()==2 && nested.width()==3,"Addon workshop");
-        level.removeBlock(roof,false);
-        refresh.run();
-        test.assertTrue(WorkshopRegistry.at(level,panel.getBlockPos(),control).isEmpty(),"Missing roof");
-        level.setBlockAndUpdate(roof,Blocks.WHITE_CONCRETE.defaultBlockState());
+        ceiling(test,panel.getBlockPos(),control,refresh);
         level.removeBlock(parent,false);
         refresh.run();
         test.assertTrue(WorkshopRegistry.at(level,panel.getBlockPos(),control).isEmpty(),"Missing enclosing workshop");

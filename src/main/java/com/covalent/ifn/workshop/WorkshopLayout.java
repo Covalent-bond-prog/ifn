@@ -51,6 +51,12 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
     }
     public static void register() {
         var event = new RegisterWorkshopsEvent();
+        event.fixture(IfnBlocks.RADIATOR.get(),FAN);
+        event.fixture(IfnBlocks.WORKSHOP_LIGHT.get(),LIGHT);
+        event.fixture(IfnBlocks.WORKSHOP_STRIP_LIGHT.get(),LIGHT);
+        event.fixture(IfnBlocks.WORKSHOP_GRID_LIGHT.get(),LIGHT);
+        event.fixture(IfnBlocks.WORKSHOP_RING_LIGHT.get(),LIGHT);
+        event.fixture(IfnBlocks.WORKSHOP_RAY_LIGHT.get(),LIGHT);
         event.register(WorkshopType.builder(NETWORK,IfnBlocks.NETWORK_ROOM_CONTROLLER.get(),SHIELDED)
                 .placement(WorkshopType.Placement.FLOOR_OR_WALL).controllers(Integer.MAX_VALUE)
                 .devices(be -> be instanceof NetworkSwitchBlockEntity || be instanceof RackBlockEntity).build());
@@ -222,8 +228,10 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
             return type.ceiling()==null ? 16 : 0;
         }
         boolean roof(Level level, BlockPos.MutableBlockPos p, int y) {
-            for (int x=x1+1;x<x2;x++) for (int z=z1+1;z<z2;z++)
-                if (!type.ceiling().equals(wall(level.getBlockState(p.set(x,y,z)).getBlock()))) return false;
+            for (int x=x1+1;x<x2;x++) for (int z=z1+1;z<z2;z++) {
+                var block = level.getBlockState(p.set(x,y,z)).getBlock();
+                if (!type.ceiling().equals(wall(block)) && fixture(block)==null) return false;
+            }
             return true;
         }
     }

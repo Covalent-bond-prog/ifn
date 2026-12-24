@@ -83,8 +83,16 @@ public final class IfnBlocks {
     public static final Supplier<Block> HEATPROOF_WALL = wall("heatproof_wall",WorkshopMaterials.HEATPROOF);
     public static final Supplier<Block> SHIELDED_WALL = wall("shielded_wall",WorkshopMaterials.SHIELDED);
     public static final Supplier<Block> RACK = BLOCKS.register("rack", com.covalent.ifn.workshop.RackBlock::new);
-    public static final Supplier<Block> WORKSHOP_LIGHT = BLOCKS.register("workshop_light",
-            () -> new Block(BlockBehaviour.Properties.of().strength(3, 8).sound(SoundType.GLASS).lightLevel(state -> 15)));
+    private static Supplier<Block> ceilingLight(String name) {
+        return BLOCKS.register(name,
+                () -> new Block(BlockBehaviour.Properties.of().strength(3, 8).sound(SoundType.GLASS).lightLevel(state -> 15)));
+    }
+    public static final Supplier<Block> WORKSHOP_LIGHT = ceilingLight("workshop_light");
+    public static final Supplier<Block> WORKSHOP_STRIP_LIGHT = ceilingLight("workshop_strip_light");
+    public static final Supplier<Block> WORKSHOP_GRID_LIGHT = ceilingLight("workshop_grid_light");
+    public static final Supplier<Block> WORKSHOP_RING_LIGHT = ceilingLight("workshop_ring_light");
+    public static final Supplier<Block> WORKSHOP_RAY_LIGHT = BLOCKS.register("workshop_ray_light",
+            com.covalent.ifn.workshop.WorkshopRayLight::new);
     public static final Supplier<Block> RADIATOR = simple("radiator", 4);
     public static final Supplier<Block> SHIELDED_DOOR = BLOCKS.register("shielded_door", com.covalent.ifn.workshop.WorkshopDoor::new);
     public static final Supplier<Block> GLASS_DOOR = BLOCKS.register("glass_door", com.covalent.ifn.workshop.WorkshopDoor::new);

@@ -31,12 +31,13 @@ static void installRooms(IEventBus bus, Supplier<Block> controller, Supplier<Blo
 }
 ~~~
 
-最小示例需要 5×5 地板和三层完整的墙，第三层中间的 3×3 空间铺满同材质顶板。放入过滤器和总控。拆掉顶板或弱电室后，复查时结构失效。游戏测试中的 [无尘车间](../src/loomGameTest/java/com/covalent/ifn/loom/WorkshopChecks.java)还要求嵌入设备室，且仅在测试源集中注册，不占用其他模组的名称。
+最小示例需要 5×5 地板和三层完整的墙，第三层中间的 3×3 空间用指定墙材、吊顶灯或冷排铺满。放入过滤器和总控。拆掉顶板或弱电室后，复查时结构失效。游戏测试中的 [无尘车间](../src/loomGameTest/java/com/covalent/ifn/loom/WorkshopChecks.java)还要求嵌入设备室，且仅在测试源集中注册，不占用其他模组的名称。
 
 ## 材料和尺寸
 
 - `WorkshopMaterials.Wall` 与 `Floor` 为独立的材质标识。新方块也可以继承 `WorkshopWallBlock` 或 `WorkshopFloorBlock`，在构造器中传入材质。已继承基类的方块无需再次映射。同一种材质可由多个外观方块实现。一个方块只允许映射到一种材质。
 - `builder(id, controller, ...walls)` 的墙层顺序为**从内向外**。每层向外扩一格，四角和墙底都要完整。默认地板为 `STANDARD`，也可以用 `floors(a, b)` 允许两种地板混铺。顶板可选，使用 `ceiling(wall)` 后必须在可用高度上方铺满顶板。无顶板时连续完整墙层决定高度。
+- 用 `event.fixture(lamp.get(), WorkshopMaterials.LIGHT)` 注册吊顶灯，用 `event.fixture(fan.get(), WorkshopMaterials.FAN)` 注册风扇或冷排。可通过 `WorkshopRegistry.fixture(block)` 查询类别。顶板内部可混用这些设备和 `ceiling(wall)` 指定的墙材，也可全部用墙材封顶。外圈和侧墙仍按各层墙材检查，地板要求不变。未设置 `ceiling` 的车间仍可敞顶。
 - `minimum(x, z, y)` 和 `maximum(x, z, y)` 是可用内部尺寸。默认至少 1×1×2。工厂上限为 96×96×16，墙体与顶板都要在厂内。`placement` 默认 `WALL`，还可选 `FLOOR_OR_WALL`、`ANY`。`controllers(n)` 设定同室控制器上限，默认一台。每种类型使用独立的带方块实体的控制器方块。重复 ID 或控制器会在注册时被拒绝。
 - `requires(a, b)` 要求同厂同时存在两种有效车间。外层类型调用 `allowChildren()`，内层类型调用 `inside(parentId)` 才能按父子关系成型。内层全部墙体和顶板必须放在外层净空内，双方地板材质要求需要兼容。注册顺序不影响依赖解析，循环依赖不会成型。`devices` 根据方块实体选设备，`validate` 可追加只读条件。父子空间相交时，选择各自专用的设备，避免重复计算产能。
 

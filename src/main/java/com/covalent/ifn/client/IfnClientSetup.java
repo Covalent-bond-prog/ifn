@@ -64,9 +64,12 @@ public final class IfnClientSetup {
         IGeometryLoader<SlotModel.Geometry> slots = (json, context) -> new SlotModel.Geometry(
                 ResourceLocation.parse(json.get("parent").getAsString()), json.get("rack").getAsBoolean());
         event.register(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "slots"), slots);
-        IGeometryLoader<FactoryFloorModel.Geometry> floor =
-                (json, context) -> new FactoryFloorModel.Geometry(ResourceLocation.parse(json.get("parent").getAsString()));
+        IGeometryLoader<ConnectedPanelModel.Geometry> floor =
+                (json, context) -> new ConnectedPanelModel.Geometry(ResourceLocation.parse(json.get("parent").getAsString()), true);
         event.register(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "factory_floor"), floor);
+        IGeometryLoader<ConnectedPanelModel.Geometry> wall =
+                (json, context) -> new ConnectedPanelModel.Geometry(ResourceLocation.parse(json.get("parent").getAsString()), false);
+        event.register(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "workshop_wall"), wall);
         IGeometryLoader<FactoryDriveGeometry> loader =
                 (json, context) -> new FactoryDriveGeometry(ResourceLocation.parse(json.get("parent").getAsString()));
         event.register(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "factory_drive"), loader);
@@ -90,6 +93,8 @@ public final class IfnClientSetup {
         event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.FACTORY_DRIVE.get(), DriveLedBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.SEQUENCE.get(), SequenceMachineRenderer::new);
         event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.WORKSHOP_DOOR.get(), WorkshopDoorRenderer::new);
+        event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.WORKSHOP_RAY_LIGHT.get(),
+                context -> new WorkshopRayLightRenderer());
     }
     private IfnClientSetup() {
     }

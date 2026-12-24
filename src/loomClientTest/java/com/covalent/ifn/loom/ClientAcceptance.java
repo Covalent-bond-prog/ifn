@@ -122,7 +122,9 @@ public final class ClientAcceptance {
                     throw new AssertionError("IFN_CLIENT_BOOK_LAYOUT page=" + page + " lines=" + lines);
                 max = Math.max(max,lines);
             }
-            System.out.println("IFN_CLIENT_MODELS_OK renderedModels=13 items=13 pages=" + pages.size() + " maxLines=" + max);
+            int models = ReleaseContentChecks.BLOCKS.size();
+            System.out.println("IFN_CLIENT_MODELS_OK renderedModels=" + models + " items=" + models
+                    + " pages=" + pages.size() + " maxLines=" + max);
             ready = true;
         }
         if (lastScreen != mc.screen) {

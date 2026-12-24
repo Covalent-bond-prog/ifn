@@ -1,0 +1,9 @@
+{
+  "parent": "ifn:block/workshop/ceiling_light",
+  "render_type": "cutout",
+  "textures": {
+    "edge": "ifn:block/workshop/ray_light_edge",
+    "bezel": "ifn:block/workshop/ray_bezel",
+    "lens": "ifn:block/workshop/ray_lens"
+  }
+}

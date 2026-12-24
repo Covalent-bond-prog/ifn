@@ -19,9 +19,11 @@ public final class WorkshopRegistry {
     private final Map<Block,WorkshopType> controllers;
     private final Map<Block,WorkshopMaterials.Wall> walls;
     private final Map<Block,WorkshopMaterials.Floor> floors;
+    private final Map<Block,WorkshopMaterials.Fixture> fixtures;
     private WorkshopRegistry(RegisterWorkshopsEvent event) {
         types=Map.copyOf(event.types); controllers=Map.copyOf(event.controllers);
         walls=Map.copyOf(event.walls); floors=Map.copyOf(event.floors);
+        fixtures=Map.copyOf(event.fixtures);
     }
     public static synchronized void initialize(RegisterWorkshopsEvent event) {
         if (!active.types.isEmpty()) throw new IllegalStateException("Workshops already registered");
@@ -36,6 +38,7 @@ public final class WorkshopRegistry {
     public static WorkshopMaterials.Floor floor(Block block) {
         return block instanceof WorkshopFloorBlock f ? f.material() : active.floors.get(block);
     }
+    public static WorkshopMaterials.Fixture fixture(Block block) { return active.fixtures.get(block); }
     public static boolean factoryFloor(Block block) { return block instanceof FactoryFloorBlock || floor(block)!=null; }
     public static Optional<WorkshopRoom> at(Level level, BlockPos panelPos, BlockPos controller) {
         if (panelPos == null || !level.isLoaded(panelPos) || !level.isLoaded(controller)
