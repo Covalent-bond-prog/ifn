@@ -1,3 +1,4 @@
+from collections import Counter
 from itertools import combinations
 import json
 from pathlib import Path
@@ -107,6 +108,73 @@ def check_workshop():
     print(f"Workshop: {len(walls)} distinct walls, {len(lamps)} emissive ceiling lights, {len(indices)} fan frames")
 
 
+def check_overload_matrix():
+    kinds = ("overload", "frame", "supply")
+    rules = {k: json.loads((ASSETS / f"blockstates/sequence_{k}.json").read_text("utf8"))["multipart"]
+             for k in kinds}
+    faces = {side: Counter() for side in ("west", "east", "down", "up", "north", "south")}
+    pieces, seen = Counter(), set()
+
+    def select(kind, state):
+        hits = [r["apply"] for r in rules[kind] if r.get("when", {}).items() <= state.items()]
+        assert len(hits) == 1, (kind, state, hits)
+        return hits[0]
+
+    def exterior(model):
+        path = ASSETS / f"models/{model['model'][4:]}.json"
+        elements = json.loads(path.read_text("utf8"))["elements"]
+        panels = {face["cullface"] for part in elements for face in part["faces"].values()
+                  if face["texture"] == "#plate"}
+        for axis, cycle in (("x", ("north", "down", "south", "up")), ("y", ("north", "east", "south", "west"))):
+            degrees = model.get(axis, 0)
+            assert degrees in (0, 90, 180, 270), model
+            turn = degrees // 90
+            rotation = dict(zip(cycle, cycle[turn:] + cycle[:turn]))
+            panels = {rotation.get(side, side) for side in panels}
+        return panels
+
+    entry = r'pos:\s*\[([0-2]),\s*0,\s*([0-2])\],\s*state:\s*"ifn:sequence_(\w+)\{([^}]+)\}"'
+    for y in range(3):
+        path = ASSETS / f"ae2guide/assets/assemblies/overload_{y + 1}.snbt"
+        text = path.read_text("utf8")
+        rows = re.findall(entry, text)
+        assert len(rows) == text.count("pos:") == 9, path
+        for x, z, kind, flags in rows:
+            x, z = int(x), int(z)
+            pos = (x, y, z)
+            assert pos not in seen, pos
+            seen.add(pos)
+            links = dict(west=x > 0, east=x < 2, down=y > 0, up=y < 2, north=z > 0, south=z < 2)
+            state = {key: str(value).lower() for key, value in links.items()}
+            state["formed"] = "true"
+            guide = dict.fromkeys(faces, "false")
+            guide.update(pair.split(":") for pair in flags.split(","))
+            assert guide == state, (pos, guide, state)
+            outside = [side for side, linked in links.items() if not linked]
+            assert kind == ("overload", "frame", "supply", "frame")[len(outside)], (pos, kind)
+            pieces[kind] += 1
+            shell = ("core", "overload", "supply", "frame")[len(outside)]
+            formed = select(kind, dict(state, facing="north"))
+            if outside:
+                assert formed["model"] == f"ifn:block/sequence_shell/{shell}", (pos, formed)
+                panels = exterior(formed)
+                assert panels == set(outside), (pos, formed, panels, outside)
+                for side in panels:
+                    faces[side][shell] += 1
+            for i, facing in enumerate(("north", "east", "south", "west")):
+                loose = select(kind, dict.fromkeys(faces, "false") | dict(formed="false", facing=facing))
+                assert loose["model"] == f"ifn:block/sequence_{kind}", loose
+                assert loose.get("x", 0) == 0 and loose.get("y", 0) == 90 * i, (facing, loose)
+                assert select(kind, dict(state, facing=facing)) == (formed if outside else loose), (pos, facing)
+
+    assert pieces == {"frame": 14, "supply": 12, "overload": 1}, pieces
+    for side, tiles in faces.items():
+        assert tiles == Counter(frame=4, overload=1, supply=4), (side, tiles)
+    width, height = png_size(ASSETS / "textures/effect/sequence_discharge.png")
+    assert width % 12 == 0 and height == 2 * width, "Expected 4 × 8 frames with 3 × 3 tiles each"
+    print("Overload matrix: 27 parts, 6 complete faces, 4 placement directions")
+
+
 def check(mods):
     expected = set()
     guide_roots = [RESOURCES / "assets/ifn/ae2guide"]
@@ -181,5 +249,6 @@ def check(mods):
 
 if __name__ == "__main__":
     check_workshop()
+    check_overload_matrix()
     for installed in (set(), {"mekanism"}, {"ae2lt"}, {"mekanism", "ae2lt"}):
         check(installed)

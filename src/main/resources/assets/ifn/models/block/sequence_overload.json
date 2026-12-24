@@ -2,9 +2,9 @@
   "parent": "ifn:block/network_shell/cabinet",
   "textures": {
     "front": "ifn:block/sequence_overload",
-    "back": "ifn:block/network_shell/sequence_back",
-    "flank": "ifn:block/network_shell/sequence_side",
+    "back": "ifn:block/sequence_shell/overload_back",
+    "flank": "ifn:block/sequence_shell/overload_flank",
     "top": "ifn:block/sequence_shell/top_overload",
-    "bottom": "ifn:block/network_shell/base"
+    "bottom": "ifn:block/sequence_shell/overload_back"
   }
 }

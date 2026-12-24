@@ -1,10 +1,22 @@
 {
-  "parent": "ifn:block/sequence_shell/center",
+  "parent": "minecraft:block/block",
   "textures": {
-    "panel": "ifn:block/sequence_shell/frame",
-    "top": "ifn:block/sequence_shell/frame_top",
-    "back": "ifn:block/sequence_shell/frame_back",
-    "bottom": "ifn:block/sequence_shell/frame_bottom",
-    "flank": "ifn:block/sequence_shell/frame_flank"
-  }
+    "particle": "#plate",
+    "plate": "ifn:block/sequence_shell/frame",
+    "inside": "ifn:block/sequence_frame"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "east": {"texture": "#inside", "cullface": "east"},
+        "south": {"texture": "#inside", "cullface": "south"},
+        "down": {"texture": "#inside", "cullface": "down"},
+        "north": {"texture": "#plate", "cullface": "north", "rotation": 90, "neoforge_data": {"block_light": 7}},
+        "west": {"texture": "#plate", "cullface": "west", "neoforge_data": {"block_light": 7}},
+        "up": {"texture": "#plate", "cullface": "up", "neoforge_data": {"block_light": 7}}
+      }
+    }
+  ]
 }

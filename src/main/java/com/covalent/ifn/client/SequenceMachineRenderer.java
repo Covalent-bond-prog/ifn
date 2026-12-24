@@ -18,10 +18,13 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.PipeBlock;
+import net.neoforged.neoforge.client.NeoForgeRenderTypes;
 
 public final class SequenceMachineRenderer implements BlockEntityRenderer<SequenceMachine> {
     private static final RenderType JAW = RenderType.entityCutout(
             ResourceLocation.parse("ifn:textures/entity/sequence_jaw.png"));
+    private static final RenderType DISCHARGE = NeoForgeRenderTypes.getUnlitTranslucent(
+            ResourceLocation.parse("ifn:textures/effect/sequence_discharge.png"), false);
     private static final Direction[] SIDES = Direction.values();
     private final ItemRenderer itemRenderer;
     private final ItemStack pigmee;
@@ -52,6 +55,10 @@ public final class SequenceMachineRenderer implements BlockEntityRenderer<Sequen
         float progress = core.motionProgress(partial);
         if (progress < 0) return;
         boolean press = core.assemblyMotion();
+        if (machine.kind().matrix()) {
+            discharge(machine, core, progress, press, pose, buffers, overlay);
+            return;
+        }
         float stroke = Mth.sin(Mth.PI * progress);
         float reach = press ? Math.min(1, stroke * 1.7f) : stroke * stroke;
         float tip = Mth.lerp(reach, 4.7f, press ? .9f : 1.6f);
@@ -75,6 +82,40 @@ public final class SequenceMachineRenderer implements BlockEntityRenderer<Sequen
                 drawJaw(pose.last(), vertices, tip, .45f + reach * .45f, surfaceLight, glow, overlay);
                 pose.mulPose(Axis.YP.rotationDegrees(360f/count));
             }
+            pose.popPose();
+        }
+    }
+
+    private static void discharge(SequenceMachine part, SequenceMachine core, float progress, boolean press,
+                                  PoseStack pose, MultiBufferSource buffers, int overlay) {
+        var level = part.getLevel();
+        if (level == null || part == core) return;
+        int cycles = press ? 5 : 1;
+        int frame = (press ? 16 : 0) + (int) (progress * cycles * 16) % 16;
+        var pos = part.getBlockPos();
+        var center = core.getBlockPos();
+        int dx = pos.getX() - center.getX(), dy = pos.getY() - center.getY(), dz = pos.getZ() - center.getZ();
+        var vertices = buffers.getBuffer(DISCHARGE);
+        var state = part.getBlockState();
+        for (var side : SIDES) {
+            if (state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side))) continue;
+            var outside = pos.relative(side);
+            if (level.getBlockState(outside).isSolidRender(level, outside)) continue;
+            boolean vertical = side.getAxis().isVertical();
+            int x = vertical ? dx : dx * side.getStepZ() - dz * side.getStepX();
+            int y = vertical ? dz * side.getStepY() : -dy;
+            float u = (3 * (frame % 4) + 1 + x) / 12f;
+            float v = (3 * (frame / 4) + 1 + y) / 24f;
+            float z = x == 0 && y == 0 ? 6.80f : 8.03f;
+            pose.pushPose();
+            pose.translate(.5, .5, .5);
+            pose.mulPose(vertical ? Axis.XP.rotationDegrees(-90 * side.getStepY())
+                    : Axis.YP.rotationDegrees(-side.toYRot()));
+            pose.scale(1f/16, 1f/16, 1f/16);
+            vertex(pose.last(), vertices, -8,  8, z, u,         v,         0, 0, 1, LightTexture.FULL_BRIGHT, overlay);
+            vertex(pose.last(), vertices, -8, -8, z, u,         v + 1f/24, 0, 0, 1, LightTexture.FULL_BRIGHT, overlay);
+            vertex(pose.last(), vertices,  8, -8, z, u + 1f/12, v + 1f/24, 0, 0, 1, LightTexture.FULL_BRIGHT, overlay);
+            vertex(pose.last(), vertices,  8,  8, z, u + 1f/12, v,         0, 0, 1, LightTexture.FULL_BRIGHT, overlay);
             pose.popPose();
         }
     }
