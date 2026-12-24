@@ -13,6 +13,12 @@ public final class IfnCapabilities {
     @SubscribeEvent
     public static void register(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
+                IfnBlockEntities.WORKSHOP_BUILDER.get(), (host, context) -> host);
+        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
+                IfnBlockEntities.DISPLAY_HUB.get(), (host, context) -> host);
+        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
+                IfnBlockEntities.FACTORY_CABLE.get(), (host, context) -> host);
+        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
                 IfnBlockEntities.NETWORK_ROUTER.get(), (host, context) -> (IInWorldGridNodeHost) host);
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,IfnBlockEntities.NETWORK_DNS.get(),(host,side)->host);
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,

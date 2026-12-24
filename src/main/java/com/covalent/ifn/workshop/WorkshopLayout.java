@@ -61,11 +61,15 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
                 .placement(WorkshopType.Placement.FLOOR_OR_WALL).controllers(Integer.MAX_VALUE)
                 .devices(be -> be instanceof NetworkSwitchBlockEntity || be instanceof RackBlockEntity).build());
         event.register(WorkshopType.builder(CRAFTING,IfnBlocks.CRAFTING_WORKSHOP_CONTROLLER.get(),SOUNDPROOF,SHIELDED)
-                .devices(be -> be instanceof MolecularAssemblerBlockEntity).build());
+                .devices(be -> be instanceof MolecularAssemblerBlockEntity || be instanceof com.covalent.ifn.sequence.SequenceMachine).build());
         event.register(WorkshopType.builder(SIMULATION,IfnBlocks.SIMULATED_CRAFTING_CONTROLLER.get(),SHIELDED,REINFORCED)
-                .requires(NETWORK).build());
+                 .requires(NETWORK).maximum(96,96,30)
+                .devices(be -> be instanceof com.covalent.ifn.display.DisplayHub
+                        || be instanceof com.covalent.ifn.display.Projector).build());
         event.register(WorkshopType.builder(PROCESSING,IfnBlocks.SIMULATED_PROCESSING_CONTROLLER.get(),SHIELDED,SOUNDPROOF,REINFORCED)
-                .requires(NETWORK).build());
+                 .requires(NETWORK).maximum(96,96,30)
+                .devices(be -> be instanceof com.covalent.ifn.display.DisplayHub
+                        || be instanceof com.covalent.ifn.display.Projector).build());
         WorkshopRegistry.initialize(event);
     }
 
@@ -87,12 +91,12 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
     }
 
     public static WorkshopLayout scan(Level level, BlockPos floor, int side) {
-        var all = entities(level, floor, side, 16);
+        var all = entities(level, floor, side, 30);
         var groups = new LinkedHashMap<Shell,List<BlockPos>>();
         var controls = new TreeMap<BlockPos,BlockEntity>();
         for (var entity : all) {
             var type = controller(level.getBlockState(entity.getBlockPos()).getBlock());
-            if (type != null && (!level.isClientSide || type.id().equals(NETWORK))) controls.put(entity.getBlockPos(),entity);
+            if (entity.getBlockPos().getY()<=floor.getY()+16 && type != null && (!level.isClientSide || type.id().equals(NETWORK))) controls.put(entity.getBlockPos(),entity);
         }
         if (controls.isEmpty()) return EMPTY;
         for (var entry : controls.entrySet()) {
@@ -129,11 +133,13 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
             var type = room.type();
             var valid = room.controllers().stream().filter(p -> p.getY() <= top).toList();
             if (valid.isEmpty() || type.ceiling()!=null && room.max().getY()+1 > top || type.min().height() > top-floor.getY()) continue;
+            boolean tall = room.max().getY() == floor.getY()+30 && (type.id().equals(SIMULATION) || type.id().equals(PROCESSING));
+            int deviceTop = tall ? room.max().getY() : top;
             var devices = new ArrayList<BlockPos>();
-            for (var be : all) if (be.getBlockPos().getY()<=top && room.contains(be.getBlockPos()) && type.device().test(be))
+            for (var be : all) if (be.getBlockPos().getY()<=deviceTop && room.contains(be.getBlockPos()) && type.device().test(be))
                 devices.add(be.getBlockPos());
             devices.sort(null);
-            var full = new WorkshopRoom(type,room.min(),room.max().atY(Math.min(top,room.max().getY())),valid,devices);
+            var full = new WorkshopRoom(type,room.min(),room.max().atY(Math.min(deviceTop,room.max().getY())),valid,devices);
             if (type.validator().test(level,full)) pending.add(full);
         }
         var rooms = new ArrayList<WorkshopRoom>();
@@ -215,22 +221,28 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
                 var material = floor(level.getBlockState(p.set(x,y,z)).getBlock());
                 if (material == null || !type.floors().contains(material)) return 0;
             }
-            for (int h=1; h<=16; h++) {
+            int width=x2-x1+1+2*extra, depth=z2-z1+1+2*extra;
+            int cap = 0;
+            if ((type.id().equals(SIMULATION) || type.id().equals(PROCESSING)) && width==32 && depth==32) cap=31;
+            if (type.id().equals(CRAFTING) && Math.max(width,depth)==16 && Math.min(width,depth)==8) cap=7;
+            boolean open = cap==0 && type.ceiling()==null;
+            for (int h=1; h<=(cap==0 ? 16 : cap); h++) {
                 for (int i=0; i<layers.size(); i++) {
                     var material = layers.get(i);
                     for (int x=x1-i; x<=x2+i; x++) if (!matches(level, p.set(x,y+h,z1-i), material, Direction.Axis.Z)
-                            || !matches(level, p.set(x,y+h,z2+i), material, Direction.Axis.Z)) return type.ceiling()==null ? h-1 : 0;
+                            || !matches(level, p.set(x,y+h,z2+i), material, Direction.Axis.Z)) return open ? h-1 : 0;
                     for (int z=z1-i+1; z<z2+i; z++) if (!matches(level, p.set(x1-i,y+h,z), material, Direction.Axis.X)
-                            || !matches(level, p.set(x2+i,y+h,z), material, Direction.Axis.X)) return type.ceiling()==null ? h-1 : 0;
+                            || !matches(level, p.set(x2+i,y+h,z), material, Direction.Axis.X)) return open ? h-1 : 0;
                 }
-                if (type.ceiling()!=null && h>type.min().height() && roof(level,p,y+h)) return h-1;
+                if (h==cap) return roof(level,p,y+h,layers.getFirst()) ? h-1 : 0;
+                if (type.ceiling()!=null && h>type.min().height() && roof(level,p,y+h,type.ceiling())) return h-1;
             }
             return type.ceiling()==null ? 16 : 0;
         }
-        boolean roof(Level level, BlockPos.MutableBlockPos p, int y) {
+        boolean roof(Level level, BlockPos.MutableBlockPos p, int y, Wall material) {
             for (int x=x1+1;x<x2;x++) for (int z=z1+1;z<z2;z++) {
                 var block = level.getBlockState(p.set(x,y,z)).getBlock();
-                if (!type.ceiling().equals(wall(block)) && fixture(block)==null) return false;
+                if (!material.equals(wall(block)) && fixture(block)==null) return false;
             }
             return true;
         }

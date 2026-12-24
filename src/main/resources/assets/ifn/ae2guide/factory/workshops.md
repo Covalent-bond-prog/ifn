@@ -5,6 +5,12 @@ navigation:
   parent: ifn:index.md
   position: 19
 item_ids:
+  - ifn:compute_column
+  - ifn:projector
+  - ifn:projector_frame
+  - ifn:display_panel
+  - ifn:display_hub
+  - ifn:workshop_builder
   - ifn:workshop_floor
   - ifn:soundproof_wall
   - ifn:reinforced_wall
@@ -36,7 +42,9 @@ item_ids:
 
 # Workshops
 
-Mark out a rectangle on a formed [factory floor](floor.md). Replace the entire footprint with Workshop Floor, **including the tiles beneath the walls**. Start the walls one block above the floor. Complete every corner, build at least two blocks high and leave no gaps between wall layers. All four rooms below may have open tops. The factory checks the structure every 20 ticks. Right-click the controller for status. Publishing patterns requires factory power, a running LoomOS and an active ME uplink.
+Mark out a rectangle on a formed [factory floor](floor.md). Replace the entire footprint with Workshop Floor, **including the tiles beneath the walls**. Start the walls one block above the floor. Complete every corner, build at least two blocks high and leave no gaps between wall layers. The factory checks the structure every 20 ticks. Right-click the controller for status. Publishing patterns requires factory power, a running LoomOS and an active ME uplink.
+
+A Sequence Assembly Workshop with a **16×8** or **8×16** footprint must be **8** blocks tall. Either simulated workshop with a **32×32** footprint must be **32** blocks tall. These dimensions include the floor, all wall layers and the roof. Continue each wall ring through the top layer. Fill the center with the innermost wall material, workshop lights or radiators. Other footprints can stay open. Displays may sit just below a tall roof. Controllers and ordinary machines remain subject to the factory’s range card height limit.
 
 ## Network room
 
@@ -88,11 +96,15 @@ Craft a violet beam light from one diffuse panel, two amethyst shards and one bl
 
 All five lights and the radiator are registered ceiling fixtures. For a workshop that requires a roof, fill the ceiling with the specified wall material. You can swap any interior ceiling tile for a light or radiator and back again. The walls around the perimeter still need their required materials. Radiator fans spin on the client without changing power use or production speed.
 
-## Crafting workshop
+## Sequence assembly workshop
 
 <BlockImage id="ifn:crafting_workshop_controller" scale="3" />
 
 Use shielded walls outside and soundproof walls inside. Place one controller against the inner wall. Insert up to nine crafting patterns. All Molecular Assemblers inside share those patterns. Each adds one craft per tick to the pool. Two assemblers can handle an order of 32 crafts in batches of two.
+
+Place each [Sequence Assembler](sequence.md) entirely inside the powered room. Each Molecular Assembler increases the batch limit of every Sequence Assembler by one, up to four extra copies and 64 copies total. Each Acceleration Card in a Molecular Assembler adds 25% speed to every step and final assembly. The room can double speed, multiplying the effect of each machine’s own cards. Material and energy costs still scale with the number of copies.
+
+For example, give two Molecular Assemblers two cards each. A Basic Sequence Assembler can now make four lightning rods in one batch, taking 10 ticks for each input and 30 ticks for final assembly. Check the controller for device counts and bonuses. Upgrades refresh on the next factory scan. Speed changes apply to the next step. If the factory loses power or removing an assembler lowers capacity below the current batch size, that batch pauses until capacity returns.
 
 ## Simulated crafting and processing
 
@@ -170,6 +182,36 @@ Production also consumes compute. The first CU covers up to 32 operations per ba
 
 Each simulated workshop can run up to 18,446,744,073,709,551,615 operations per tick across all crafting CPUs. Individual jobs still depend on AE2's quantity limits, ingredients, power, CPU capacity and storage space. The factory router holds products and returned containers until the original network accepts them. Breaking the router puts undelivered items in order recovery cells.
 
+## Displays and holograms
+
+Stack compute columns in the four corners. Their end caps join automatically. Tile up to 1,024 panels into a rectangle. Attach one hub along the outside edge facing the same way. Connect a factory cable to the back of the hub. It takes one channel and no IP address. Each panel adds two channels, so a 14×7 wall needs 197 channels. Loss of power or channels blanks the screen. Right-click the hub with an empty hand to switch inputs. Sneak and right-click to check status.
+
+HDMI 1 follows the simulation controller in the same room. It previews the first valid pattern until a ticket supplies batch size, verified cost and production time. The speed multiplier divides the 40-tick baseline by the verified duration. Surround a projector with eight projection frames at the same level. Keep five blocks clear over the entire 3×3 base. The hologram represents the output item type.
+
+HDMI 2 accepts LoomShell text. Run `display list` to identify local hubs and `display info` to check the terminal’s 36 KiB of VRAM. As root, run `display write 1 Line ready` or `display load 1 /home/log.txt` to send UTF-8 text to the first screen. The viewport shows the first lines and clips long rows. Run `display clear 1` to clear it or `display select 1 1` to restore workshop telemetry. Only the input selection persists. Resend text after disconnecting or reloading.
+
+## Workshop builder
+
+<BlockImage id="ifn:workshop_builder" scale="3" />
+
+Place the unit on the factory floor. Its back faces the center of the entrance wall one block away. Attach a powered factory cable to the side. The unit needs a unique factory IP address and one channel. Look up the address on the network room panel.
+
+With an empty hand, sneak and right-click to cycle through the network room (8×8×6), sequence assembly (8 wide, 16 deep, 8 high), simulated crafting and simulated processing (both 32×32×32). Right-click to start, pause or resume. Allow space for the unit outside the footprint. A simulation hall also needs an operating network room. Feed FE to the energy acceptor behind the display to power its local AE grid.
+
+**The only material port is logical face α.** Hoppers, pipes and adjacent inventories have no access. Use `io/materials 192.168.0.21` to see α stock and the full blueprint bill. Replace the sample IP throughout. This standalone LS example transfers the floor tiles for one assembly hall from the main ME grid.
+
+```
+import "std/sequence" as sq;
+let m = bind("ip:192.168.0.21").one();
+sq.put(m, "alpha", "ifn:workshop_floor", 128);
+```
+
+Repeat `sq.put` for the other materials. After construction, use `sq.take(m, "alpha", "ifn:factory_floor", 128)` in a script with the same import and binding to recover displaced tiles into ME. Each floor type has a limit of 4,096, other materials 8,192 each, with 16,384 items total. Only plain blueprint items and factory floor tiles are accepted. Automatic sourcing leaves α stock untouched and refuses new `put` calls. You can still withdraw items.
+
+Run `passwd` to set the factory password first. With write access, use `io/auto -u root -p 192.168.0.21 true` in LoomShell, replacing the example IP with the unit’s address. Enter the factory password at the hidden prompt. Press Ctrl+C to cancel. You may supply the password immediately after `-p` on the same line. Use `false` or `f` to return to scripted supply. The username may be root or your own player name if you have factory write access.
+
+Automatic mode draws from the main ME grid, then from factory bus storage. Changing modes does not start an idle job. The unit surveys the site, places up to eight steps per tick and checks the completed build. Matching blocks cost nothing. Only factory flooring can be replaced. Make room for returned tiles and cancelled placements. Restock or restore the connection to continue. If the inspection detects damage, check the site and right-click to resume.
+
 ## Recipes
 
 <RecipesFor id="ifn:workshop_floor" />
@@ -219,3 +261,15 @@ Each simulated workshop can run up to 18,446,744,073,709,551,615 operations per 
 <RecipesFor id="ifn:rack_switch_h600" />
 
 <RecipesFor id="ifn:rack_switch_h900p" />
+
+<RecipesFor id="ifn:compute_column" />
+
+<RecipesFor id="ifn:projector" />
+
+<RecipesFor id="ifn:projector_frame" />
+
+<RecipesFor id="ifn:display_panel" />
+
+<RecipesFor id="ifn:display_hub" />
+
+<RecipesFor id="ifn:workshop_builder" />

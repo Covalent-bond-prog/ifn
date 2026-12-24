@@ -53,6 +53,12 @@ public final class IfnItems {
     public static final Supplier<Item> SEALED_PRESSURE_WALL = blockItem("sealed_pressure_wall", IfnBlocks.SEALED_PRESSURE_WALL);
     public static final Supplier<Item> HEATPROOF_WALL = blockItem("heatproof_wall", IfnBlocks.HEATPROOF_WALL);
     public static final Supplier<Item> SHIELDED_WALL = blockItem("shielded_wall", IfnBlocks.SHIELDED_WALL);
+    public static final Supplier<Item> WORKSHOP_BUILDER = blockItem("workshop_builder", IfnBlocks.WORKSHOP_BUILDER);
+    public static final Supplier<Item> DISPLAY_PANEL = blockItem("display_panel", IfnBlocks.DISPLAY_PANEL);
+    public static final Supplier<Item> DISPLAY_HUB = blockItem("display_hub", IfnBlocks.DISPLAY_HUB);
+    public static final Supplier<Item> PROJECTOR = blockItem("projector", IfnBlocks.PROJECTOR);
+    public static final Supplier<Item> COMPUTE_COLUMN = blockItem("compute_column", IfnBlocks.COMPUTE_COLUMN);
+    public static final Supplier<Item> PROJECTOR_FRAME = blockItem("projector_frame", IfnBlocks.PROJECTOR_FRAME);
     public static final Supplier<Item> RACK = blockItem("rack", IfnBlocks.RACK);
     public static final Supplier<Item> WORKSHOP_LIGHT = blockItem("workshop_light", IfnBlocks.WORKSHOP_LIGHT);
     public static final Supplier<Item> WORKSHOP_STRIP_LIGHT = blockItem("workshop_strip_light", IfnBlocks.WORKSHOP_STRIP_LIGHT);

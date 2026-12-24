@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CPC",
+    "AEQ",
+    "CFC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "E": {
+      "item": "ae2:engineering_processor"
+    },
+    "P": {
+      "item": "ifn:projector"
+    },
+    "A": {
+      "item": "ae2:formation_core"
+    },
+    "Q": {
+      "item": "ae2:calculation_processor"
+    },
+    "F": {
+      "item": "ifn:workshop_floor"
+    }
+  },
+  "result": {
+    "id": "ifn:workshop_builder",
+    "count": 1
+  }
+}

@@ -31,6 +31,7 @@ public final class SequenceRecipes {
         return face >= 1 && face <= FACE_LABELS.size() ? FACE_LABELS.get(face - 1) : Integer.toString(face);
     }
     public static int face(String name){
+        if ("α".equals(name)) return 1;
         int i=NAMES.indexOf(name);
         if(i>=0)return i+1;
         try{return Integer.parseInt(name);}catch(NumberFormatException ex){return 0;}

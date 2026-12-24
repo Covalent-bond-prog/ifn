@@ -111,6 +111,12 @@ public class FactoryCableBlockEntity extends AENetworkedBlockEntity {
         return sides;
     }
 
+    @Override
+    public void onReady() {
+        refreshExposure();
+        super.onReady();
+    }
+
     public void refreshExposure() {
         if (this.getLevel() != null) {
             this.getMainNode().setExposedOnSides(this.getGridConnectableSides(this.getOrientation()));

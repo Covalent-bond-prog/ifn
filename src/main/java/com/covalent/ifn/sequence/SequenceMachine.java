@@ -7,6 +7,8 @@ import appeng.blockentity.grid.AENetworkedBlockEntity;
 import appeng.core.definitions.AEItems;
 import com.covalent.ifn.factory.IFactoryDevice;
 import com.covalent.ifn.registry.*;
+import com.covalent.ifn.workshop.WorkshopController;
+import com.covalent.ifn.workshop.WorkshopController.AssemblyBoost;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.*;
@@ -35,6 +37,7 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
     private int phaseTicks;
     private boolean motionPaused;
     private BlockPos motionCore;
+    private BlockPos workshop;
     private long clientMotionEnd;
     private int clientDuration;
     private boolean clientAssembly;
@@ -103,8 +106,29 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
         return !kind().logical() && idle();
     }
 
-    public int parallelLimit() {
+    public void bindWorkshop(BlockPos pos) { workshop = pos.immutable(); }
+
+    private AssemblyBoost boost() {
+        if (workshop == null || level == null || !level.isLoaded(workshop)
+                || !(level.getBlockEntity(workshop) instanceof WorkshopController controller)) return AssemblyBoost.NONE;
+        return controller.boostFor(structure());
+    }
+
+    private int baseLimit() {
         return kind() == SequenceBlock.Kind.UNIVERSAL ? faces() : kind().maxParallel;
+    }
+
+    private int boostedLimit(int base, int extra) {
+        return base == 0 ? 0 : Math.min(64, base + extra);
+    }
+
+    public int parallelLimit() {
+        return boostedLimit(baseLimit(), boost().parallel());
+    }
+
+    private boolean overLimit() {
+        int base = baseLimit();
+        return batch > base && batch > boostedLimit(base, boost().parallel());
     }
 
     private boolean idle() {
@@ -140,7 +164,11 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
         for(int n=1;n<=faces();n++){boolean found=false;for(int f:map)if(f==n)found=true;if(!found)return false;}
         return true;
     }
-    private int speed(int ticks){int n=cards.getInstalledUpgrades(AEItems.SPEED_CARD);return (ticks+(1<<n)-1)>>n;}
+    private int speed(int ticks) {
+        if (ticks == 0) return 0;
+        int rate = (100 + boost().speedPercent()) << cards.getInstalledUpgrades(AEItems.SPEED_CARD);
+        return (ticks * 100 + rate - 1) / rate;
+    }
     @Override public boolean triggerEvent(int id,int data){
         if(id==47 && level!=null){
             long now=level.getGameTime();
@@ -249,7 +277,7 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
     }
 
     private ItemStack insert(int face, ItemStack stack, long remaining, boolean simulate, boolean scripted) {
-        if(stack.isEmpty() || !ready() || working() || !output.isEmpty() || batch > parallelLimit()
+        if(stack.isEmpty() || !ready() || working() || !output.isEmpty() || overLimit()
                 || com.covalent.ifn.factory.ChannelGate.blocksWork(getMainNode().getNode()))return stack;
         var recipes=SequenceRecipes.available(level.getRecipeManager());
         net.minecraft.world.item.crafting.RecipeHolder<SequenceRecipes.Assembly> match=null;
@@ -350,7 +378,7 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
             refreshStructureVisuals(level.getGameTime());
         }
         if(kind().faces==0)return;
-        if(controller()!=this || batch > parallelLimit()
+        if(controller()!=this || overLimit()
                 || com.covalent.ifn.factory.ChannelGate.blocksWork(getMainNode().getNode())) {
             if(delay>0 && !motionPaused) { motionPaused=true;markForClientUpdate(); }
             return;
@@ -382,11 +410,12 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
     public void loadTag(CompoundTag t,HolderLookup.Provider r){super.loadTag(t,r);cards.readFromNBT(t,"cards",r);var f=t.getIntArray("faces");
         if(f.length==6)System.arraycopy(f,0,map,0,6);energy=Math.clamp(t.getInt("fe"),0,getMaxEnergyStored());delay=t.getInt("delay");outFace=t.getInt("outFace");
         assembling=t.getBoolean("assembling");output=ItemStack.parseOptional(r,t.getCompound("product"));pending=t.contains("recipe")?SequenceRecipes.migrateId(ResourceLocation.tryParse(t.getString("recipe"))):null;
-        selectedBatch=Math.clamp(t.getInt("selectedBatch"),0,kind().maxParallel);
-        batch=Math.clamp(t.getInt("batch"),1,Math.max(1,kind().maxParallel));
+        int maxBatch = Math.max(1, boostedLimit(kind().maxParallel, AssemblyBoost.MAX_PARALLEL_BONUS));
+        selectedBatch=Math.clamp(t.getInt("selectedBatch"),0,maxBatch);
+        batch=Math.clamp(t.getInt("batch"),1,maxBatch);
         outputRemaining = output.getCount();
         if (!output.isEmpty() && t.contains("outputRemaining")) {
-            outputRemaining = Math.clamp(t.getInt("outputRemaining"), 1, output.getMaxStackSize() * kind().maxParallel);
+            outputRemaining = Math.clamp(t.getInt("outputRemaining"), 1, output.getMaxStackSize() * maxBatch);
         }
         phaseTicks=t.contains("phaseTicks")?Math.max(delay,t.getInt("phaseTicks")):Math.max(delay,speed(assembling?kind().assembly:kind().step));
         partialCount=t.getInt("partialCount");partial=partialCount>0?new SequenceRecipes.Step(t.getInt("partialFace"),BuiltInRegistries.ITEM.get(ResourceLocation.parse(t.getString("partialItem"))),t.getInt("partialGoal")):null;

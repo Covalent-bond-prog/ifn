@@ -42,6 +42,8 @@ public class FactoryRouterBlockEntity extends AENetworkedBlockEntity
     public void rememberTerminal(Player player,net.minecraft.world.inventory.MenuType<?> type) {
         if(!player.level().isClientSide) terminalModes.put(player,type);
     }
+    private final com.covalent.ifn.display.DisplayAdapter display = new com.covalent.ifn.display.DisplayAdapter();
+    public com.covalent.ifn.display.DisplayAdapter display() { return display; }
     private final com.covalent.ifn.loom.LoomProvider loom=new com.covalent.ifn.loom.LoomProvider(this);
     public com.covalent.ifn.loom.LoomProvider loom() { return loom; }
     private final com.covalent.ifn.loom.LoomServices services = new com.covalent.ifn.loom.LoomServices(this);

@@ -61,14 +61,12 @@ final class ScriptIO {
         return BuiltInRegistries.ITEM.getOptional(id).orElseThrow(() -> fault("E_ITEM"));
     }
 
-    private record SeqPort(SequenceMachine machine, int face) {}
+    private record SeqPort(LogicalDevice machine, int face) {}
 
-    private SequenceMachine assembler(LoomMachine m, Object value) throws IOException {
-        if (!(value instanceof ScriptJobs.Job.Device d)
-                || !job.accessible(m, d.pos(), d.ip())
-                || !(m.router().getLevel().getBlockEntity(d.pos()) instanceof SequenceMachine s)
-                || !s.ready()) throw new IOException("E_SEQUENCE_CONFIG");
-        return s;
+    private LogicalDevice assembler(LoomMachine m, Object value) throws IOException {
+        if (!(value instanceof ScriptJobs.Job.Device d) || !job.accessible(m, d.pos(), d.ip()))
+            throw new IOException("E_SEQUENCE_CONFIG");
+        return LogicalDevice.at(m, d.pos());
     }
 
     long sequenceStep(LoomMachine m, ScriptJobs.Job.Device device, String op, String side, String id, long count)
@@ -284,8 +282,8 @@ final class ScriptIO {
             return k.toStack((int) amount);
         }
         if (src instanceof SeqPort p) {
-            var stack = p.machine.extract(p.face, n, true);
-            return stack.is(key) ? p.machine.extract(p.face, n, simulate) : ItemStack.EMPTY;
+            var stack = p.machine.extract(p.face, key, n, true);
+            return stack.is(key) ? p.machine.extract(p.face, key, n, simulate) : ItemStack.EMPTY;
         }
         if (!(src instanceof ScriptJobs.Job.Port p)) throw new IOException("E_PORT");
         var h = handler(m, p);

@@ -218,9 +218,11 @@ public final class WorkshopScreen extends AEBaseScreen<WorkshopMenu> {
         } else if (kind.simulated()) {
             drawTensor(g,x,y,mx,my);
         } else {
-            text(g,x+12,y+47,tr("patterns",menu.patterns),228,gray);
-            text(g,x+12,y+62,tr("batch",menu.batch),228,accent);
-            text(g,x+12,y+78,tr("pool",menu.devices),228,gray);
+            text(g,x+12,y+45,tr("patterns",menu.patterns),228,gray);
+            text(g,x+12,y+58,tr("batch",menu.batch),228,accent);
+            text(g,x+12,y+71,tr("pool",menu.devices),228,gray);
+            text(g,x+12,y+84,tr("machines",menu.sequenceMachines),228,gray);
+            text(g,x+12,y+97,tr("boost",menu.parallelBonus,menu.speedBonus),228,accent);
         }
         text(g,x+44,y+120,Component.translatable("container.inventory"),158,gray);
     }

@@ -64,6 +64,7 @@ public final class SimTicket {
     public long baseline() { return total * 8; }
     public long batch() { return batch; }
     public long deadline() { return deadline; }
+    long startTick() { return grade == null ? 0 : due - grade.ticks(); }
     public Grade grade() { return grade; }
     public String status() { return status; }
     public boolean ready(long now) { return grade != null && now >= due; }

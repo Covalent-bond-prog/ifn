@@ -38,6 +38,18 @@ public final class IfnBlockEntities {
     public static final Supplier<BlockEntityType<com.covalent.ifn.block.DnsServerBlockEntity>> NETWORK_DNS =
             BLOCK_ENTITIES.register("network_dns", () -> BlockEntityType.Builder.of(com.covalent.ifn.block.DnsServerBlockEntity::new,IfnBlocks.NETWORK_DNS.get()).build(null));
 
+    public static final Supplier<BlockEntityType<com.covalent.ifn.builder.WorkshopBuilder>> WORKSHOP_BUILDER =
+            BLOCK_ENTITIES.register("workshop_builder", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.builder.WorkshopBuilder::new, IfnBlocks.WORKSHOP_BUILDER.get()).build(null));
+    public static final Supplier<BlockEntityType<com.covalent.ifn.display.DisplayPanel>> DISPLAY_PANEL =
+            BLOCK_ENTITIES.register("display_panel", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.display.DisplayPanel::new, IfnBlocks.DISPLAY_PANEL.get()).build(null));
+    public static final Supplier<BlockEntityType<com.covalent.ifn.display.DisplayHub>> DISPLAY_HUB =
+            BLOCK_ENTITIES.register("display_hub", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.display.DisplayHub::new, IfnBlocks.DISPLAY_HUB.get()).build(null));
+    public static final Supplier<BlockEntityType<com.covalent.ifn.display.Projector>> PROJECTOR =
+            BLOCK_ENTITIES.register("projector", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.display.Projector::new, IfnBlocks.PROJECTOR.get()).build(null));
     public static final Supplier<BlockEntityType<com.covalent.ifn.workshop.RackBlockEntity>> RACK =
             BLOCK_ENTITIES.register("rack", () -> BlockEntityType.Builder.of(
                     com.covalent.ifn.workshop.RackBlockEntity::new, IfnBlocks.RACK.get()).build(null));

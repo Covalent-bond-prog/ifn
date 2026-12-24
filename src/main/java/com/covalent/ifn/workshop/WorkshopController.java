@@ -3,9 +3,13 @@ package com.covalent.ifn.workshop;
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.inventories.InternalInventory;
 import appeng.blockentity.AEBaseInvBlockEntity;
+import appeng.blockentity.crafting.MolecularAssemblerBlockEntity;
+import appeng.core.definitions.AEItems;
 import appeng.util.inv.AppEngInternalInventory;
 import appeng.util.inv.filter.IAEItemFilter;
+import com.covalent.ifn.api.workshop.WorkshopRoom;
 import com.covalent.ifn.block.FactoryControllerPanelBlockEntity;
+import com.covalent.ifn.sequence.SequenceMachine;
 import com.covalent.ifn.registry.IfnBlockEntities;
 import com.covalent.ifn.registry.IfnItems;
 import java.math.BigInteger;
@@ -23,6 +27,8 @@ import static com.covalent.ifn.workshop.WorkshopBlock.Kind;
 public final class WorkshopController extends AEBaseInvBlockEntity {
     private final AppEngInternalInventory slots;
     private BlockPos owner;
+    private AssemblyBoost assembly = AssemblyBoost.NONE;
+    private WorkshopRoom assemblyRoom;
     private int clientCards;
     public static final int MAX_LENGTH = 120;
     private static final String DEFAULT_SOLVER = "/os/lib/greedy.ls";
@@ -49,6 +55,45 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
     public void bind(FactoryControllerPanelBlockEntity candidate) {
         if (owner != null && owner.compareTo(candidate.getBlockPos()) < 0 && panel() != null) return;
         owner = candidate.getBlockPos();
+        if (kind() == Kind.CRAFTING) bindAssembly(candidate.shape().layout().at(worldPosition));
+    }
+
+    public record AssemblyBoost(int assemblers, int speedCards, int machines) {
+        public static final AssemblyBoost NONE = new AssemblyBoost(0, 0, 0);
+        public static final int MAX_PARALLEL_BONUS = 4;
+        public int parallel() { return Math.min(MAX_PARALLEL_BONUS, assemblers); }
+        public int speedPercent() { return Math.min(4, speedCards) * 25; }
+    }
+
+    private void bindAssembly(WorkshopRoom room) {
+        assemblyRoom = room;
+        assembly = AssemblyBoost.NONE;
+        if (room == null || !room.loaded(level)) return;
+        int assemblers = 0, speedCards = 0, machines = 0;
+        for (var pos : room.devices()) {
+            var device = level.getBlockEntity(pos);
+            if (device instanceof MolecularAssemblerBlockEntity assembler) {
+                assemblers++;
+                speedCards += assembler.getUpgrades().getInstalledUpgrades(AEItems.SPEED_CARD);
+            } else if (device instanceof SequenceMachine machine && machine.kind().faces != 0) {
+                machine.bindWorkshop(worldPosition);
+                if (machine.controller() == machine && insideAssembly(machine.structure())) machines++;
+            }
+        }
+        assembly = new AssemblyBoost(assemblers, speedCards, machines);
+    }
+
+    private boolean insideAssembly(List<BlockPos> parts) {
+        for (var part : parts) if (!assemblyRoom.contains(part)) return false;
+        return !parts.isEmpty();
+    }
+
+    AssemblyBoost assembly() { return assembly; }
+
+    public AssemblyBoost boostFor(List<BlockPos> parts) {
+        if (assembly.assemblers() == 0 || !insideAssembly(parts)) return AssemblyBoost.NONE;
+        var panel = panel();
+        return panel != null && panel.power().powered() ? assembly : AssemblyBoost.NONE;
     }
     public FactoryControllerPanelBlockEntity panel() {
         if (owner == null || level == null || !level.isLoaded(owner)

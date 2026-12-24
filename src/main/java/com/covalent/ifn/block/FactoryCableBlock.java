@@ -108,6 +108,7 @@ public class FactoryCableBlock extends AEBaseEntityBlock<FactoryCableBlockEntity
     private static boolean canConnect(LevelAccessor level, BlockPos pos, Direction direction) {
         BlockPos neighborPos = pos.relative(direction);
         BlockState neighbor = level.getBlockState(neighborPos);
+        if (!com.covalent.ifn.display.DisplayHubBlock.acceptsCable(neighbor, direction.getOpposite())) return false;
         if (neighbor.getBlock() instanceof FactoryCableBlock) {
             return true;
         }

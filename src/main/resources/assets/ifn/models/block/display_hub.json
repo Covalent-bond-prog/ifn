@@ -1,0 +1,53 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "cutout",
+  "textures": {
+    "array_side": "ifn:block/workshop/array_side",
+    "display_hub": "ifn:block/workshop/display_hub",
+    "particle": "ifn:block/workshop/array_side"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#display_hub",
+          "cullface": "north",
+          "neoforge_data": {
+            "block_light": 15,
+            "sky_light": 15
+          }
+        },
+        "east": {
+          "texture": "#array_side",
+          "cullface": "east"
+        },
+        "south": {
+          "texture": "#array_side",
+          "cullface": "south"
+        },
+        "west": {
+          "texture": "#array_side",
+          "cullface": "west"
+        },
+        "up": {
+          "texture": "#array_side",
+          "cullface": "up"
+        },
+        "down": {
+          "texture": "#array_side",
+          "cullface": "down"
+        }
+      }
+    }
+  ]
+}

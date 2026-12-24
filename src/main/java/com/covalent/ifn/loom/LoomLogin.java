@@ -45,6 +45,12 @@ public final class LoomLogin {
     }
     public static void login(LoomMachine m,ServerPlayer p,long terminal,int ip,String password)throws IOException{
         m.router().services().require("sshd");
+        verifyPassword(m,p,password);
+        nextAttempt.put(p.getUUID(), (long) p.server.getTickCount() + 40);
+        sessions.put(p.getUUID(),new Session(m.panel().machine(),terminal,ip,"/", new net.minecraft.nbt.CompoundTag()));
+    }
+
+    public static void verifyPassword(LoomMachine m, ServerPlayer p, String password) throws IOException {
         m.status().requireReady();
         long now=p.server.getTickCount();
         if(now<nextAttempt.getOrDefault(p.getUUID(),0L))throw new IOException("E_AUTH_WAIT");
@@ -52,7 +58,7 @@ public final class LoomLogin {
         if(password.length()>128 || !configured(m))throw new IOException("E_LOGIN");
         byte[] saved=Files.readAllBytes(file(m));
         if(saved.length!=48 || !MessageDigest.isEqual(hash(password,Arrays.copyOf(saved,16)),Arrays.copyOfRange(saved,16,48)))throw new IOException("E_LOGIN");
-        sessions.put(p.getUUID(),new Session(m.panel().machine(),terminal,ip,"/", new net.minecraft.nbt.CompoundTag()));
+        nextAttempt.remove(p.getUUID());
     }
     public static Map<FactoryRouterBlockEntity,IGrid> factories(IGrid grid) {
         var result = new LinkedHashMap<FactoryRouterBlockEntity,IGrid>();

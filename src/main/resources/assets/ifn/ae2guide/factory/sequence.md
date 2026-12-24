@@ -45,7 +45,7 @@ To make a 1K Factory Memory Card, insert two Printed Silicon at α. They can arr
 
 ## Run one recipe in parallel
 
-Maximum batch sizes are **2** for Basic, **4** for Certus and **8** for Fluix. Each step and final assembly cost energy per copy. A batch takes as long as one copy.
+Standalone batch limits are **2** for Basic, **4** for Certus and **8** for Fluix. Each step and final assembly cost energy per copy. A batch takes as long as one copy.
 
 <ifn:WithMod id="ae2lt">
 
@@ -58,6 +58,8 @@ The [Overload Matrix](overload_matrix.md) has 36 logical faces and runs up to 16
 Each unit of a [Universal Sequence Assembler](universal_assembler.md) adds one logical face and one copy to its batch limit, up to 32 copies.
 
 </ifn:WithMod>
+
+A [Sequence Assembly Workshop](workshops.md) adds up to four copies to these batch limits and can double the speed of each step. The total limit is 64 copies per batch.
 
 In automatic mode, the first input sets the number of complete recipes, up to the machine's limit. A partial first input starts one copy and can be topped up. Extra items beyond a complete multiple or the batch limit stay with the sender. For hoppers, unstackable first inputs or an exact batch size, click the parallelism button while idle. Shift-click cycles backward. You can supply a step in installments. A batch keeps its starting multiplier.
 

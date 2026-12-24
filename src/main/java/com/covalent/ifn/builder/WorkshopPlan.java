@@ -1,0 +1,179 @@
+package com.covalent.ifn.builder;
+
+import appeng.core.definitions.AEBlocks;
+import com.covalent.ifn.sequence.SequenceBlock;
+import com.covalent.ifn.workshop.WorkshopDoor;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Collections;
+import net.minecraft.world.item.Item;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+
+import static com.covalent.ifn.registry.IfnBlocks.*;
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.*;
+
+public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, BlockPos maxCorner) {
+    private static final List<String> NAMES = List.of("network", "assembly", "craft", "process");
+
+    public WorkshopPlan {
+        steps = List.copyOf(steps);
+        minCorner = minCorner.immutable();
+        maxCorner = maxCorner.immutable();
+    }
+
+    public record Step(BlockPos pos, BlockState state) {
+        public boolean door() { return state.getBlock() instanceof WorkshopDoor; }
+        public BlockPos upper() { return pos.above(); }
+        public BlockState upperState() { return state.setValue(DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER); }
+    }
+
+    public static List<String> names() { return NAMES; }
+
+    private static final class Materials {
+        static final Map<String, Map<Item, Integer>> plans = new LinkedHashMap<>();
+        static {
+            for (var name : NAMES) {
+                Map<Item, Integer> bill = new LinkedHashMap<>();
+                for (var step : create(name, BlockPos.ZERO, Direction.NORTH).steps)
+                    bill.merge(step.state.getBlock().asItem(), 1, Integer::sum);
+                plans.put(name, Collections.unmodifiableMap(bill));
+            }
+        }
+    }
+
+    public static Map<Item, Integer> materials(String name) { return Materials.plans.get(name); }
+    static boolean accepts(Item item) {
+        if (item == FACTORY_FLOOR.get().asItem()) return true;
+        for (var bill : Materials.plans.values()) if (bill.containsKey(item)) return true;
+        return false;
+    }
+
+    public static Block controller(String name) {
+        return switch (name) {
+            case "network" -> NETWORK_ROOM_CONTROLLER.get();
+            case "assembly" -> CRAFTING_WORKSHOP_CONTROLLER.get();
+            case "craft" -> SIMULATED_CRAFTING_CONTROLLER.get();
+            case "process" -> SIMULATED_PROCESSING_CONTROLLER.get();
+            default -> throw new IllegalArgumentException("Unknown workshop " + name);
+        };
+    }
+
+    private record Size(int width, int depth, int height) {}
+    private static final Size NETWORK = new Size(8, 8, 6);
+    private static final Size ASSEMBLY = new Size(8, 16, 8);
+    private static final Size SIMULATION = new Size(32, 32, 32);
+    private static Size size(String name) {
+        return switch (name) {
+            case "network" -> NETWORK;
+            case "assembly" -> ASSEMBLY;
+            case "craft", "process" -> SIMULATION;
+            default -> throw new IllegalArgumentException("Unknown workshop " + name);
+        };
+    }
+
+    public static int width(String name) { return size(name).width; }
+    public static int depth(String name) { return size(name).depth; }
+    public static int height(String name) { return size(name).height; }
+    public int width() { return width(name); }
+    public int depth() { return depth(name); }
+    public int height() { return height(name); }
+
+    public static WorkshopPlan create(String name, BlockPos unit, Direction front) {
+        if (!front.getAxis().isHorizontal()) throw new IllegalArgumentException("Horizontal facing required");
+        Size size = size(name);
+        Block shield = SHIELDED_WALL.get(), acoustic = SOUNDPROOF_WALL.get(), reinforced = REINFORCED_WALL.get();
+        Block[] walls = switch (name) {
+            case "network" -> new Block[]{shield};
+            case "assembly" -> new Block[]{shield, acoustic};
+            case "craft" -> new Block[]{reinforced, shield};
+            case "process" -> new Block[]{reinforced, acoustic, shield};
+            default -> throw new IllegalArgumentException("Unknown workshop " + name);
+        };
+        var right = front.getCounterClockWise();
+        var back = front.getOpposite();
+        var floor = unit.below().relative(back).relative(right, 1 - size.width / 2);
+        var far = floor.relative(right, size.width - 1).relative(back, size.depth - 1).above(size.height - 1);
+        var steps = new ArrayList<Step>();
+        for (int y = -1; y <= size.height - 2; y++) for (int z = 0; z < size.depth; z++) {
+            var row = floor.relative(back, z).above(y + 1);
+            int end = Math.min(z, size.depth - 1 - z);
+            for (int x = 0; x < size.width; x++) {
+                int ring = Math.min(end, Math.min(x, size.width - 1 - x));
+                BlockState state;
+                if (y == -1) {
+                    state = WORKSHOP_FLOOR.get().defaultBlockState();
+                } else if (ring < walls.length) {
+                    int leaf = x - (size.width / 2 - 1);
+                    if (z < walls.length && (leaf == 0 || leaf == 1) && y < 2) {
+                        if (y == 1) continue;
+                        var door = walls[ring] == shield ? SHIELDED_DOOR.get() : GLASS_DOOR.get();
+                        state = door.defaultBlockState().setValue(HORIZONTAL_FACING, front)
+                                .setValue(DOOR_HINGE, leaf == 0 ? DoorHingeSide.RIGHT : DoorHingeSide.LEFT);
+                    } else state = walls[ring].defaultBlockState();
+                } else if (y == size.height - 2) {
+                    state = ceiling(size, x, z, ring, walls[walls.length - 1]).defaultBlockState();
+                } else if (y == 0 && x == walls.length && z == walls.length) {
+                    state = controller(name).defaultBlockState();
+                } else {
+                    state = interior(size, x, y, z, walls.length, front);
+                }
+                if (state != null) steps.add(new Step(row.relative(right, x), state));
+            }
+        }
+        return new WorkshopPlan(name, steps, BlockPos.min(floor, far), BlockPos.max(floor, far));
+    }
+
+    private static Block ceiling(Size size, int x, int z, int ring, Block inner) {
+        int u = Math.min(x, size.width - 1 - x), v = Math.min(z, size.depth - 1 - z);
+        if (size == SIMULATION) {
+            if (u == 6 && v == 6) return RADIATOR.get();
+            if (u == 11 && v == 11) return WORKSHOP_RAY_LIGHT.get();
+            if (ring == 5 || ring == 9) return WORKSHOP_STRIP_LIGHT.get();
+            if (ring == 14) return WORKSHOP_RING_LIGHT.get();
+            if (u % 4 == 3 && v % 4 == 3) return WORKSHOP_GRID_LIGHT.get();
+        } else if (size == ASSEMBLY) {
+            if (u == 2 && (v == 4 || v == 6)) return RADIATOR.get();
+            if (u == 3 && v >= 3) return WORKSHOP_STRIP_LIGHT.get();
+        } else {
+            if (u == 2 && v == 1) return RADIATOR.get();
+            if (u == 2 && v >= 2) return WORKSHOP_LIGHT.get();
+        }
+        return inner;
+    }
+
+    private static BlockState interior(Size size, int x, int y, int z, int layers, Direction front) {
+        if (size == NETWORK) {
+            if (y == 0 && z == 6 && x >= 2 && x <= 5)
+                return RACK.get().defaultBlockState().setValue(HORIZONTAL_FACING, front);
+        } else if (size == ASSEMBLY) {
+            if (y != 0 || x != 2 && x != 5) return null;
+            if (z == 4 || z == 11) return AEBlocks.MOLECULAR_ASSEMBLER.block().defaultBlockState();
+            if (z == 5 || z == 10) return FACTORY_CABLE.get().defaultBlockState();
+            if (z == 6 || z == 9) {
+                var tier = x == 2 ? SequenceBlock.Kind.BASIC : z == 6 ? SequenceBlock.Kind.CERTUS : SequenceBlock.Kind.FLUIX;
+                return SEQUENCE.get(tier).get().defaultBlockState().setValue(HORIZONTAL_FACING,
+                        x == 2 ? front.getCounterClockWise() : front.getClockWise());
+            }
+        } else {
+            if ((x == 6 || x == 25) && (z == 6 || z == 25))
+                return COMPUTE_COLUMN.get().defaultBlockState().setValue(DOWN, y > 0).setValue(UP, y < size.height - 3);
+            if (y == 0 && Math.abs(x - 15) <= 1 && Math.abs(z - 15) <= 1)
+                return (x == 15 && z == 15 ? PROJECTOR : PROJECTOR_FRAME).get().defaultBlockState();
+            int screen = size.depth - layers - 2;
+            if (z == screen && y == 0 && x == 15)
+                return DISPLAY_HUB.get().defaultBlockState().setValue(HORIZONTAL_FACING, front);
+            if (z == screen && x >= 9 && x <= 22 && y >= 1 && y <= 7)
+                return DISPLAY_PANEL.get().defaultBlockState().setValue(HORIZONTAL_FACING, front);
+            if (z == screen + 1 && y == 0 && x == 15) return FACTORY_CABLE.get().defaultBlockState();
+            if (z == screen + 1 && y == 0 && x == 16) return AEBlocks.ENERGY_ACCEPTOR.block().defaultBlockState();
+        }
+        return null;
+    }
+}

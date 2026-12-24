@@ -227,7 +227,7 @@ public final class ClientAcceptance {
         }
         if (!tracker.isDone()) return;
         server.tickRateManager().stopSprinting();
-        boolean success = tracker.getTotalCount() >= 21 && !tracker.hasFailedRequired() && !tracker.hasFailedOptional() && captured == 15;
+        boolean success = tracker.getTotalCount() >= 23 && !tracker.hasFailedRequired() && !tracker.hasFailedOptional() && captured == 15;
         System.out.println("IFN_CLIENT_END pass=" + success + " total=" + tracker.getTotalCount() + " screens=" + captured);
         if (success) {
             try {

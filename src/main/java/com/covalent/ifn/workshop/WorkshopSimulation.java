@@ -105,8 +105,10 @@ final class WorkshopSimulation {
         }
 
         void show(String status) {
-            if (!source.controller.isRemoved() && source.controller.revision(source.slot) == source.revision)
+            if (!source.controller.isRemoved() && source.controller.revision(source.slot) == source.revision) {
                 source.controller.observe(source.slot,rows,status,ticket.detail());
+                WorkshopTelemetry.update(this, status);
+            }
         }
 
         void cancelWorker() {
@@ -261,6 +263,8 @@ final class WorkshopSimulation {
         tickets.remove(ticket.id());
         String status = stale ? "ERR_STALE" : ticket.status();
         p.show(status);
+        if (!stale && !p.source.controller.isRemoved() && p.source.controller.revision(p.source.slot)==p.source.revision)
+            WorkshopTelemetry.update(p, status.equals("accepted") ? "complete" : status);
         if (p.owner == 0) return;
         if (recent.size() >= LIMIT) recent.remove(recent.keySet().iterator().next());
         recent.put(ticket.id(),new Receipt(p.owner,status,ticket.detail(),

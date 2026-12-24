@@ -103,6 +103,9 @@ public final class IfnMod {
         }
         event.enqueueWork(com.covalent.ifn.workshop.WorkshopLayout::register);
         event.enqueueWork(com.covalent.ifn.api.network.NetworkRegistry::initialize);
+        ((com.covalent.ifn.builder.WorkshopBuilderBlock) IfnBlocks.WORKSHOP_BUILDER.get()).bind();
+        ((com.covalent.ifn.display.DisplayPanelBlock) IfnBlocks.DISPLAY_PANEL.get()).bind();
+        ((com.covalent.ifn.display.DisplayHubBlock) IfnBlocks.DISPLAY_HUB.get()).bind();
         ((com.covalent.ifn.workshop.RackBlock) IfnBlocks.RACK.get()).bind();
         for (var holder : IfnBlocks.WORKSHOPS) ((com.covalent.ifn.workshop.WorkshopBlock) holder.get()).bind();
         appeng.api.upgrades.Upgrades.add(IfnItems.RANGE_CARD.get(), IfnBlocks.NETWORK_ROOM_CONTROLLER.get(), 3);

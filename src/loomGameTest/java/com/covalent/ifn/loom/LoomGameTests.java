@@ -115,6 +115,16 @@ public final class LoomGameTests {
         WorkshopChecks.large(test);
     }
 
+    @GameTest(template="workshop_lab", batch="builder", timeoutTicks=3600)
+    public static void builder(GameTestHelper test) throws IOException {
+        BuilderChecks.run(test);
+    }
+
+    @GameTest(template="workshop_lab", batch="display", timeoutTicks=420)
+    public static void displays(GameTestHelper test) throws IOException {
+        DisplayChecks.run(test);
+    }
+
     @GameTest(template="loom_lab", batch="workshops", timeoutTicks=6300)
     public static void workshops(GameTestHelper test) throws IOException {
         WorkshopChecks.run(test);

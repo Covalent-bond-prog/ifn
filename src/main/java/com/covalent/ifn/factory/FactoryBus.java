@@ -272,6 +272,7 @@ public final class FactoryBus {
                     continue;
                 }
                 var state = level.getBlockState(devicePos);
+                if (!com.covalent.ifn.display.DisplayHubBlock.acceptsCable(state, direction.getOpposite())) continue;
                 if (NetworkRegistry.registered(state.getBlock()) || FactoryCableBlockEntity.isForbiddenNeighbor(state)) continue;
                 BlockEntity candidate = level.getBlockEntity(devicePos);
                 if (candidate instanceof IFactoryDevice

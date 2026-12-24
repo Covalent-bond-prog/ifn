@@ -56,7 +56,7 @@ public final class WorkshopBridge {
             var pos = room.controllers().getFirst();
             if (!(router.getLevel().getBlockEntity(pos) instanceof WorkshopController c) || c.panel() != host.panel()) continue;
             c.published(0);
-            if (c.kind() == Kind.CRAFTING && room.devices().isEmpty()) continue;
+            if (c.kind() == Kind.CRAFTING && c.assembly().assemblers() == 0) continue;
             var slots = c.getInternalInventory();
             int n = 0;
             for (int i = c.kind() == Kind.PROCESSING ? 1 : 0; i < slots.size(); i++) {

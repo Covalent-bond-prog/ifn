@@ -43,6 +43,9 @@ public final class WorkshopMenu extends AEBaseMenu {
     @GuiSync(25) public String operator = "";
     @GuiSync(26) public String status = "empty";
     @GuiSync(27) public int revision;
+    @GuiSync(28) public int sequenceMachines;
+    @GuiSync(29) public int parallelBonus;
+    @GuiSync(30) public int speedBonus;
     private record Edit(int slot, int revision, String source) {}
     private int inspected = -1;
     private long slotRevision;
@@ -121,7 +124,14 @@ public final class WorkshopMenu extends AEBaseMenu {
             entries = String.join("\n",info.rows());
             return;
         }
-        if (host.kind() != Kind.NETWORK) return;
+        if (host.kind() == Kind.CRAFTING) {
+            var assembly = host.assembly();
+            devices = assembly.assemblers();
+            sequenceMachines = assembly.machines();
+            parallelBonus = powered ? assembly.parallel() : 0;
+            speedBonus = powered ? assembly.speedPercent() : 0;
+            return;
+        }
         var bus = panel.bus();
         routes = bus.routerSlots();
         used = bus.slotsUsed();

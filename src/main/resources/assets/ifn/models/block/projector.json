@@ -1,0 +1,208 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "cutout",
+  "textures": {
+    "array_side": "ifn:block/workshop/array_side",
+    "projector": "ifn:block/workshop/projector",
+    "particle": "ifn:block/workshop/array_side"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        15.4,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#array_side",
+          "cullface": "north"
+        },
+        "east": {
+          "texture": "#array_side",
+          "cullface": "east"
+        },
+        "south": {
+          "texture": "#array_side",
+          "cullface": "south"
+        },
+        "west": {
+          "texture": "#array_side",
+          "cullface": "west"
+        },
+        "up": {
+          "texture": "#projector",
+          "neoforge_data": {
+            "block_light": 15,
+            "sky_light": 15
+          }
+        },
+        "down": {
+          "texture": "#array_side",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        15.4,
+        0
+      ],
+      "to": [
+        2,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#array_side",
+          "cullface": "north"
+        },
+        "east": {
+          "texture": "#array_side"
+        },
+        "south": {
+          "texture": "#array_side",
+          "cullface": "south"
+        },
+        "west": {
+          "texture": "#array_side",
+          "cullface": "west"
+        },
+        "up": {
+          "texture": "#projector",
+          "cullface": "up",
+          "neoforge_data": {
+            "block_light": 15,
+            "sky_light": 15
+          }
+        },
+        "down": {
+          "texture": "#array_side"
+        }
+      }
+    },
+    {
+      "from": [
+        14,
+        15.4,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#array_side",
+          "cullface": "north"
+        },
+        "east": {
+          "texture": "#array_side",
+          "cullface": "east"
+        },
+        "south": {
+          "texture": "#array_side",
+          "cullface": "south"
+        },
+        "west": {
+          "texture": "#array_side"
+        },
+        "up": {
+          "texture": "#projector",
+          "cullface": "up",
+          "neoforge_data": {
+            "block_light": 15,
+            "sky_light": 15
+          }
+        },
+        "down": {
+          "texture": "#array_side"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        15.4,
+        0
+      ],
+      "to": [
+        14,
+        16,
+        2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#array_side",
+          "cullface": "north"
+        },
+        "east": {
+          "texture": "#array_side"
+        },
+        "south": {
+          "texture": "#array_side"
+        },
+        "west": {
+          "texture": "#array_side"
+        },
+        "up": {
+          "texture": "#projector",
+          "cullface": "up",
+          "neoforge_data": {
+            "block_light": 15,
+            "sky_light": 15
+          }
+        },
+        "down": {
+          "texture": "#array_side"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        15.4,
+        14
+      ],
+      "to": [
+        14,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#array_side"
+        },
+        "east": {
+          "texture": "#array_side"
+        },
+        "south": {
+          "texture": "#array_side",
+          "cullface": "south"
+        },
+        "west": {
+          "texture": "#array_side"
+        },
+        "up": {
+          "texture": "#projector",
+          "cullface": "up",
+          "neoforge_data": {
+            "block_light": 15,
+            "sky_light": 15
+          }
+        },
+        "down": {
+          "texture": "#array_side"
+        }
+      }
+    }
+  ]
+}

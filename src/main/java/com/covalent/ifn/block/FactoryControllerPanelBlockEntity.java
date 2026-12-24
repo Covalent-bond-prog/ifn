@@ -168,7 +168,12 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
         for (var room : layout.rooms()) for (var pos : room.controllers()) {
             if (!level.isLoaded(pos)) continue;
             var be = level.getBlockEntity(pos);
-            if (be instanceof com.covalent.ifn.workshop.WorkshopController c) c.bind(this);
+            if (be instanceof com.covalent.ifn.workshop.WorkshopController c) {
+                c.bind(this);
+                if (c.kind().simulated()) for (var device : room.devices()) {
+                    if (level.isLoaded(device)) com.covalent.ifn.display.DisplayLink.bind(level.getBlockEntity(device), pos);
+                }
+            }
             else if (be instanceof com.covalent.ifn.api.workshop.WorkshopControllerHost host) host.bindWorkshop(worldPosition);
         }
     }

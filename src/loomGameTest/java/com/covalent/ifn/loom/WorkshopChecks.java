@@ -252,6 +252,7 @@ final class WorkshopChecks {
         level.setBlockAndUpdate(edge.above(),Blocks.BARREL.defaultBlockState());
         panel.invalidateBus();
         test.assertTrue(panel.bus().locallyAddressable(edge) && panel.bus().memberAt(edge.above())==null,"Height limit");
+        HallChecks.run(test, panel, root);
         level.removeBlock(root.offset(92,-1,90),false);
         FactoryMultiblock.refresh(level,panel.getBlockPos());
         test.assertTrue(!panel.formed() && FactoryBus.atDevice(level,edge)==null,"Remote floor gap disconnects network");
@@ -438,6 +439,10 @@ final class WorkshopChecks {
         String id = claim(test, probe, "minecraft:sand", 32);
         test.assertTrue(!id.equals(stale) && probe.commit(PID, id, SAND_SOLUTION).equals("OK") && energy[0] == 0,
                 "Retiring a ticket must not block the repaired furnace");
+        var receipt = com.covalent.ifn.display.DisplayFrame.of(proc);
+        test.assertTrue(receipt.item().equals("minecraft:glass") && receipt.state().equals("accepted")
+                && receipt.batch()==32 && receipt.ticks()==17 && receipt.baseline()==256 && receipt.cost()==107
+                && receipt.residual()==0, "Display must use verified grade " + receipt);
         test.runAfterDelay(17, () -> {
             probe.flush();
             var server = test.getLevel().getServer();
@@ -745,6 +750,7 @@ final class WorkshopChecks {
         level.setBlockAndUpdate(gap,SHIELDED_WALL.get().defaultBlockState());
         refresh.run();
         test.assertTrue(host.panel().shape().layout().at(pool.getBlockPos()).devices().size()==2,"Pool count");
+        SequenceWorkshopChecks.run(test, pool, refresh);
         for (int x=0; x<33; x++) for (int z=0; z<33; z++) if (x>=18 || z>=18)
             level.setBlockAndUpdate(root.offset(x,-1,z),FACTORY_FLOOR.get().defaultBlockState());
         refresh.run();

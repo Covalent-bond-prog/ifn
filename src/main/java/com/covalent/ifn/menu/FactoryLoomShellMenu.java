@@ -5,6 +5,7 @@ import appeng.menu.AEBaseMenu;
 import appeng.menu.guisync.GuiSync;
 import appeng.menu.implementations.MenuTypeBuilder;
 import com.covalent.ifn.IfnMod;
+import com.covalent.ifn.builder.BuilderCommand;
 import com.covalent.ifn.block.FactoryRouterBlockEntity;
 import com.covalent.ifn.loom.*;
 import static com.covalent.ifn.factory.FactoryNumbers.*;
@@ -22,7 +23,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             .buildUnregistered(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "loom_shell"));
     public static final List<String> COMMANDS = java.util.stream.Stream.of(
             LoomFileCommands.READ, LoomFileCommands.WRITE, LoomTextCommands.FILTERS, LoomTextCommands.SOURCES,
-            List.of("help","cpuinfo","meminfo","err","reboot","cd","more","clear","nano","vim","compute","print","plan","resources","inspect","cancel","run","top","deps","kill","ping","resolve","firewall","route","tunnel","unpublish","recover","deliver","power","passwd","factory-reset","mpm","env","lsc","js","sfm","sh","check","legacy","pause","resume","send","service","request"))
+            List.of("help","cpuinfo","meminfo","display","io/auto","io/materials","err","reboot","cd","more","clear","nano","vim","compute","print","plan","resources","inspect","cancel","run","top","deps","kill","ping","resolve","firewall","route","tunnel","unpublish","recover","deliver","power","passwd","factory-reset","mpm","env","lsc","js","sfm","sh","check","legacy","pause","resume","send","service","request"))
             .flatMap(Collection::stream).toList();
     @GuiSync(10) public String output = "LoomShell";
     @GuiSync(11) public String fileName = "";
@@ -85,6 +86,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     private com.covalent.ifn.net.ShellViewPayload view;
     private net.minecraft.nbt.CompoundTag savedPage;
     private boolean setPassword;
+    private BuilderCommand pendingBuilder;
     private UUID resetDisk;
     private UUID resetMachine;
     public boolean wireless(){return mobile!=null;}
@@ -139,6 +141,11 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             }
         });
         registerClientAction("line",String.class,this::handle);
+        registerClientAction("cancelPassword", () -> {
+            if (!passwordPrompt) return;
+            clearPrompt();
+            report(text("shell.ifn.npassword_entry_canceled").strip());
+        });
         registerClientAction("saveText", String.class, value -> save(value, false));
         registerClientAction("saveAndClose", String.class, value -> save(value, true));
         registerClientAction("closeFile",this::closeFile);
@@ -165,6 +172,12 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         }
     }
 
+    private void clearPrompt() {
+        pendingBuilder = null;
+        setPassword = false;
+        passwordPrompt = false;
+    }
+    public void cancelPassword() { sendClientAction("cancelPassword"); }
     public void submit(String value) { sendClientAction("line",value); }
     public void openMeStorage() { sendClientAction("meStorage"); }
     public String prompt() {
@@ -239,7 +252,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
 
     public void rememberView(com.covalent.ifn.net.ShellViewPayload update) {
         if (!pageId.isEmpty() && pageId.equals(update.page()) && fileName.equals(update.file())
-                && !passwordPrompt && stillValid(getPlayer())) view=update;
+                && !passwordPrompt && !BuilderCommand.sensitive(update.input()) && stillValid(getPlayer())) view=update;
     }
 
     private void checkpoint() {
@@ -296,7 +309,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
         identity=getPlayer().getGameProfile().getName()+"@wireless";
         directory="/";
         paths=""; router=null; resetExecution();
-        passwordPrompt=false; closeFile();
+        clearPrompt(); closeFile();
     }
 
     private String resolve(String path) throws IOException {
@@ -554,6 +567,14 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             }
             if(passwordPrompt) {
                 passwordPrompt=false;
+                if (pendingBuilder != null) {
+                    var operation = pendingBuilder;
+                    pendingBuilder = null;
+                    var target = machine();
+                    checkSession(target);
+                    report(operation.apply(target,(net.minecraft.server.level.ServerPlayer)getPlayer(),root(target),raw));
+                    return;
+                }
                 if(setPassword) {
                     setPassword=false;var target=machine();checkSession(target);LoomLogin.set(target,(net.minecraft.server.level.ServerPlayer)getPlayer(),raw);report(text("shell.ifn.root_password_saved"));return;
                 }
@@ -564,7 +585,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                 output="LoomShell";openPage(target);report(text("shell.ifn.logged_in_as_root"));return;
             }
             view=null;
-            lastCommand = cmd.equals("passwd") ? "passwd" : raw.strip();
+            lastCommand = BuilderCommand.sensitive(raw) ? "" : cmd.equals("passwd") ? "passwd" : raw.strip();
             if (!cmd.equals("more")) moreOutput = "";
             String context = LoomFileCommands.READ.contains(cmd) || LoomFileCommands.WRITE.contains(cmd)
                     || List.of("cat", "nano", "vim", "cd","ping","run","ps","kill").contains(cmd) ? raw.strip() : pair[0];
@@ -638,6 +659,18 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
             }
             if (domain == null && !LoomLogin.configured(host) && (hw.ready() || !root(host)))
                 throw new IOException("WAIT_ROOT_SETUP");
+            if (cmd.equals("io/materials")) {
+                hw.requireReady();
+                pageOutput(BuilderCommand.materials(host, arg));
+                return;
+            }
+            if (cmd.equals("io/auto")) {
+                hw.requireReady();
+                String result = BuilderCommand.begin(host,(net.minecraft.server.level.ServerPlayer)getPlayer(),
+                        root(host),arg,operation -> { pendingBuilder=operation; passwordPrompt=true; });
+                report(result==null ? text("shell.ifn.enter_the_root_password") : result);
+                return;
+            }
             var env = hw.ready() && (cmd.startsWith("$") || arg.contains("$")) ? new MpmEnvironment(host) : null;
             if (env != null) cmd = env.expand(pair[0]).toLowerCase(Locale.ROOT);
             if (LoomTextCommands.supports(cmd)) {
@@ -674,6 +707,10 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
                     else pageOutput(moreOutput);
                 }
                 case "clear" -> output = "";
+                case "display" -> {
+                    hw.requireReady();
+                    pageOutput(host.router().display().command(host, arg, root(host), name -> fileText(host, name)));
+                }
                 case "mpm" -> {
                     if (arg.equalsIgnoreCase("index")) {
                         report("MPM · " + packageIndex.size());
@@ -1163,6 +1200,7 @@ public class FactoryLoomShellMenu extends AEBaseMenu {
     @Override
     public void removed(net.minecraft.world.entity.player.Player player) {
         if (isServerSide()) checkpoint();
+        clearPrompt();
         resetExecution();
         super.removed(player);
     }

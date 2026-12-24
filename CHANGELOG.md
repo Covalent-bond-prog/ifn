@@ -4,7 +4,9 @@
 
 **升级前请备份存档。** 本分支从 0.4.7 建立，仍能读取 LFS1 工厂磁盘。只读浏览保留旧格式。每张盘首次成功写入后升级为 LFS2，可保存空目录和修改时间。只支持 LFS1 的旧版无法再读取该盘。
 
-[车间革命](src/main/resources/assets/ifn/ae2guide/_zh_cn/factory/workshops.md)新增车间地板、七种墙体和四种总控。弱电室提供设备面板和三档扩建，最高 96×96×16。合成车间池化分子装配室。附属可以[注册车间、材料和单方块配方](docs/workshop-api.md)，也可以[提供厂内网络和自定义网线](docs/network-api.md)。
+[车间革命](src/main/resources/assets/ifn/ae2guide/_zh_cn/factory/workshops.md)新增车间地板、七种墙体和四种总控。弱电室提供设备面板和三档扩建，最高 96×96×16。序列装配车间保留样板池，分子装配室与加速卡还能提升序列机的并行度与速度。16×8×8 序列装配车间和 32³ 模拟车间需要完整封顶。模拟车间可以布置计算机柱、全息投影仪和拼接屏幕。LoomShell 的 `display` 命令可使用终端的 36 KiB 显存驱动第二路 HDMI。附属可以[注册车间、材料和单方块配方](docs/workshop-api.md)，也可以[提供厂内网络和自定义网线](docs/network-api.md)。
+
+新增车间构造单元，使用 1 个频道和独立厂内 IP。空手潜行右击选蓝图，右击开工。默认只接收脚本向逻辑面 α 灌入的材料。可用 `io/materials <IP>` 查看库存和蓝图用量。`io/auto -u root -p <IP> true` 在下一行隐藏输入密码，验证后改用 ME 取料。施工逐层显示光带和星轨，竣工复检通过后绽放星花。
 
 模拟合成和模拟处理车间按批生成一次性任务票。总控根据实际用料和样板生成张量表，显示求解成本、误差和生产用时。每个样板槽可选内置贪心或坐标下降脚本，也可指定自己的 LS 文件，或填 `@ls` 让本厂 root 作业接单。玩家设计的算子组合决定生产用时。相邻两行的目标都是 3 时，联合求解能将 40 刻缩短到 14 刻。求解另耗算力，扣料、产物和容器返还仍按真实配方结算。模拟处理只接受已验证的单方块机器配方。
 
@@ -40,7 +42,9 @@ DHCP 修改网段前缀或网关后，保留原 IP 的设备也会刷新子网�
 
 **Back up your world before upgrading.** This branch started from 0.4.7 and can read LFS1 factory disks. Browsing leaves each disk unchanged. The first successful write upgrades that disk to LFS2, which stores empty directories and modification times. Older versions that only support LFS1 cannot read the upgraded disk.
 
-[Workshops](src/main/resources/assets/ifn/ae2guide/factory/workshops.md) add a floor, seven wall materials and four controllers. The network room lists devices and expands a factory to 96×96×16 in three stages. Crafting workshops pool Molecular Assemblers. Add-ons can register [rooms, materials and machine adapters](docs/workshop-api.md) and [factory LAN providers and cables](docs/network-api.md).
+[Workshops](src/main/resources/assets/ifn/ae2guide/factory/workshops.md) add a floor, seven wall materials and four controllers. The network room lists devices and expands a factory to 96×96×16 in three stages. Sequence assembly workshops pool Molecular Assemblers and use assemblers and speed cards to boost parallelism and speed. The 16×8×8 assembly hall and 32³ simulation halls require complete roofs. Simulation rooms support compute columns, holographic projectors and tiled displays. LoomShell’s `display` command uses 36 KiB of terminal VRAM to drive HDMI 2. Add-ons can register [rooms, materials and machine adapters](docs/workshop-api.md) and [factory LAN providers and cables](docs/network-api.md).
+
+The workshop builder uses one channel and a factory IP. Sneak and right-click with an empty hand to choose a blueprint, then right-click to build. By default only scripts can deliver materials through logical face α. Run `io/materials <IP>` to compare stock with the blueprint. Use `io/auto -u root -p <IP> true` to enter a password at a hidden prompt and enable ME sourcing. Light trails follow each layer and a burst of stars marks the final inspection.
 
 Simulated crafting and processing workshops issue a single-use ticket for each batch. The controller builds a tensor from the actual ingredients and patterns and displays solution cost, error and production time. Each pattern slot can run the built-in greedy or coordinate descent script, load your own LS file, or use `@ls` to let a root job in the factory claim tickets. Your choice of operations determines production time. For two adjacent targets of 3, one shared operation cuts production from 40 ticks to 14. Solving takes additional compute. The recipe still determines all inputs, products and returned containers. Simulated processing accepts only verified single-block machine recipes.
 

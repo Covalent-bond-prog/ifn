@@ -82,6 +82,13 @@ public final class IfnBlocks {
     public static final Supplier<Block> SEALED_PRESSURE_WALL = wall("sealed_pressure_wall",WorkshopMaterials.SEALED_PRESSURE);
     public static final Supplier<Block> HEATPROOF_WALL = wall("heatproof_wall",WorkshopMaterials.HEATPROOF);
     public static final Supplier<Block> SHIELDED_WALL = wall("shielded_wall",WorkshopMaterials.SHIELDED);
+    public static final Supplier<Block> WORKSHOP_BUILDER = BLOCKS.register("workshop_builder",
+            com.covalent.ifn.builder.WorkshopBuilderBlock::new);
+    public static final Supplier<Block> DISPLAY_PANEL = BLOCKS.register("display_panel", com.covalent.ifn.display.DisplayPanelBlock::new);
+    public static final Supplier<Block> DISPLAY_HUB = BLOCKS.register("display_hub", com.covalent.ifn.display.DisplayHubBlock::new);
+    public static final Supplier<Block> PROJECTOR = BLOCKS.register("projector", com.covalent.ifn.display.ProjectorBlock::new);
+    public static final Supplier<Block> COMPUTE_COLUMN = BLOCKS.register("compute_column", com.covalent.ifn.display.ComputeColumnBlock::new);
+    public static final Supplier<Block> PROJECTOR_FRAME = simple("projector_frame", 3.0F);
     public static final Supplier<Block> RACK = BLOCKS.register("rack", com.covalent.ifn.workshop.RackBlock::new);
     private static Supplier<Block> ceilingLight(String name) {
         return BLOCKS.register(name,

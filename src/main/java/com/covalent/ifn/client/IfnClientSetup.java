@@ -93,6 +93,12 @@ public final class IfnClientSetup {
         event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.FACTORY_DRIVE.get(), DriveLedBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.SEQUENCE.get(), SequenceMachineRenderer::new);
         event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.WORKSHOP_DOOR.get(), WorkshopDoorRenderer::new);
+        event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.WORKSHOP_BUILDER.get(),
+                context -> new BuilderRenderer());
+        event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.DISPLAY_HUB.get(),
+                context -> new DisplayRenderer());
+        event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.PROJECTOR.get(),
+                context -> new ProjectorRenderer());
         event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.WORKSHOP_RAY_LIGHT.get(),
                 context -> new WorkshopRayLightRenderer());
     }
