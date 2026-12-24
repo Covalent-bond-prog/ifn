@@ -64,6 +64,53 @@ git.show /jobs/demo.ls HEAD
 - 敌对神经网络可以用 `hostile_neural.runtime 192.168.0.10` 读取模拟室剩余刻数或战利品制造器已运行刻数。`hostile_neural.item 192.168.0.10 0` 读取第一个可见槽。
 - 热力膨胀的实验适配可以用 `thermal.energy 192.168.0.11 north` 读取北面的能量，或用 `thermal.amount 192.168.0.11 north 0` 读取第一个储罐。只查询指定面开放的端口。
 
+## 控制机器端口
+
+把工厂线缆接到设备上，运行 `devices` 查看实际 IP。多方块机器要找对应的输入或输出方块。查询时填写世界方向，例如 `up`、`down` 或 `north`，可以查询与线缆接入面不同的方向。每次查询耗费 4 CU，修改设置需要 root 权限和 16 CU。
+
+<ifn:WithMod id="immersiveengineering">
+
+### 沉浸工程
+
+下面的命令让电容器从顶部充电，读取储能量，然后把东面设为输出并核对结果。
+
+<ifn:CodeBlock label="LoomShell">
+
+```text
+immersive_engineering.set_side 192.168.0.12 up input
+immersive_engineering.energy 192.168.0.12 up
+immersive_engineering.set_side 192.168.0.12 east output
+immersive_engineering.side 192.168.0.12 east
+```
+
+</ifn:CodeBlock>
+
+`set_side` 支持 `input`（输入）、`output`（输出）和 `none`（关闭）。重复执行相同命令会保留目标设置。低压、中压和高压电容器都能配置六个面。木制桶和金属桶只允许配置 `up` 和 `down`。用 `immersive_engineering.amount 192.168.0.13 up 0` 读取第一个储罐中的流体量，单位为 mB。对木箱和开放物品端口的机器，可以用 `slots`、`item`、`count` 查看槽位和库存。
+
+</ifn:WithMod>
+
+<ifn:WithMod id="oritech">
+
+### 奥瑞科技
+
+多输入槽机器支持 `fill_left_to_right`（顺序填充）、`fill_evenly`（均分）和 `sided`（分面进料）。下面的脚本把组装机切换为均分进料，并读取配方进度。
+
+<ifn:CodeBlock label="LoomScript">
+
+```ls
+import "/os/lib/mpm/oritech.mpm" as ori;
+let ip = "192.168.0.14";
+print ori.inputs(ip);
+print ori.set_input(ip, "fill_evenly");
+print ori.progress(ip);
+```
+
+</ifn:CodeBlock>
+
+`input` 查询当前进料模式。粉碎机等单输入槽设备修改模式时会返回 `E_SINGLE_INPUT`。进度为 7500 表示已完成 75%。`active` 读取机器最近的工作状态。用 `oritech.count 192.168.0.14 up 0` 监测顶部端口的第一个物品槽。槽号和罐号都从 0 开始。遇到 `E_NO_PORT` 时，请检查指定面是否开放了对应的资源端口。
+
+</ifn:WithMod>
+
 <ifn:WithMod id="mekanismgenerators">
 
 ## 内置的 Mekanism 裂变反应堆控制包

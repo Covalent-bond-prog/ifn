@@ -44,7 +44,7 @@ item_ids:
 
 Mark out a rectangle on a formed [factory floor](floor.md). Replace the entire footprint with Workshop Floor, **including the tiles beneath the walls**. Start the walls one block above the floor. Complete every corner, build at least two blocks high and leave no gaps between wall layers. The factory checks the structure every 20 ticks. Right-click the controller for status. Publishing patterns requires factory power, a running LoomOS and an active ME uplink.
 
-A Sequence Assembly Workshop with a **16×8** or **8×16** footprint must be **8** blocks tall. Either simulated workshop with a **32×32** footprint must be **32** blocks tall. These dimensions include the floor, all wall layers and the roof. Continue each wall ring through the top layer. Fill the center with the innermost wall material, workshop lights or radiators. Other footprints can stay open. Displays may sit just below a tall roof. Controllers and ordinary machines remain subject to the factory’s range card height limit.
+A Sequence Assembly Workshop with a **16×8** or **8×16** footprint must be **8** blocks tall. Either simulated workshop with a **32×32** footprint must be **32** blocks tall. These dimensions include the floor, all wall layers and the roof. Continue each wall ring through the top layer. Fill the center with the innermost wall material, workshop lights or radiators. These base workshops can stay open at other sizes. The lightning, petrochemical and Pandora workshops each require a full roof as shown in their blueprints. Displays may sit just below a tall roof. Controllers and ordinary machines remain subject to the factory’s range card height limit.
 
 ## Network room
 
@@ -77,7 +77,7 @@ A powered factory runs rack switches in valid network rooms. Each doubles the ba
 | IFN H600 | 6 | 6 | 240 Gbps |
 | IFN H900P | 12 | 8 | 480 Gbps |
 
-Glass doors fit all wall types. Shielded doors fit shielded walls. Sealed doors fit pressure, sealed pressure and cleanroom walls. Face across the wall when placing. Pair matching doors with opposite outer hinges for manual and redstone control. Open doors still complete the wall. Adjacent walls of the same material share a continuous trim.
+Glass doors fit all wall types. Shielded doors fit shielded walls. Sealed doors fit pressure, sealed pressure and cleanroom walls. Face across the wall when placing. Pair matching doors with opposite outer hinges for manual and redstone control. After a player passes through, the door closes once the opening has been clear for about 0.6 seconds. A double door waits for both leaves to clear. Continuous redstone power holds it open. Opening a door without passing through leaves it open. Open doors still complete the wall. Adjacent walls of the same material share a continuous trim.
 
 ## Ceiling lights and radiators
 
@@ -190,13 +190,31 @@ HDMI 1 follows the simulation controller in the same room. It previews the first
 
 HDMI 2 accepts LoomShell text. Run `display list` to identify local hubs and `display info` to check the terminal’s 36 KiB of VRAM. As root, run `display write 1 Line ready` or `display load 1 /home/log.txt` to send UTF-8 text to the first screen. The viewport shows the first lines and clips long rows. Run `display clear 1` to clear it or `display select 1 1` to restore workshop telemetry. Only the input selection persists. Resend text after disconnecting or reloading.
 
+<ifn:WithMod id="ae2lt">
+
+[Lightning processing workshop](lightning_processing.md)
+
+</ifn:WithMod>
+
+<ifn:WithMod id="immersiveengineering">
+
+[Ultra-high-pressure petrochemical workshop](petrochemical.md)
+
+</ifn:WithMod>
+
+<ifn:WithMod id="oritech">
+
+[Pandora-class core simulation workshop](pandora.md)
+
+</ifn:WithMod>
+
 ## Workshop builder
 
 <BlockImage id="ifn:workshop_builder" scale="3" />
 
 Place the unit on the factory floor. Its back faces the center of the entrance wall one block away. Attach a powered factory cable to the side. The unit needs a unique factory IP address and one channel. Look up the address on the network room panel.
 
-With an empty hand, sneak and right-click to cycle through the network room (8×8×6), sequence assembly (8 wide, 16 deep, 8 high), simulated crafting and simulated processing (both 32×32×32). Right-click to start, pause or resume. Allow space for the unit outside the footprint. A simulation hall also needs an operating network room. Feed FE to the energy acceptor behind the display to power its local AE grid.
+Sneak and right-click with an empty hand to cycle through blueprints. The base set includes the network room (8×8×6), sequence assembly (8 wide, 16 deep, 8 high), simulated crafting and simulated processing (both 32×32×32). Installing the relevant mods adds lightning, soundproof lightning, petrochemical and Pandora blueprints. Right-click to start, pause or resume. Allow space for the unit outside the footprint. A simulation hall also needs an operating network room. Feed FE to the energy acceptor behind the display to power its local AE grid.
 
 **The only material port is logical face α.** Hoppers, pipes and adjacent inventories have no access. Use `io/materials 192.168.0.21` to see α stock and the full blueprint bill. Replace the sample IP throughout. This standalone LS example transfers the floor tiles for one assembly hall from the main ME grid.
 
@@ -210,7 +228,7 @@ Repeat `sq.put` for the other materials. After construction, use `sq.take(m, "al
 
 Run `passwd` to set the factory password first. With write access, use `io/auto -u root -p 192.168.0.21 true` in LoomShell, replacing the example IP with the unit’s address. Enter the factory password at the hidden prompt. Press Ctrl+C to cancel. You may supply the password immediately after `-p` on the same line. Use `false` or `f` to return to scripted supply. The username may be root or your own player name if you have factory write access.
 
-Automatic mode draws from the main ME grid, then from factory bus storage. Changing modes does not start an idle job. The unit surveys the site, places up to eight steps per tick and checks the completed build. Matching blocks cost nothing. Only factory flooring can be replaced. Make room for returned tiles and cancelled placements. Restock or restore the connection to continue. If the inspection detects damage, check the site and right-click to resume.
+Automatic mode draws from the main ME grid, then from factory bus storage. Changing modes does not start an idle job. The unit surveys the site, builds layer by layer and checks the completed workshop. It advances up to two blueprint steps per tick on floors of 128 blocks or less and four on larger floors. At 20 TPS with supplies ready, a network room takes about 6 seconds and a sequence assembly workshop about 19 seconds. Matching blocks cost nothing. Only factory flooring can be replaced. Make room for returned tiles and cancelled placements. Restock or restore the connection to continue. If the inspection detects damage, check the site and right-click to resume.
 
 ## Recipes
 

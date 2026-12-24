@@ -45,7 +45,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.*;
 
 public final class WorkshopBuilder extends AENetworkedBlockEntity implements IFactoryDevice {
-    private static final int CHECKS = 128, PLACEMENTS = 8;
+    private static final int CHECKS = 128;
     private String blueprint = WorkshopPlan.names().getFirst();
     private String status = "idle";
     private boolean automatic, running;
@@ -180,7 +180,9 @@ public final class WorkshopBuilder extends AENetworkedBlockEntity implements IFa
         Component material = message.equals("returning") ? pendingReturn.getHoverName()
                 : message.equals("materials") && plan != null && progress < total
                 ? plan.steps().get(progress).state().getBlock().getName() : Component.translatable("gui.ifn.builder.none");
-        player.displayClientMessage(Component.translatable("gui.ifn.builder.info", WorkshopPlan.controller(blueprint).getName(),
+        Component title = blueprint.equals("lightning_quiet") ? Component.translatable("gui.ifn.builder.lightning_quiet")
+                : WorkshopPlan.controller(blueprint).getName();
+        player.displayClientMessage(Component.translatable("gui.ifn.builder.info", title,
                 progress, total, Component.translatable("gui.ifn.builder." + message), material,
                 Component.translatable("gui.ifn.builder." + (automatic ? "auto" : "manual"))), true);
     }
@@ -239,8 +241,10 @@ public final class WorkshopBuilder extends AENetworkedBlockEntity implements IFa
         var low = plan.minCorner();
         var high = plan.maxCorner();
         var floor = shape.floorMin();
+        boolean tallHall = blueprint.equals("craft") || blueprint.equals("process");
         return low.getY() == floor.getY() && low.getX() >= floor.getX() && low.getZ() >= floor.getZ()
                 && high.getX() < floor.getX() + shape.floorSide() && high.getZ() < floor.getZ() + shape.floorSide()
+                && (tallHall || high.getY() <= floor.getY() + shape.height())
                 && level.isInWorldBounds(low) && level.isInWorldBounds(high)
                 && level.getWorldBorder().isWithinBounds(low) && level.getWorldBorder().isWithinBounds(high);
     }
@@ -335,7 +339,8 @@ public final class WorkshopBuilder extends AENetworkedBlockEntity implements IFa
             return;
         }
         BuilderSupply supply = null;
-        int limit = Math.min(total, progress + PLACEMENTS);
+        int placements = plan.width() * plan.depth() <= 128 ? 2 : 4;
+        int limit = Math.min(total, progress + placements);
         while (progress < limit) {
             var step = plan.steps().get(progress);
             target = step.pos();

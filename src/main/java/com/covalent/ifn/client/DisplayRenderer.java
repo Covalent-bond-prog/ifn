@@ -75,9 +75,10 @@ final class DisplayRenderer implements BlockEntityRenderer<DisplayHub> {
         }
         void dashboard(DisplayHub hub, float time) {
             DisplayFrame f = hub.frame();
-            boolean processing = f.type().equals("PROCESSING");
-            int tint = processing ? 0xffba59 : 0x46f4dd;
-            int blue = processing ? 0xff734d : 0x37a9ff;
+            boolean processing = f.processing();
+            boolean pandora = f.type().equals("PANDORA");
+            int tint = pandora ? 0xe2acff : processing ? 0xffba59 : 0x46f4dd;
+            int blue = pandora ? 0x9575ff : processing ? 0xff734d : 0x37a9ff;
             box(0,0,480,29,0x102843);
             box(0,0,5,29,tint);
             box(0,211,480,29,0x10243a);
@@ -92,7 +93,12 @@ final class DisplayRenderer implements BlockEntityRenderer<DisplayHub> {
                     y+=14;
                 }
             } else {
-                text(processing ? "02    /    PROCESS SIMULATION" : "01    /    CRAFT SIMULATION",15,8,1.6f,365,WHITE_INK);
+                text(switch (f.type()) {
+                    case "PETROCHEMICAL" -> "03    /    UHP REFINERY";
+                    case "PANDORA" -> "04    /    PANDORA CORE";
+                    case "PROCESSING" -> "02    /    PROCESS SIMULATION";
+                    default -> "01    /    CRAFT SIMULATION";
+                },15,8,1.6f,365,WHITE_INK);
                 String name = "NO PATTERN";
                 var key = ResourceLocation.tryParse(f.item());
                 if (key!=null && BuiltInRegistries.ITEM.containsKey(key))

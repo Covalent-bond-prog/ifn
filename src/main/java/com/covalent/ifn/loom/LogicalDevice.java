@@ -21,6 +21,11 @@ record LogicalDevice(BlockEntity device) {
     }
 
     int faces() { return device instanceof SequenceMachine machine ? machine.faces() : 1; }
+    int available(int face) throws IOException {
+        if (face < 1 || face > faces()) throw new IOException("E_SEQUENCE_FACE");
+        if (device instanceof SequenceMachine machine) return machine.available(face);
+        throw new IOException("E_SEQUENCE_CONFIG");
+    }
     int physical(Direction side) { return device instanceof SequenceMachine machine ? machine.physical(side) : 0; }
 
     ItemStack insertStep(int face, ItemStack stack, long remaining, boolean simulate) throws IOException {

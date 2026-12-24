@@ -1,0 +1,40 @@
+{
+  "type": "ifn:sequence",
+  "tier": "lightning",
+  "steps": [
+    {
+      "face": 4,
+      "item": "ae2:singularity",
+      "count": 64
+    },
+    {
+      "face": 12,
+      "item": "ae2:singularity",
+      "count": 64
+    },
+    {
+      "face": 20,
+      "item": "ae2:singularity",
+      "count": 64
+    },
+    {
+      "face": 28,
+      "item": "ae2:singularity",
+      "count": 64
+    },
+    {
+      "face": 35,
+      "item": "minecraft:nether_star"
+    }
+  ],
+  "output": {
+    "face": 36,
+    "item": "ae2lt:overload_singularity"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2lt"
+    }
+  ]
+}

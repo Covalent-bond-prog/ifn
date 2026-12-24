@@ -19,12 +19,14 @@ import net.minecraft.world.level.block.Block;
 import static com.covalent.ifn.registry.IfnBlocks.*;
 
 final class ReleaseContentChecks {
-    static final List<Supplier<Block>> BLOCKS = List.of(WORKSHOP_FLOOR,SOUNDPROOF_WALL,REINFORCED_WALL,
+    static final List<Supplier<Block>> BLOCKS = java.util.stream.Stream.of(WORKSHOP_FLOOR,SOUNDPROOF_WALL,REINFORCED_WALL,
             CLEANROOM_WALL,PRESSURE_WALL,SEALED_PRESSURE_WALL,HEATPROOF_WALL,SHIELDED_WALL,NETWORK_ROOM_CONTROLLER,
             CRAFTING_WORKSHOP_CONTROLLER,SIMULATED_CRAFTING_CONTROLLER,SIMULATED_PROCESSING_CONTROLLER,DFS_CONTROLLER,
             WORKSHOP_LIGHT,WORKSHOP_STRIP_LIGHT,WORKSHOP_GRID_LIGHT,WORKSHOP_RING_LIGHT,WORKSHOP_RAY_LIGHT,
             WORKSHOP_BUILDER,DISPLAY_PANEL,DISPLAY_HUB,COMPUTE_COLUMN,PROJECTOR,PROJECTOR_FRAME,
-            RADIATOR,RACK,SHIELDED_DOOR,GLASS_DOOR,SEALED_DOOR);
+            RADIATOR,RACK,SHIELDED_DOOR,GLASS_DOOR,SEALED_DOOR,LIGHTNING_PROCESSING_CONTROLLER,
+            PETROCHEMICAL_CONTROLLER,PANDORA_CONTROLLER,SEQUENCE.get(com.covalent.ifn.sequence.SequenceBlock.Kind.LIGHTNING))
+            .filter(Objects::nonNull).toList();
 
     private static ItemStack reshape(GameTestHelper test, Block from, Block to) {
         var level = test.getLevel();
@@ -62,7 +64,12 @@ final class ReleaseContentChecks {
             test.assertTrue(item instanceof BlockItem b && b.getBlock() == block && item == block.asItem(),"Block item " + id);
             boolean reshaped = entry == WORKSHOP_STRIP_LIGHT || entry == WORKSHOP_GRID_LIGHT || entry == WORKSHOP_RING_LIGHT;
             ItemStack result;
-            if (reshaped) {
+            if (entry == SEQUENCE.get(com.covalent.ifn.sequence.SequenceBlock.Kind.LIGHTNING)) {
+                var recipe = SequenceRecipes.available(manager).stream().map(RecipeHolder::value)
+                        .filter(r -> r.output().item() == item).findFirst().orElseThrow();
+                test.assertTrue(recipe.tier() == com.covalent.ifn.sequence.SequenceBlock.Kind.FLUIX, "Station progression");
+                result = recipe.getResultItem(registry);
+            } else if (reshaped) {
                 result = reshape(test, WORKSHOP_LIGHT.get(), block);
                 reshape(test, block, WORKSHOP_LIGHT.get());
             } else {

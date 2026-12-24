@@ -64,6 +64,53 @@ These queries are read-only and cost 4 CU each. With the matching mod installed,
 - Hostile Neural Networks provides `hostile_neural.runtime 192.168.0.10` for remaining simulation ticks or elapsed fabrication ticks. `hostile_neural.item 192.168.0.10 0` reads the first visible slot.
 - The experimental Thermal Expansion adapter reads exposed ports on a specific side. Try `thermal.energy 192.168.0.11 north` for energy or `thermal.amount 192.168.0.11 north 0` for the first tank.
 
+## Control machine ports
+
+Connect a factory cable to the device, then run `devices`. For a multiblock machine use its actual input or output block. Query the port using a world direction such as `up`, `down` or `north`. The cable and the port you inspect can be on different faces. A query costs 4 CU. Changing a setting requires root and 16 CU.
+
+<ifn:WithMod id="immersiveengineering">
+
+### Immersive Engineering
+
+Use `immersive_engineering` to read a capacitor and switch an output face. The example leaves the top face available for charging and sends power through the east face.
+
+<ifn:CodeBlock label="LoomShell">
+
+```text
+immersive_engineering.set_side 192.168.0.12 up input
+immersive_engineering.energy 192.168.0.12 up
+immersive_engineering.set_side 192.168.0.12 east output
+immersive_engineering.side 192.168.0.12 east
+```
+
+</ifn:CodeBlock>
+
+`set_side` accepts `input`, `output` or `none`. Repeating a command leaves the selected setting in place. LV, MV and HV capacitors support all six directions. Wooden and metal barrels support only `up` and `down`. Try `immersive_engineering.amount 192.168.0.13 up 0` to read the first tank in mB. Use `slots`, `item` and `count` on crates or on exposed machine inventories.
+
+</ifn:WithMod>
+
+<ifn:WithMod id="oritech">
+
+### Oritech
+
+For a machine with several input slots, choose `fill_left_to_right`, `fill_evenly` or `sided`. The following script balances incoming items on an assembler and checks the recipe progress.
+
+<ifn:CodeBlock label="LoomScript">
+
+```ls
+import "/os/lib/mpm/oritech.mpm" as ori;
+let ip = "192.168.0.14";
+print ori.inputs(ip);
+print ori.set_input(ip, "fill_evenly");
+print ori.progress(ip);
+```
+
+</ifn:CodeBlock>
+
+`input` reads the current mode. A single-input pulverizer returns `E_SINGLE_INPUT` on a mode change. A progress value of 7500 means 75 percent. The `active` query follows Oritech’s recent work indicator. Use `oritech.count 192.168.0.14 up 0` to watch the first exposed slot. Port indices start at zero. `E_NO_PORT` means that the chosen face exposes no matching resource handler.
+
+</ifn:WithMod>
+
 <ifn:WithMod id="mekanismgenerators">
 
 ## Built-in Mekanism fission reactor package

@@ -1,6 +1,10 @@
 package com.covalent.ifn.sequence;
 
 import appeng.api.config.*;
+import appeng.api.inventories.InternalInventory;
+import appeng.util.inv.AppEngInternalInventory;
+import appeng.util.inv.InternalInventoryHost;
+import appeng.util.inv.filter.IAEItemFilter;
 import appeng.api.networking.GridFlags;
 import appeng.api.upgrades.*;
 import appeng.blockentity.grid.AENetworkedBlockEntity;
@@ -21,7 +25,11 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import java.util.*;
 
-public final class SequenceMachine extends AENetworkedBlockEntity implements IFactoryDevice,IEnergyStorage,IUpgradeableObject {
+public final class SequenceMachine extends AENetworkedBlockEntity implements IFactoryDevice,IEnergyStorage,IUpgradeableObject,InternalInventoryHost {
+    private final AppEngInternalInventory collapseSlot;
+    private boolean unpaidStep;
+    private int pulsePaid;
+    private boolean finalFlash;
     private final IUpgradeInventory cards;
     private final int[] map=new int[6];
     private final List<SequenceRecipes.Step> prefix=new ArrayList<>();
@@ -49,6 +57,23 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
         super(IfnBlockEntities.SEQUENCE.get(),pos,state);
         getMainNode().setFlags(GridFlags.REQUIRE_CHANNEL).setIdlePowerUsage(1);
         cards=UpgradeInventories.forMachine(state.getBlock(),4,this::setChanged);
+        collapseSlot = kind() == SequenceBlock.Kind.OVERLOAD ? new AppEngInternalInventory(this, 1, 1, new IAEItemFilter() {
+            @Override public boolean allowInsert(InternalInventory inv, int index, ItemStack stack) {
+                return idle() && LightningPower.collapse(stack);
+            }
+            @Override public boolean allowExtract(InternalInventory inv, int index, int amount) {
+                return idle();
+            }
+        }) : null;
+    }
+
+    @Override public void saveChangedInventory(AppEngInternalInventory inventory) { setChanged(); }
+    public InternalInventory collapseSlot() { return collapseSlot; }
+    public boolean collapsed() { return collapseSlot != null && LightningPower.collapse(collapseSlot.getStackInSlot(0)); }
+    public boolean finalPulse() { return !unpaidStep && pending != null && !assembling; }
+    public int lightningDue() {
+        if (!kind().lightning() || !unpaidStep && !finalPulse()) return 0;
+        return kind().lightningCost(finalPulse()) - pulsePaid;
     }
     public SequenceBlock.Kind kind(){return ((SequenceBlock)getBlockState().getBlock()).kind;}
     private SequenceBlock.Kind at(BlockPos p){
@@ -119,7 +144,8 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
     }
 
     private int boostedLimit(int base, int extra) {
-        return base == 0 ? 0 : Math.min(64, base + extra);
+        if (base == 0) return 0;
+        return Math.min(64, base + extra) * (collapsed() ? LightningPower.COLLAPSE_FACTOR : 1);
     }
 
     public int parallelLimit() {
@@ -160,6 +186,13 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
     }
     public boolean ready(){
         if(controller()!=this)return false;
+        if(kind().lightning()) {
+            if (!LightningPower.online(this)) return false;
+            if (kind() == SequenceBlock.Kind.LIGHTNING) {
+                return workshop != null && level.isLoaded(workshop)
+                        && level.getBlockEntity(workshop) instanceof WorkshopController hall && hall.lightningReady(this);
+            }
+        }
         if(kind().logical())return true;
         for(int n=1;n<=faces();n++){boolean found=false;for(int f:map)if(f==n)found=true;if(!found)return false;}
         return true;
@@ -207,11 +240,12 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
     protected void writeToStream(RegistryFriendlyByteBuf data) {
         super.writeToStream(data);
         data.writeNullable(motionCore, (buf, pos) -> buf.writeBlockPos(pos));
-        boolean running = !motionPaused && delay > 0;
+        boolean flash = kind().lightning() && animationEnd > level.getGameTime();
+        boolean running = flash || !motionPaused && delay > 0;
         data.writeVarInt(running ? phaseTicks : 0);
         if (running) {
-            data.writeLong(level.getGameTime() + delay);
-            data.writeBoolean(assembling);
+            data.writeLong(flash ? animationEnd : level.getGameTime() + delay);
+            data.writeBoolean(flash ? finalFlash : assembling);
         }
         if (kind() == SequenceBlock.Kind.PIGMEE) {
             data.writeLong(animationEnd);
@@ -233,21 +267,52 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
         }
         return needsMeshUpdate;
     }
-    public boolean working(){return delay>0 || pending!=null;}
+    public boolean working(){return unpaidStep || delay>0 || pending!=null;}
+
+    private boolean pulse() {
+        int due = lightningDue();
+        int drawn = LightningPower.draw(this, due);
+        if (drawn == 0) return false;
+        setChanged();
+        if (drawn < due) {
+            pulsePaid += drawn;
+            return false;
+        }
+        pulsePaid = 0;
+        finalFlash = finalPulse();
+        phaseTicks = finalFlash ? 14 : 8;
+        animationEnd = level.getGameTime() + phaseTicks;
+        markForClientUpdate();
+        return true;
+    }
     public int remainingTicks(){return delay;}
-    private void fail() {energy=0;partial=null;partialCount=0;prefix.clear();pending=null;assembling=false;delay=0;outFace=0;batch=1;outputRemaining=1;output=new ItemStack(IfnItems.STRANGE_ASSEMBLY.get());setChanged();}
+    private void fail() {unpaidStep=false;pulsePaid=0;energy=0;partial=null;partialCount=0;prefix.clear();pending=null;assembling=false;delay=0;outFace=0;batch=1;outputRemaining=1;output=new ItemStack(IfnItems.STRANGE_ASSEMBLY.get());setChanged();}
     private void advance(){
+        if (unpaidStep) {
+            if (!pulse()) return;
+            unpaidStep = false;
+        }
         if(pending==null || delay>0)return;
         var holder=level.getRecipeManager().byKey(pending).orElse(null);
-        var recipe=holder!=null && holder.value() instanceof SequenceRecipes.Assembly a && a.tier()==kind()?a:null;
+        var recipe=holder!=null && holder.value() instanceof SequenceRecipes.Assembly a && a.supports(kind())?a:null;
         if(recipe==null || !recipe.steps().equals(prefix)) {fail();return;}
         if(!assembling) {
-            if(energy<kind().cost * batch)return;
-            energy-=kind().cost * batch;assembling=true;startMotion(speed(kind().assembly));
+            if (kind().lightning()) {
+                if (!pulse()) return;
+            } else {
+                if(energy<kind().cost * batch)return;
+                energy-=kind().cost * batch;
+                startMotion(speed(kind().assembly));
+            }
+            assembling=true;
         }
         if (delay != 0) return;
         output = recipe.getResultItem(level.registryAccess());
-        outputRemaining = output.getCount() * batch;
+        int copies = batch;
+        if (kind() == SequenceBlock.Kind.LIGHTNING) {
+            for (int i = 0; i < batch; i++) if (level.random.nextInt(4) == 0) copies++;
+        }
+        outputRemaining = output.getCount() * copies;
         outFace = recipe.output().face();
         pending = null;
         assembling = false;
@@ -255,16 +320,16 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
         if (kind() == SequenceBlock.Kind.OVERLOAD && com.covalent.ifn.registry.IfnBlocks.LIGHTNING
                 && output.is(com.covalent.ifn.registry.IfnBlocks.OVERLOAD_ROOT.get().asItem())) {
             var parts = List.copyOf(structure());
-            var product = output.copyWithCount(outputRemaining);
-            output = ItemStack.EMPTY;
-            outputRemaining = 0;
+            var products = new ArrayList<ItemStack>();
+            addAdditionalDrops(level, worldPosition, products);
+            clearContent();
             for (var part : parts) level.destroyBlock(part, false);
             var center = worldPosition.getCenter();
             level.explode(null, center.x, center.y, center.z, 0.0f, net.minecraft.world.level.Level.ExplosionInteraction.NONE);
             if (level instanceof net.minecraft.server.level.ServerLevel server)
                 server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER,
                         center.x, center.y, center.z, 1, 0, 0, 0, 0);
-            net.minecraft.world.level.block.Block.popResource(level, worldPosition, product);
+            for (var product : products) net.minecraft.world.level.block.Block.popResource(level, worldPosition, product);
         }
         setChanged();
     }
@@ -276,15 +341,19 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
         return insert(face, stack, remaining, simulate, true);
     }
 
+    private static boolean hasStoredContents(ItemStack stack) {
+        return !stack.getOrDefault(appeng.api.ids.AEComponents.STORAGE_CELL_INV, List.of()).isEmpty();
+    }
+
     private ItemStack insert(int face, ItemStack stack, long remaining, boolean simulate, boolean scripted) {
-        if(stack.isEmpty() || !ready() || working() || !output.isEmpty() || overLimit()
+        if(stack.isEmpty() || hasStoredContents(stack) || !ready() || working() || !output.isEmpty() || overLimit()
                 || com.covalent.ifn.factory.ChannelGate.blocksWork(getMainNode().getNode()))return stack;
         var recipes=SequenceRecipes.available(level.getRecipeManager());
         net.minecraft.world.item.crafting.RecipeHolder<SequenceRecipes.Assembly> match=null;
         var index=prefix.size();
         for(var holder:recipes){
             var recipe=holder.value();
-            if(recipe.tier()!=kind() || recipe.output().face()>faces() || recipe.steps().size()<=index ||
+            if(!recipe.supports(kind()) || recipe.output().face()>faces() || recipe.steps().size()<=index ||
                     !recipe.steps().subList(0,index).equals(prefix) || recipe.steps().stream().anyMatch(s->s.face()>faces()))continue;
             var step=recipe.steps().get(index);
             if(step.face()!=face || step.item()!=stack.getItem() || partial!=null && !step.equals(partial))continue;
@@ -293,6 +362,7 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
         }
         int consumed=1;
         if(match==null){
+            if (kind().lightning()) return stack;
             consumed = SequenceBatch.accepted(stack.getCount(), remaining, 1, scripted);
             if(!simulate)fail();
         }else{
@@ -308,7 +378,12 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
             if(!simulate){
                 batch=multiplier;partial=step;partialCount+=consumed;
                 if(partialCount==required){
-                    energy-=cost;prefix.add(step);startMotion(speed(kind().step));partial=null;partialCount=0;
+                    energy -= cost;
+                    prefix.add(step);
+                    if (kind().lightning()) unpaidStep = true;
+                    else startMotion(speed(kind().step));
+                    partial = null;
+                    partialCount = 0;
                     if(match.value().steps().size()==prefix.size())pending=match.id();
                     if(kind()==SequenceBlock.Kind.PIGMEE)level.blockEvent(worldPosition,getBlockState().getBlock(),47,0);
                     advance();
@@ -318,6 +393,8 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
         }
         return stack.copyWithCount(stack.getCount()-consumed);
     }
+    public int available() { return outputRemaining; }
+    public int available(int face) { return outFace == 0 || face == outFace ? outputRemaining : 0; }
     public ItemStack extract(int face,int count,boolean simulate) {
         if(count<=0 || controller()!=this || output.isEmpty() || outFace!=0 && face!=outFace)return ItemStack.EMPTY;
         var result = output.copyWithCount(Math.min(outputRemaining, Math.min(count, output.getMaxStackSize())));
@@ -334,7 +411,7 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
         if(ports[idx]==null)ports[idx]=new IItemHandler(){
             public int getSlots(){return 1;}
             public int getSlotLimit(int i){return 64;}
-            public boolean isItemValid(int i,ItemStack s){return i==0;}
+            public boolean isItemValid(int i,ItemStack s){return i==0 && !hasStoredContents(s);}
             public ItemStack getStackInSlot(int i){return i==0?extract(physical(side),64,true):ItemStack.EMPTY;}
             public ItemStack extractItem(int i,int n,boolean sim){return i==0?extract(physical(side),n,sim):ItemStack.EMPTY;}
             public ItemStack insertItem(int i,ItemStack s,boolean sim){return i==0?insert(physical(side),s,sim):s;}
@@ -374,10 +451,16 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
     }
 
     public void tick(){
-        if (kind().logical() && !level.isClientSide && level.getGameTime() >= nextVisualCheck) {
+        if (level.isClientSide) return;
+        if (kind().logical() && level.getGameTime() >= nextVisualCheck) {
             refreshStructureVisuals(level.getGameTime());
         }
         if(kind().faces==0)return;
+        if (kind().lightning()) {
+            if (working() && ready() && !overLimit() && !com.covalent.ifn.factory.ChannelGate.blocksWork(getMainNode().getNode()))
+                advance();
+            return;
+        }
         if(controller()!=this || overLimit()
                 || com.covalent.ifn.factory.ChannelGate.blocksWork(getMainNode().getNode())) {
             if(delay>0 && !motionPaused) { motionPaused=true;markForClientUpdate(); }
@@ -392,14 +475,17 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
         }
         if(delay>0){delay--;setChanged();if(delay==0)markForClientUpdate();} advance();
     }
-    public int receiveEnergy(int n,boolean sim){var c=controller();if(c==null)return 0;if(c!=this)return c.receiveEnergy(n,sim);
+    public int receiveEnergy(int n,boolean sim){if(!canReceive())return 0;var c=controller();if(c==null)return 0;if(c!=this)return c.receiveEnergy(n,sim);
         int accepted=Math.clamp(n,0,getMaxEnergyStored()-energy);if(accepted>0 && !sim){energy+=accepted;setChanged();}return accepted;}
     public int getEnergyStored(){var c=controller();return c==null?0:c.energy;}
-    public int getMaxEnergyStored(){return 65536;}
+    public int getMaxEnergyStored(){return canReceive() ? 65536 : 0;}
     public boolean canExtract(){return false;}
-    public boolean canReceive(){return true;}
+    public boolean canReceive(){return !kind().matrix() && !kind().lightning();}
     public int extractEnergy(int n,boolean s){return 0;}
     public void saveAdditional(CompoundTag t,HolderLookup.Provider r){super.saveAdditional(t,r);cards.writeToNBT(t,"cards",r);
+        if (collapseSlot != null) collapseSlot.writeToNBT(t, "collapse", r);
+        if (unpaidStep) t.putBoolean("unpaidStep", true);
+        if (pulsePaid > 0) t.putInt("pulsePaid", pulsePaid);
         t.putInt("selectedBatch",selectedBatch);t.putInt("batch",batch);t.putInt("outputRemaining",outputRemaining);
         t.putIntArray("faces",map);t.putInt("fe",energy);t.putInt("delay",delay);t.putInt("outFace",outFace);t.putBoolean("assembling",assembling);
         if(delay>0)t.putInt("phaseTicks",phaseTicks);
@@ -410,12 +496,18 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
     public void loadTag(CompoundTag t,HolderLookup.Provider r){super.loadTag(t,r);cards.readFromNBT(t,"cards",r);var f=t.getIntArray("faces");
         if(f.length==6)System.arraycopy(f,0,map,0,6);energy=Math.clamp(t.getInt("fe"),0,getMaxEnergyStored());delay=t.getInt("delay");outFace=t.getInt("outFace");
         assembling=t.getBoolean("assembling");output=ItemStack.parseOptional(r,t.getCompound("product"));pending=t.contains("recipe")?SequenceRecipes.migrateId(ResourceLocation.tryParse(t.getString("recipe"))):null;
+        if (collapseSlot != null) collapseSlot.readFromNBT(t, "collapse", r);
+        if (kind().lightning()) {
+            delay = 0;
+            unpaidStep = t.getBoolean("unpaidStep");
+            pulsePaid = Math.clamp(t.getInt("pulsePaid"), 0, kind().lightningCost(finalPulse()) - 1);
+        }
         int maxBatch = Math.max(1, boostedLimit(kind().maxParallel, AssemblyBoost.MAX_PARALLEL_BONUS));
         selectedBatch=Math.clamp(t.getInt("selectedBatch"),0,maxBatch);
         batch=Math.clamp(t.getInt("batch"),1,maxBatch);
         outputRemaining = output.getCount();
         if (!output.isEmpty() && t.contains("outputRemaining")) {
-            outputRemaining = Math.clamp(t.getInt("outputRemaining"), 1, output.getMaxStackSize() * maxBatch);
+            outputRemaining = Math.clamp(t.getInt("outputRemaining"), 1, output.getMaxStackSize() * maxBatch * (kind() == SequenceBlock.Kind.LIGHTNING ? 2 : 1));
         }
         phaseTicks=t.contains("phaseTicks")?Math.max(delay,t.getInt("phaseTicks")):Math.max(delay,speed(assembling?kind().assembly:kind().step));
         partialCount=t.getInt("partialCount");partial=partialCount>0?new SequenceRecipes.Step(t.getInt("partialFace"),BuiltInRegistries.ITEM.get(ResourceLocation.parse(t.getString("partialItem"))),t.getInt("partialGoal")):null;
@@ -427,7 +519,8 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
         for (int left = outputRemaining; left > 0; left -= stackLimit) {
             drops.add(output.copyWithCount(Math.min(left, stackLimit)));
         }
+        if (collapsed()) drops.add(collapseSlot.getStackInSlot(0).copy());
         for (var card : cards) if (!card.isEmpty()) drops.add(card.copy());
     }
-    public void clearContent(){super.clearContent();output=ItemStack.EMPTY;outputRemaining=0;cards.clear();}
+    public void clearContent(){super.clearContent();output=ItemStack.EMPTY;outputRemaining=0;cards.clear();if(collapseSlot!=null)collapseSlot.clear();}
 }

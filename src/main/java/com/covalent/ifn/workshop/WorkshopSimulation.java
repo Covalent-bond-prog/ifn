@@ -2,6 +2,7 @@ package com.covalent.ifn.workshop;
 
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEKey;
 import appeng.crafting.inv.ListCraftingInventory;
 import appeng.me.cluster.implementations.CraftingCPUCluster;
@@ -61,6 +62,7 @@ final class WorkshopSimulation {
         final Key key;
         final UUID factory, disk;
         final Object link;
+        final Collection<?> recipeGeneration;
         final ListCraftingInventory inventory, waiting;
         final BooleanSupplier current;
         final Source source;
@@ -80,6 +82,7 @@ final class WorkshopSimulation {
             this.factory = host.panel().machine();
             this.disk = host.status().disk();
             this.link = key.cpu.craftingLogic.getLastLink();
+            this.recipeGeneration = host.router().getLevel().getRecipeManager().getRecipes();
             this.inventory = inventory;
             this.waiting = waiting;
             this.current = current;
@@ -97,6 +100,7 @@ final class WorkshopSimulation {
 
         boolean valid(LoomMachine host) {
             if (!current.getAsBoolean() || key.cpu.craftingLogic.getLastLink() != link || key.cpu.getGrid() == null
+                    || host.router().getLevel().getRecipeManager().getRecipes() != recipeGeneration
                     || key.cpu.getGrid() != host.mainGrid() || !host.status().ready() || !disk.equals(host.status().disk())
                     || !factory.equals(host.panel().machine()) || !source.valid(host)) return false;
             for (var upstream : dependencies) if (!upstream.valid(host)) return false;
@@ -164,7 +168,7 @@ final class WorkshopSimulation {
         var fixed = new HashSet<>(recipe.fixed());
         var dependencies = new ArrayList<Source>();
         for (var row : recipe.inputs().entrySet()) {
-            if (!(row.getKey() instanceof AEItemKey)) return null;
+            if (!(row.getKey() instanceof AEItemKey || row.getKey() instanceof AEFluidKey)) return null;
             amounts.put(row.getKey(),BigInteger.valueOf(row.getValue()).multiply(BigInteger.valueOf(count)));
         }
         if (amounts.size() > SimTicket.MAX_ROWS) return null;
@@ -184,7 +188,7 @@ final class WorkshopSimulation {
                 var extra = new LinkedHashMap<AEKey,BigInteger>();
                 int size = amounts.size();
                 for (var row : child.inputs().entrySet()) {
-                    if (!(row.getKey() instanceof AEItemKey)) { extra.clear(); break; }
+                    if (!(row.getKey() instanceof AEItemKey || row.getKey() instanceof AEFluidKey)) { extra.clear(); break; }
                     var base = amounts.get(row.getKey());
                     if (base == null) { base = BigInteger.ZERO; size++; }
                     var quantity = base.add(n.multiply(BigInteger.valueOf(row.getValue())));
@@ -198,7 +202,8 @@ final class WorkshopSimulation {
             } catch (RuntimeException invalid) { continue; }
         }
         var rows = new ArrayList<SimTicket.Material>(amounts.size());
-        amounts.forEach((key,n) -> rows.add(new SimTicket.Material(key.getId().toString(),n,fixed.contains(key))));
+        amounts.forEach((key,n) -> rows.add(new SimTicket.Material(
+                key.getId().toString(),n,fixed.contains(key),key instanceof AEFluidKey)));
         return new Vector(rows,dependencies);
     }
 

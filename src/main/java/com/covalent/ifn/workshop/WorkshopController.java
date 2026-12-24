@@ -14,12 +14,14 @@ import com.covalent.ifn.registry.IfnBlockEntities;
 import com.covalent.ifn.registry.IfnItems;
 import java.math.BigInteger;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.world.item.BlockItem;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import static com.covalent.ifn.workshop.WorkshopBlock.Kind;
@@ -29,6 +31,7 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
     private BlockPos owner;
     private AssemblyBoost assembly = AssemblyBoost.NONE;
     private WorkshopRoom assemblyRoom;
+    private long nextThunder;
     private int clientCards;
     public static final int MAX_LENGTH = 120;
     private static final String DEFAULT_SOLVER = "/os/lib/greedy.ls";
@@ -42,10 +45,11 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
 
     public WorkshopController(BlockPos pos, BlockState state) {
         super(IfnBlockEntities.WORKSHOP.get(), pos, state);
-        slots = new AppEngInternalInventory(this, kind() == Kind.NETWORK ? 3 : 9, 1, new IAEItemFilter() {
+        int size = switch (kind()) { case NETWORK -> 3; case LIGHTNING -> 0; default -> 9; };
+        slots = new AppEngInternalInventory(this, size, 1, new IAEItemFilter() {
             @Override public boolean allowInsert(InternalInventory inv, int slot, ItemStack stack) {
                 if (kind() == Kind.NETWORK) return stack.is(IfnItems.RANGE_CARD.get());
-                if (kind() == Kind.PROCESSING && slot == 0) return stack.getItem() instanceof BlockItem;
+                if (kind().processing() && slot == 0) return WorkshopRecipe.acceptsDevice(kind(), stack);
                 return PatternDetailsHelper.isEncodedPattern(stack);
             }
         });
@@ -56,6 +60,48 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
         if (owner != null && owner.compareTo(candidate.getBlockPos()) < 0 && panel() != null) return;
         owner = candidate.getBlockPos();
         if (kind() == Kind.CRAFTING) bindAssembly(candidate.shape().layout().at(worldPosition));
+        if (kind() == Kind.LIGHTNING) {
+            var room = candidate.shape().layout().at(worldPosition);
+            if (room != null && room.loaded(level)) for (var pos : room.devices())
+                if (level.getBlockEntity(pos) instanceof SequenceMachine machine && LightningHall.station(machine))
+                    machine.bindWorkshop(worldPosition);
+        }
+    }
+
+    public boolean lightningReady(SequenceMachine machine) {
+        if (kind() != Kind.LIGHTNING || isRemoved() || !LightningHall.station(machine)
+                || machine.isRemoved() || machine.getLevel() != level) return false;
+        var panel = panel();
+        return panel != null && Collections.binarySearch(panel.shape().layout().at(worldPosition).devices(), machine.getBlockPos()) >= 0
+                && level.getBlockEntity(machine.getBlockPos()) == machine && panel.power().powered();
+    }
+
+    public boolean lightningSoundproof() {
+        if (kind() != Kind.LIGHTNING) return false;
+        var panel = panel();
+        if (panel == null) return false;
+        var shape = panel.shape();
+        return LightningHall.soundproof(level, shape, shape.layout().at(worldPosition));
+    }
+
+    void tickLightning() {
+        long now = level.getGameTime();
+        if (now < nextThunder) return;
+        var panel = panel();
+        if (panel == null || !panel.power().powered()) {
+            nextThunder = now + 20;
+            return;
+        }
+        var shape = panel.shape();
+        var room = shape.layout().at(worldPosition);
+        if (LightningHall.soundproof(level,shape,room)) {
+            nextThunder = now + 20;
+            return;
+        }
+        nextThunder = now + 80 + level.random.nextInt(61);
+        var center = room.min().offset((room.width()+1)/2, room.height()/3, (room.depth()+1)/2);
+        level.playSound(null, center, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.BLOCKS,
+                1.6F, 0.85F + level.random.nextFloat() * 0.25F);
     }
 
     public record AssemblyBoost(int assemblers, int speedCards, int machines) {
@@ -116,7 +162,7 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
         if (level != null && !level.isClientSide) {
             if (kind() == Kind.NETWORK) markForUpdate();
             if (kind() != Kind.NETWORK) {
-                if (slot < 0 || kind() == Kind.PROCESSING && slot == 0) {
+                if (slot < 0 || kind().processing() && slot == 0) {
                     Arrays.fill(observations, null);
                     for (int i = 0; i < revisions.length; i++) revisions[i]++;
                 } else {
@@ -138,7 +184,7 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
         return changed || before != clientCards;
     }
     private boolean operatorSlot(int slot) {
-        return kind().simulated() && slot >= (kind() == Kind.PROCESSING ? 1 : 0) && slot < slots.size();
+        return kind().simulated() && slot >= (kind().processing() ? 1 : 0) && slot < slots.size();
     }
     public static boolean accepted(String path) {
         if (path == null || path.length() > MAX_LENGTH) return false;
@@ -170,6 +216,9 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
     void observe(int slot, List<String> rows, String status, String detail) {
         observations[slot] = new Inspection(rows, status, detail);
     }
+    private static String amount(appeng.api.stacks.AEKey key, long n) {
+        return key.getId() + " ×" + n + (key instanceof appeng.api.stacks.AEFluidKey ? " mB" : "");
+    }
     public Inspection inspect(int slot) {
         if (!operatorSlot(slot) || slots.getStackInSlot(slot).isEmpty()) return new Inspection(List.of(), "empty", "");
         if (observations[slot] != null) return observations[slot];
@@ -178,8 +227,8 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
             var recipe = pattern == null ? null : WorkshopRecipe.preview(pattern, level);
             if (recipe != null) {
                 var rows = new java.util.ArrayList<String>();
-                recipe.inputs().forEach((k,n) -> rows.add("x" + rows.size() + " " + k.getId() + " ×" + n));
-                recipe.outputs().forEach((k,n) -> rows.add("out " + k.getId() + " ×" + n));
+                recipe.inputs().forEach((k,n) -> rows.add("x" + rows.size() + " " + amount(k,n)));
+                recipe.outputs().forEach((k,n) -> rows.add("out " + amount(k,n)));
                 return new Inspection(List.copyOf(rows), "ready", operator(slot));
             }
         } catch (RuntimeException invalid) {}

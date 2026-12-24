@@ -12,6 +12,9 @@ public record DisplayFrame(String type, String item, String state, long batch, l
     public static DisplayFrame of(WorkshopController c) {
         return c == null || !c.kind().simulated() ? EMPTY : WorkshopTelemetry.current(c);
     }
+    public boolean processing() {
+        return type.equals("PROCESSING") || type.equals("PETROCHEMICAL") || type.equals("PANDORA");
+    }
     public static DisplayFrame text(String text) {
         if (text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > VRAM)
             throw new IllegalArgumentException("Display exceeds 36 KiB");

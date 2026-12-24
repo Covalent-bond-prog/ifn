@@ -4,11 +4,17 @@
 
 **升级前请备份存档。** 本分支从 0.4.7 建立，仍能读取 LFS1 工厂磁盘。只读浏览保留旧格式。每张盘首次成功写入后升级为 LFS2，可保存空目录和修改时间。只支持 LFS1 的旧版无法再读取该盘。
 
-[车间革命](src/main/resources/assets/ifn/ae2guide/_zh_cn/factory/workshops.md)新增车间地板、七种墙体和四种总控。弱电室提供设备面板和三档扩建，最高 96×96×16。序列装配车间保留样板池，分子装配室与加速卡还能提升序列机的并行度与速度。16×8×8 序列装配车间和 32³ 模拟车间需要完整封顶。模拟车间可以布置计算机柱、全息投影仪和拼接屏幕。LoomShell 的 `display` 命令可使用终端的 36 KiB 显存驱动第二路 HDMI。附属可以[注册车间、材料和单方块配方](docs/workshop-api.md)，也可以[提供厂内网络和自定义网线](docs/network-api.md)。
+[车间革命](src/main/resources/assets/ifn/ae2guide/_zh_cn/factory/workshops.md)新增车间地板、七种墙体和四种基础总控。弱电室提供设备面板和三档扩建，最高 96×96×16。序列装配车间保留样板池，分子装配室与加速卡还能提升序列机的并行度与速度。16×8×8 序列装配车间和 32³ 模拟车间需要完整封顶。模拟车间可以布置计算机柱、全息投影仪和拼接屏幕。LoomShell 的 `display` 命令可使用终端的 36 KiB 显存驱动第二路 HDMI。附属可以[注册车间、材料和单方块配方](docs/workshop-api.md)，也可以[提供厂内网络和自定义网线](docs/network-api.md)。
 
 过载序列装配矩阵成型后，每一面都会拼出白色装甲和玫粉色闪电环。进料时晶体导轨依次点亮，终压时四道电弧汇向中心。原有矩阵无需重搭，36 个逻辑面的编号不变。
 
-新增车间构造单元，使用 1 个频道和独立厂内 IP。空手潜行右击选蓝图，右击开工。默认只接收脚本向逻辑面 α 灌入的材料。可用 `io/materials <IP>` 查看库存和蓝图用量。`io/auto -u root -p <IP> true` 在下一行隐藏输入密码，验证后改用 ME 取料。施工逐层显示光带和星轨，竣工复检通过后绽放星花。
+屏蔽门、玻璃门和密封门在玩家通过且门口连续空出 12 刻后自动关闭。双扇门联动，红石持续供电时不会自动关门。修复了工厂磁盘在强制存档时反复触发区块保存的问题。序列装配机拒收仍有库存的 ME 存储元件，避免误用订单恢复单元。
+
+新增车间构造单元，使用 1 个频道和独立厂内 IP。空手潜行右击选蓝图，右击开工。默认只接收脚本向逻辑面 α 灌入的材料。可用 `io/materials <IP>` 查看库存和蓝图用量。`io/auto -u root -p <IP> true` 在下一行隐藏输入密码，验证后改用 ME 取料。施工时龙门架逐层升起，绞盘吊装构件，焊枪沿工位移动，验收后撤架。小型蓝图每刻最多施工 2 步，大型蓝图每刻最多 4 步。备料充足且保持 20 TPS 时，序列装配车间约需 19 秒。
+
+闪电科技的过载矩阵改从本机 ME 网络按批扣取闪电。每次进料消耗 1 个高压闪电，终装再扣 3 个。闪电足够即可在同一刻完成，缺电会保留进度。空闲时插入闪电坍缩矩阵，将并行上限乘以 20 并切换为极高压闪电。四条闪电专属序列配方也能在闪电处理车间执行。车间每批消耗双倍闪电，每份有 25% 概率再产出一份主产物。可用 `sq.available(m, 36)` 查询剩余产量。封好外层隔音墙和顶盖并关门可隔绝雷声。
+
+新增两座可选模拟处理车间。两者均需要装满三张范围卡的弱电室。首槽放指定设备，其余八槽放 ME 处理样板。沉浸工程的超高压石化处理设备车间（`petrochemical`，24×32×16）用流体泵启用，按 mB 核对流体和催化剂返还。奥瑞科技的潘多拉级核心模拟处理车间（`pandora`，26×26×16）用终极机器核心启用，支持产出确定的纯物品配方。两者都能按批领取任务票、切换求解器并向 ME 返回副产物。[MPM 设备库](docs/mpm-api.md)新增 `immersive_engineering` 与 `oritech`，可查询设备端口、设置桶和电容器的方向或切换多输入机器的进料模式。
 
 模拟合成和模拟处理车间按批生成一次性任务票。总控根据实际用料和样板生成张量表，显示求解成本、误差和生产用时。每个样板槽可选内置贪心或坐标下降脚本，也可指定自己的 LS 文件，或填 `@ls` 让本厂 root 作业接单。玩家设计的算子组合决定生产用时。相邻两行的目标都是 3 时，联合求解能将 40 刻缩短到 14 刻。求解另耗算力，扣料、产物和容器返还仍按真实配方结算。模拟处理只接受已验证的单方块机器配方。
 
@@ -44,11 +50,17 @@ DHCP 修改网段前缀或网关后，保留原 IP 的设备也会刷新子网�
 
 **Back up your world before upgrading.** This branch started from 0.4.7 and can read LFS1 factory disks. Browsing leaves each disk unchanged. The first successful write upgrades that disk to LFS2, which stores empty directories and modification times. Older versions that only support LFS1 cannot read the upgraded disk.
 
-[Workshops](src/main/resources/assets/ifn/ae2guide/factory/workshops.md) add a floor, seven wall materials and four controllers. The network room lists devices and expands a factory to 96×96×16 in three stages. Sequence assembly workshops pool Molecular Assemblers and use assemblers and speed cards to boost parallelism and speed. The 16×8×8 assembly hall and 32³ simulation halls require complete roofs. Simulation rooms support compute columns, holographic projectors and tiled displays. LoomShell’s `display` command uses 36 KiB of terminal VRAM to drive HDMI 2. Add-ons can register [rooms, materials and machine adapters](docs/workshop-api.md) and [factory LAN providers and cables](docs/network-api.md).
+[Workshops](src/main/resources/assets/ifn/ae2guide/factory/workshops.md) add a floor, seven wall materials and four base controllers. The network room lists devices and expands a factory to 96×96×16 in three stages. Sequence assembly workshops pool Molecular Assemblers and use assemblers and speed cards to boost parallelism and speed. The 16×8×8 assembly hall and 32³ simulation halls require complete roofs. Simulation rooms support compute columns, holographic projectors and tiled displays. LoomShell’s `display` command uses 36 KiB of terminal VRAM to drive HDMI 2. Add-ons can register [rooms, materials and machine adapters](docs/workshop-api.md) and [factory LAN providers and cables](docs/network-api.md).
 
 Each side of the assembled Overload Sequence Assembly Matrix now forms a white casing around a pink lightning ring. Pulses travel down the crystal rails during feeding. Four arcs converge on the center during compression. Existing matrices keep all 36 logical face numbers and need no rebuilding.
 
-The workshop builder uses one channel and a factory IP. Sneak and right-click with an empty hand to choose a blueprint, then right-click to build. By default only scripts can deliver materials through logical face α. Run `io/materials <IP>` to compare stock with the blueprint. Use `io/auto -u root -p <IP> true` to enter a password at a hidden prompt and enable ME sourcing. Light trails follow each layer and a burst of stars marks the final inspection.
+Shielded, glass and sealed doors close automatically after a player passes and the opening stays clear for 12 ticks. Paired doors close together. Continuous redstone power holds them open. Sequence machines reject nonempty ME cells to protect items and fluids in order recovery cells.
+
+The workshop builder uses one channel and a factory IP. Sneak and right-click with an empty hand to choose a blueprint, then right-click to build. By default only scripts can deliver materials through logical face α. Run `io/materials <IP>` to compare stock with the blueprint. Use `io/auto -u root -p <IP> true` to enter a password at a hidden prompt and enable ME sourcing. A gantry rises with the structure, hoists lift parts into place and welding heads follow the work. The rig retracts after inspection. Small plans place up to two steps per tick and large ones up to four. A fully supplied sequence assembly hall takes about 19 seconds at 20 TPS.
+
+The overload matrix now draws lightning from its own ME grid per batch. Each input step costs one high-voltage bolt and final assembly costs three more. With sufficient charge, all steps can finish in one tick. Otherwise the job waits. Install a Lightning Collapse Matrix while idle for 20 times the parallel capacity at extreme high voltage. The Lightning Processing Workshop runs only the four lightning sequences, at twice the charge. Each craft has an independent 25% chance of an extra set of primary products. Use `sq.available(m, 36)` to check the balance. Complete the outer soundproof walls and ceiling and close the doors to silence the thunder.
+
+Two optional simulation workshops require a network room with three range cards. Place the required device in the first slot and up to eight ME processing patterns in the remaining slots. Immersive Engineering’s petrochemical workshop (`petrochemical`, 24×32×16) requires a fluid pump and checks exact mB amounts and catalyst returns. Oritech’s Pandora workshop (`pandora`, 26×26×16) requires an ultimate machine core and runs deterministic item-only recipes. Both support batch tickets, custom solvers and ME byproduct returns. The new [MPM packages](docs/mpm-api.md) `immersive_engineering` and `oritech` query sided ports, configure barrel and capacitor sides and select input modes for multi-input machines.
 
 Simulated crafting and processing workshops issue a single-use ticket for each batch. The controller builds a tensor from the actual ingredients and patterns and displays solution cost, error and production time. Each pattern slot can run the built-in greedy or coordinate descent script, load your own LS file, or use `@ls` to let a root job in the factory claim tickets. Your choice of operations determines production time. For two adjacent targets of 3, one shared operation cuts production from 40 ticks to 14. Solving takes additional compute. The recipe still determines all inputs, products and returned containers. Simulated processing accepts only verified single-block machine recipes.
 

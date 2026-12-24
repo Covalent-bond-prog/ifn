@@ -74,7 +74,7 @@ final class NanoCompletion {
                     Map.entry("server", List.of("handle", "serve")),
                     Map.entry("session", List.of("request", "close")),
                     Map.entry("transfer", List.of("item", "fluid", "chemical", "energy")),
-                    Map.entry("sequence", List.of("faces", "physical", "put", "take")),
+                    Map.entry("sequence", List.of("faces", "physical", "available", "put", "take")),
                     Map.entry("pattern_provider", List.of("provide", "requires", "held", "Order")),
                     Map.entry("Order", List.of("id", "target", "input", "output")));
     private static final List<String> LIBS =

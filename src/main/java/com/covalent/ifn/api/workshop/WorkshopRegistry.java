@@ -14,6 +14,9 @@ public final class WorkshopRegistry {
     public static final ResourceLocation CRAFTING = ResourceLocation.parse("ifn:crafting_workshop");
     public static final ResourceLocation SIMULATION = ResourceLocation.parse("ifn:simulated_crafting");
     public static final ResourceLocation PROCESSING = ResourceLocation.parse("ifn:simulated_processing");
+    public static final ResourceLocation LIGHTNING_PROCESSING = ResourceLocation.parse("ifn:lightning_processing");
+    public static final ResourceLocation PETROCHEMICAL = ResourceLocation.parse("ifn:petrochemical");
+    public static final ResourceLocation PANDORA = ResourceLocation.parse("ifn:pandora");
     private static volatile WorkshopRegistry active = new WorkshopRegistry(new RegisterWorkshopsEvent());
     private final Map<ResourceLocation,WorkshopType> types;
     private final Map<Block,WorkshopType> controllers;

@@ -31,7 +31,7 @@ public final class IfnClientSetup {
 
     @SubscribeEvent
     public static void registerGuidePacks(net.neoforged.neoforge.event.AddPackFindersEvent event) {
-        for (String mod : java.util.List.of("ae2lt", "mekanism")) {
+        for (String mod : java.util.List.of("ae2lt", "mekanism", "immersiveengineering", "oritech")) {
             if (ModList.get().isLoaded(mod)) {
                 event.addPackFinders(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "resourcepacks/guide_" + mod),
                         net.minecraft.server.packs.PackType.CLIENT_RESOURCES,

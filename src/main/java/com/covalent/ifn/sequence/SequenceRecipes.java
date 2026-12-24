@@ -50,6 +50,9 @@ public final class SequenceRecipes {
     }
     public record Assembly(SequenceBlock.Kind tier,List<Step> steps,Step output) implements Recipe<RecipeInput>{
         public Assembly {steps=List.copyOf(steps);}
+        public boolean supports(SequenceBlock.Kind machine) {
+            return machine == tier || machine == SequenceBlock.Kind.OVERLOAD && tier == SequenceBlock.Kind.LIGHTNING;
+        }
         public boolean matches(RecipeInput input,Level level){return false;}
         public boolean canCraftInDimensions(int width,int height){return false;}
         public boolean isSpecial(){return true;}
@@ -90,7 +93,7 @@ public final class SequenceRecipes {
         indexes.put(manager,new Index(generation,valid));return valid;
     }
     public static boolean conflict(Assembly a,Assembly b){
-        if(a.tier()!=b.tier())return false;
+        if (!a.supports(b.tier()) && !b.supports(a.tier())) return false;
         for(int i=0;i<Math.min(a.steps.size(),b.steps.size());i++){
             var x=a.steps.get(i);var y=b.steps.get(i);
             if(x.face()!=y.face() || x.item()!=y.item())return false;

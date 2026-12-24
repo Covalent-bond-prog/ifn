@@ -8,12 +8,21 @@ public final class WorkshopTelemetry {
     private static final WeakHashMap<WorkshopController, Snapshot> LAST = new WeakHashMap<>();
     private WorkshopTelemetry() {}
 
+    private static String icon(appeng.api.stacks.AEKey key) {
+        if (key instanceof appeng.api.stacks.AEFluidKey fluid) {
+            var bucket = fluid.getFluid().getBucket();
+            if (bucket != net.minecraft.world.item.Items.AIR)
+                return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(bucket).toString();
+        }
+        return key.getId().toString();
+    }
+
     static void update(WorkshopSimulation.Pending job, String state) {
         var source = job.source;
         var c = source.controller();
         var ticket = job.ticket;
         var grade = ticket.grade();
-        String item = source.pattern().getOutputs().getFirst().what().getId().toString();
+        String item = icon(source.pattern().getOutputs().getFirst().what());
         var frame = new DisplayFrame(c.kind().name(), item, state, ticket.batch(), ticket.baseline(),
                 grade == null ? 0 : grade.cost(), grade == null ? 0 : grade.residual(),
                 grade == null ? 0 : grade.ticks(), ticket.startTick(), "");
@@ -28,10 +37,10 @@ public final class WorkshopTelemetry {
         var inv = c.getInternalInventory();
         int slot = 0;
         String item = "";
-        for (int i = c.kind() == WorkshopBlock.Kind.PROCESSING ? 1 : 0; i < inv.size(); i++) {
+        for (int i = c.kind().processing() ? 1 : 0; i < inv.size(); i++) {
             var p = WorkshopRecipe.decode(c, inv.getStackInSlot(i));
             if (p == null || p.getOutputs().isEmpty()) continue;
-            item = p.getOutputs().getFirst().what().getId().toString();
+            item = icon(p.getOutputs().getFirst().what());
             slot = i;
             break;
         }

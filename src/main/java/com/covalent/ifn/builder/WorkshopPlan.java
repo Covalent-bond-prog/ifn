@@ -1,7 +1,9 @@
 package com.covalent.ifn.builder;
 
+import appeng.api.orientation.IOrientationStrategy;
 import appeng.core.definitions.AEBlocks;
 import com.covalent.ifn.sequence.SequenceBlock;
+import com.covalent.ifn.workshop.LightningHall;
 import com.covalent.ifn.workshop.WorkshopDoor;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +14,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -20,7 +23,15 @@ import static com.covalent.ifn.registry.IfnBlocks.*;
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.*;
 
 public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, BlockPos maxCorner) {
-    private static final List<String> NAMES = List.of("network", "assembly", "craft", "process");
+    private static final List<String> NAMES = availablePlans();
+
+    private static List<String> availablePlans() {
+        var names = new ArrayList<>(List.of("network", "assembly", "craft", "process"));
+        if (LIGHTNING) Collections.addAll(names, "lightning", "lightning_quiet");
+        if (PETROCHEMICAL_CONTROLLER != null) names.add("petrochemical");
+        if (PANDORA_CONTROLLER != null) names.add("pandora");
+        return List.copyOf(names);
+    }
 
     public WorkshopPlan {
         steps = List.copyOf(steps);
@@ -56,11 +67,15 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
     }
 
     public static Block controller(String name) {
+        if (!NAMES.contains(name)) throw new IllegalArgumentException("Unknown workshop " + name);
         return switch (name) {
             case "network" -> NETWORK_ROOM_CONTROLLER.get();
             case "assembly" -> CRAFTING_WORKSHOP_CONTROLLER.get();
             case "craft" -> SIMULATED_CRAFTING_CONTROLLER.get();
             case "process" -> SIMULATED_PROCESSING_CONTROLLER.get();
+            case "lightning", "lightning_quiet" -> LIGHTNING_PROCESSING_CONTROLLER.get();
+            case "petrochemical" -> PETROCHEMICAL_CONTROLLER.get();
+            case "pandora" -> PANDORA_CONTROLLER.get();
             default -> throw new IllegalArgumentException("Unknown workshop " + name);
         };
     }
@@ -69,11 +84,21 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
     private static final Size NETWORK = new Size(8, 8, 6);
     private static final Size ASSEMBLY = new Size(8, 16, 8);
     private static final Size SIMULATION = new Size(32, 32, 32);
+    private static final Size ARC = new Size(LightningHall.WIDTH, LightningHall.DEPTH, LightningHall.HEIGHT);
+    private static final Size QUIET = new Size(ARC.width+2, ARC.depth+2, ARC.height+1);
+    private static final Size PETROCHEMICAL = new Size(24, 32, 16);
+    private static final Size PANDORA = new Size(26, 26, 16);
+
     private static Size size(String name) {
+        if (!NAMES.contains(name)) throw new IllegalArgumentException("Unknown workshop " + name);
         return switch (name) {
             case "network" -> NETWORK;
             case "assembly" -> ASSEMBLY;
             case "craft", "process" -> SIMULATION;
+            case "lightning" -> ARC;
+            case "lightning_quiet" -> QUIET;
+            case "petrochemical" -> PETROCHEMICAL;
+            case "pandora" -> PANDORA;
             default -> throw new IllegalArgumentException("Unknown workshop " + name);
         };
     }
@@ -94,6 +119,9 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
             case "assembly" -> new Block[]{shield, acoustic};
             case "craft" -> new Block[]{reinforced, shield};
             case "process" -> new Block[]{reinforced, acoustic, shield};
+            case "lightning", "pandora" -> new Block[]{reinforced, shield};
+            case "petrochemical" -> new Block[]{SEALED_PRESSURE_WALL.get(), HEATPROOF_WALL.get()};
+            case "lightning_quiet" -> new Block[]{acoustic, reinforced, shield};
             default -> throw new IllegalArgumentException("Unknown workshop " + name);
         };
         var right = front.getCounterClockWise();
@@ -109,18 +137,28 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
                 BlockState state;
                 if (y == -1) {
                     state = WORKSHOP_FLOOR.get().defaultBlockState();
+                } else if (size == QUIET && y == size.height - 2) {
+                    state = acoustic.defaultBlockState();
                 } else if (ring < walls.length) {
                     int leaf = x - (size.width / 2 - 1);
                     if (z < walls.length && (leaf == 0 || leaf == 1) && y < 2) {
                         if (y == 1) continue;
-                        var door = walls[ring] == shield ? SHIELDED_DOOR.get() : GLASS_DOOR.get();
+                        var door = walls[ring] == shield ? SHIELDED_DOOR.get()
+                                : walls[ring] == SEALED_PRESSURE_WALL.get() ? SEALED_DOOR.get() : GLASS_DOOR.get();
                         state = door.defaultBlockState().setValue(HORIZONTAL_FACING, front)
                                 .setValue(DOOR_HINGE, leaf == 0 ? DoorHingeSide.RIGHT : DoorHingeSide.LEFT);
                     } else state = walls[ring].defaultBlockState();
-                } else if (y == size.height - 2) {
-                    state = ceiling(size, x, z, ring, walls[walls.length - 1]).defaultBlockState();
                 } else if (y == 0 && x == walls.length && z == walls.length) {
                     state = controller(name).defaultBlockState();
+                } else if (size == PETROCHEMICAL || size == PANDORA) {
+                    Block block = size == PETROCHEMICAL ? IndustrialPlans.petrochemical(x, y, z)
+                            : IndustrialPlans.pandora(x, y, z);
+                    state = block == null ? null : block.defaultBlockState();
+                } else if (size == ARC || size == QUIET) {
+                    int offset = size == QUIET ? 1 : 0;
+                    state = lightning(x-offset, y, z-offset, front);
+                } else if (y == size.height - 2) {
+                    state = ceiling(size, x, z, ring, walls[walls.length - 1]).defaultBlockState();
                 } else {
                     state = interior(size, x, y, z, walls.length, front);
                 }
@@ -128,6 +166,64 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
             }
         }
         return new WorkshopPlan(name, steps, BlockPos.min(floor, far), BlockPos.max(floor, far));
+    }
+
+    private static final String[] BOLT = {
+            "    ##  ",
+            "   ##   ",
+            "  ##    ",
+            " ###### ",
+            "  ####  ",
+            "    #   ",
+            "   #    ",
+            "  #     "
+    };
+
+    private static BlockState lightning(int x, int y, int z, Direction front) {
+        int u = Math.min(x, ARC.width-1-x), v = Math.min(z, ARC.depth-1-z);
+        int bay = Math.max(Math.abs(u-5), Math.abs(v-8));
+        Block copper = Blocks.WAXED_CUT_COPPER, grille = Blocks.WAXED_COPPER_GRATE;
+        Block steel = Blocks.POLISHED_DEEPSLATE;
+        if (y == ARC.height-2) {
+            if (bay == 0) return WORKSHOP_RAY_LIGHT.get().defaultBlockState();
+            if (u == 3 && (v == 4 || v == 12)) return RADIATOR.get().defaultBlockState();
+            if (u == 8 && v >= 3 || v == 3 && u > 3) return WORKSHOP_STRIP_LIGHT.get().defaultBlockState();
+            if (bay == 2 && (u == 5 || v == 8)) return WORKSHOP_RING_LIGHT.get().defaultBlockState();
+            return SHIELDED_WALL.get().defaultBlockState();
+        }
+        if (bay == 0) {
+            if (y == 0) return copper.defaultBlockState();
+            if (y == 1) return SEQUENCE.get(SequenceBlock.Kind.LIGHTNING).get().defaultBlockState()
+                    .setValue(HORIZONTAL_FACING, x == 5 ? front.getCounterClockWise() : front.getClockWise());
+            return null;
+        }
+        if (y == 0 && x == 9 && z == 23) return AEBlocks.ENERGY_ACCEPTOR.block().defaultBlockState();
+        if (y == 0 && x == 10 && z == 23) {
+            var drive = AEBlocks.DRIVE.block().defaultBlockState();
+            return IOrientationStrategy.get(drive).setFacing(drive, front);
+        }
+        if (y == 0 && x == 11 && z == 23 || y == 1 && (u == 4 && z >= 8 && z <= 23 || u >= 4 && z == 23))
+            return FACTORY_CABLE.get().defaultBlockState();
+        if (bay == 1 && (y == 8 || y == 11)) return (u == 5 || v == 8 ? grille : copper).defaultBlockState();
+        if (bay == 1 && u != 5 && v != 8 && y >= 9)
+            return (y == 12 ? WORKSHOP_RING_LIGHT.get() : Blocks.CHAIN).defaultBlockState();
+        if (bay == 1 && y == 0 && u <= 5)
+            return (u == 4 && v == 8 ? WORKSHOP_GRID_LIGHT.get() : steel).defaultBlockState();
+        if (v == 5 || v == 11) {
+            if (u == 2) return (y == 2 || y == 9 ? copper : y == 3 ? WORKSHOP_STRIP_LIGHT.get() : steel).defaultBlockState();
+            if (u == 3 && (y == 0 || y >= 9)) return copper.defaultBlockState();
+            if (y >= Math.min(12, u+6) && y <= 12)
+                return (u == 8 ? WORKSHOP_GRID_LIGHT.get() : steel).defaultBlockState();
+            if (u >= 4 && y == 13) return grille.defaultBlockState();
+        }
+        if (u == 2 && v == 8 && y >= 2 && y <= 11)
+            return (y % 3 == 2 ? WORKSHOP_LIGHT.get() : grille).defaultBlockState();
+        if (z == 24 && u >= 6 && y == 0) return steel.defaultBlockState();
+        if (z == 25 && y >= 2 && y <= 11 && u >= 5) {
+            if (y == 2 || y == 11 || u == 5) return copper.defaultBlockState();
+            return (BOLT[10-y].charAt(x-6) == '#' ? Blocks.SEA_LANTERN : steel).defaultBlockState();
+        }
+        return null;
     }
 
     private static Block ceiling(Size size, int x, int z, int ring, Block inner) {

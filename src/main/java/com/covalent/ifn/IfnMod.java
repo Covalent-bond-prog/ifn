@@ -124,7 +124,7 @@ public final class IfnMod {
         appeng.api.features.GridLinkables.register(IfnItems.WIRELESS_TERMINAL.get(),com.covalent.ifn.item.FactoryWirelessTerminal.LINK);
         for(var holder:IfnBlocks.SEQUENCE.values()) {
             var block=(com.covalent.ifn.sequence.SequenceBlock)holder.get();block.bind();
-            if(block.kind.faces>0) appeng.api.upgrades.Upgrades.add(appeng.core.definitions.AEItems.SPEED_CARD,block,4);
+            if(block.kind.faces>0 && !block.kind.lightning()) appeng.api.upgrades.Upgrades.add(appeng.core.definitions.AEItems.SPEED_CARD,block,4);
         }
         bindFactoryRouter(IfnBlocks.FACTORY_ROUTER_L3);
         bindFactoryRouter(IfnBlocks.FACTORY_ROUTER_L6);

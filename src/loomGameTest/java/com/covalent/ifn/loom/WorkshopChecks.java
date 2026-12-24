@@ -191,6 +191,7 @@ final class WorkshopChecks {
         var buffer=new WorkshopBridge(host.router());
         var root=new CompoundTag();
         var entries=new ListTag();
+        var water=AEFluidKey.of(net.minecraft.world.level.material.Fluids.WATER);
         for (long n : new long[]{17,Long.MAX_VALUE}) {
             var entry=new CompoundTag();
             entry.putUUID("factory",host.panel().machine());
@@ -199,6 +200,7 @@ final class WorkshopChecks {
             entry.putString("level",level.dimension().location().toString());
             var items=new ListTag();
             items.add(GenericStack.writeTag(registry,new GenericStack(AEItemKey.of(Items.GLASS),n)));
+            items.add(GenericStack.writeTag(registry,new GenericStack(water,n)));
             entry.put("outputs",items);
             entries.add(entry);
         }
@@ -208,7 +210,13 @@ final class WorkshopChecks {
         test.assertTrue(buffer.save(registry).equals(root),"Keep deliveries without CPU");
         var drops=new ArrayList<ItemStack>();
         buffer.drops(drops);
-        test.assertTrue(drops.size()==2 && drops.getLast().get(appeng.api.ids.AEComponents.STORAGE_CELL_INV).getFirst().amount()==Long.MAX_VALUE,"Recover queue");
+        test.assertTrue(drops.size()==4 && drops.get(2).get(appeng.api.ids.AEComponents.STORAGE_CELL_INV).getFirst().amount()==Long.MAX_VALUE,"Recover queue");
+        var fluidCell=appeng.api.storage.StorageCells.getCellInventory(drops.getLast(),null);
+        var source=IActionSource.ofMachine(host.router());
+        test.assertTrue(fluidCell!=null && fluidCell.extract(water,Long.MAX_VALUE,Actionable.SIMULATE,source)==Long.MAX_VALUE
+                && fluidCell.extract(water,1000,Actionable.MODULATE,source)==1000
+                && fluidCell.extract(water,Long.MAX_VALUE,Actionable.MODULATE,source)==Long.MAX_VALUE-1000
+                && fluidCell.extract(water,1,Actionable.MODULATE,source)==0,"Recover exact mB once");
     }
     static WorkshopController room(Level level, BlockPos corner, Block controller, Block... walls) {
         int width = walls.length*2+3;

@@ -9,7 +9,9 @@ public final class SimTicket {
     private static final int BASE_TICKS = 40;
     private static final int MAX_WEIGHT = 1_000_000;
     private static final BigInteger LIMIT = BigInteger.valueOf(MAX_WEIGHT);
-    public record Material(String item, BigInteger quantity, boolean hard) {}
+    public record Material(String item, BigInteger quantity, boolean hard, boolean fluid) {
+        public Material(String item, BigInteger quantity, boolean hard) { this(item,quantity,hard,false); }
+    }
     public record Grade(long cost, long residual, int ticks) {}
 
     private final String id = UUID.randomUUID().toString();
@@ -38,9 +40,10 @@ public final class SimTicket {
         for (int i = 0; i < targets.length; i++) {
             var row = materials.get(i);
             targets[i] = row.quantity.subtract(BigInteger.ONE).divide(scale).longValueExact() + 1;
-            hard[i] = row.hard;
+            hard[i] = row.hard || row.fluid;
             sum += targets[i];
             fields.put("item" + i, row.item);
+            fields.put("unit" + i, row.fluid ? "mB" : "item");
             fields.put("qty" + i, row.quantity.toString());
             fields.put("target" + i, Long.toString(targets[i]));
             fields.put("hard" + i, hard[i] ? "1" : "0");
@@ -130,7 +133,8 @@ public final class SimTicket {
     List<String> rows() {
         var rows = new ArrayList<String>(targets.length);
         for (int i = 0; i < targets.length; i++)
-            rows.add("x" + i + (hard[i] ? "! " : " ") + data.get("item" + i) + " ×" + targets[i]);
+            rows.add("x" + i + (hard[i] ? "! " : " ") + data.get("item" + i) + " ×" + targets[i]
+                    + ("mB".equals(data.get("unit" + i)) ? " (" + data.get("qty" + i) + " mB)" : ""));
         return List.copyOf(rows);
     }
 }

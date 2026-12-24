@@ -27,6 +27,15 @@ final class MpmChecks {
         var player = FakePlayerFactory.getMinecraft(level);
         player.setPos(machine.router().getBlockPos().getCenter());
         LoomMachine.recordOwner(level, machine.panel().machine(), player.getUUID());
+        com.covalent.ifn.loom.k0.MachinePortChecks.verify(test, machine, player.getUUID());
+        for (var id : List.of("immersive_engineering", "oritech")) {
+            if (!registry.index().contains(id)) continue;
+            String path = MpmRegistry.LIB + id + ".mpm";
+            var library = registry.library(path, f -> values -> f.name());
+            test.assertTrue(((LoomScript.Native)library.get("energy")).call(List.of()).equals("energy")
+                    && registry.manage(null, "info " + id).contains("16 CU · root")
+                    && registry.manage(null, "import " + id).contains(path), "MPM compatibility library " + id);
+        }
         LoomLogin.set(machine, player, UUID.randomUUID().toString());
         var shell = new FactoryLoomShellMenu(FactoryLoomShellMenu.TYPE, 1, player.getInventory(), machine.router());
         test.assertTrue(shell.mpmTools.contains("dfs.write") && shell.mpmLibraries.contains("/os/lib/mpm/git.mpm"),

@@ -49,7 +49,7 @@ Standalone batch limits are **2** for Basic, **4** for Certus and **8** for Flui
 
 <ifn:WithMod id="ae2lt">
 
-The [Overload Matrix](overload_matrix.md) has 36 logical faces and runs up to 16 copies of a recipe. The Pigmee assembler has one logical face and runs up to 64 copies.
+The [Overload Matrix](overload_matrix.md) has 36 logical faces and draws lightning for each step and final assembly. A collapse module increases its base capacity from 16 to 320. The Pigmee assembler has one logical face and runs up to 64 copies.
 
 </ifn:WithMod>
 
@@ -59,7 +59,7 @@ Each unit of a [Universal Sequence Assembler](universal_assembler.md) adds one l
 
 </ifn:WithMod>
 
-A [Sequence Assembly Workshop](workshops.md) adds up to four copies to these batch limits and can double the speed of each step. The total limit is 64 copies per batch.
+A [Sequence Assembly Workshop](workshops.md) adds up to four copies to these batch limits and can double the speed of each step. Standard assemblers cap at 64. The collapse multiplier applies after the workshop bonus. Lightning stations require their own workshop.
 
 In automatic mode, the first input sets the number of complete recipes, up to the machine's limit. A partial first input starts one copy and can be topped up. Extra items beyond a complete multiple or the batch limit stay with the sender. For hoppers, unstackable first inputs or an exact batch size, click the parallelism button while idle. Shift-click cycles backward. You can supply a step in installments. A batch keeps its starting multiplier.
 

@@ -5,6 +5,9 @@ import com.covalent.ifn.registry.IfnBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -19,6 +22,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockSetType;
 import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -57,6 +61,37 @@ public final class WorkshopDoor extends DoorBlock implements EntityBlock {
         return result;
     }
 
+    @Override protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
+        if (!(level instanceof ServerLevel server) || !(entity instanceof Player player) || player.isSpectator()
+                || !player.isAlive() || !state.getValue(OPEN) || state.getValue(POWERED)) return;
+        var base = state.getValue(HALF) == DoubleBlockHalf.LOWER ? pos : pos.below();
+        if (level.getBlockEntity(base) instanceof DoorMotion motion && motion.passage(server)) {
+            var other = partner(level, base, level.getBlockState(base));
+            if (other != null && level.getBlockState(other).getValue(OPEN)
+                    && level.getBlockEntity(other) instanceof DoorMotion leaf) leaf.passage(server);
+        }
+    }
+
+    private static boolean occupied(Level level, BlockPos base, BlockPos other) {
+        var opening = new AABB(base).expandTowards(0, 1, 0);
+        if (other != null) opening = opening.minmax(new AABB(other).expandTowards(0, 1, 0));
+        return !level.getEntitiesOfClass(Player.class, opening.inflate(0.05, 0, 0.05),
+                p -> p.isAlive() && !p.isSpectator()).isEmpty();
+    }
+
+    @Override protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (state.getValue(HALF) != DoubleBlockHalf.LOWER || !state.getValue(OPEN) || state.getValue(POWERED)
+                || !(level.getBlockEntity(pos) instanceof DoorMotion motion) || !motion.readyToClose(level)) return;
+        var other = partner(level, pos, state);
+        if (other != null && level.getBlockState(other).getValue(POWERED)) return;
+        if (occupied(level, pos, other)) {
+            level.scheduleTick(pos, this, 4);
+            return;
+        }
+        setOpen(null, level, state, pos, false);
+        if (other != null) level.setBlock(other, level.getBlockState(other).setValue(OPEN, false), 10);
+    }
+
     @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         syncPower(level, pos);
@@ -74,9 +109,15 @@ public final class WorkshopDoor extends DoorBlock implements EntityBlock {
         boolean signal = level.hasNeighborSignal(base) || level.hasNeighborSignal(base.above())
                 || other != null && (level.hasNeighborSignal(other) || level.hasNeighborSignal(other.above()));
         if (signal == lower.getValue(POWERED) && (other == null || signal == level.getBlockState(other).getValue(POWERED))) return;
-        setOpen(null, level, lower, base, signal);
-        level.setBlock(base, lower.setValue(POWERED, signal).setValue(OPEN, signal), UPDATE_CLIENTS);
-        if (other != null) level.setBlock(other, level.getBlockState(other).setValue(POWERED, signal).setValue(OPEN, signal), UPDATE_CLIENTS);
+        boolean hold = !signal && lower.getValue(OPEN) && occupied(level, base, other);
+        boolean open = signal || hold;
+        setOpen(null, level, lower, base, open);
+        level.setBlock(base, lower.setValue(POWERED, signal).setValue(OPEN, open), UPDATE_CLIENTS);
+        if (other != null) level.setBlock(other, level.getBlockState(other).setValue(POWERED, signal).setValue(OPEN, open), UPDATE_CLIENTS);
+        if (hold && level instanceof ServerLevel server) {
+            if (level.getBlockEntity(base) instanceof DoorMotion motion) motion.passage(server);
+            if (other != null && level.getBlockEntity(other) instanceof DoorMotion leaf) leaf.passage(server);
+        }
     }
 
     private static final VoxelShape[] FOLDED = {

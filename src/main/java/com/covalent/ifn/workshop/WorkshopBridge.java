@@ -31,7 +31,7 @@ public final class WorkshopBridge {
     private List<IPatternDetails> visible = List.of();
     private record Destination(UUID factory, UUID anchor, BlockPos pos, String dimension) {}
     private static final int QUEUE_LIMIT = 64;
-    private final Map<Destination,Map<AEItemKey,Long>> deliveries = new LinkedHashMap<>();
+    private final Map<Destination,Map<AEKey,Long>> deliveries = new LinkedHashMap<>();
     private final WorkshopSimulation simulation;
     private boolean active;
     private Set<AEItemKey> definitions = Set.of();
@@ -59,7 +59,7 @@ public final class WorkshopBridge {
             if (c.kind() == Kind.CRAFTING && c.assembly().assemblers() == 0) continue;
             var slots = c.getInternalInventory();
             int n = 0;
-            for (int i = c.kind() == Kind.PROCESSING ? 1 : 0; i < slots.size(); i++) {
+            for (int i = c.kind().processing() ? 1 : 0; i < slots.size(); i++) {
                 var decoded = WorkshopRecipe.decode(c, slots.getStackInSlot(i));
                 if (decoded == null || decoded.getOutputs().isEmpty()) continue;
                 all.add(decoded);
@@ -96,7 +96,7 @@ public final class WorkshopBridge {
         return null;
     }
 
-    public record Batch(long count, Map<AEItemKey, Long> products, Map<AEItemKey, Long> returns) {}
+    public record Batch(long count, Map<AEKey, Long> products, Map<AEItemKey, Long> returns) {}
     public Batch run(appeng.me.cluster.implementations.CraftingCPUCluster cluster, IPatternDetails pattern, long requested, ListCraftingInventory inventory,
                      ListCraftingInventory waiting, IEnergyService energy) {
         return run(cluster,pattern,requested,inventory,waiting,energy,() -> true);
@@ -123,11 +123,11 @@ public final class WorkshopBridge {
         for (var room : layout.rooms()) {
             if (!(room.type().controller() instanceof WorkshopBlock) || room.type().id().equals(com.covalent.ifn.api.workshop.WorkshopRegistry.NETWORK) || !room.loaded(level)) continue;
             if (!(level.getBlockEntity(room.controllers().getFirst()) instanceof WorkshopController c) || c.panel() != host.panel()) continue;
-            if (c.kind() == Kind.PROCESSING ? !(pattern instanceof AEProcessingPattern)
+            if (c.kind().processing() ? !(pattern instanceof AEProcessingPattern)
                     : !(pattern instanceof IMolecularAssemblerSupportedPattern)) continue;
             var slots = c.getInternalInventory();
             if (pending != null && pending.source.controller() != c) continue;
-            int slot = c.kind() == Kind.PROCESSING ? 1 : 0;
+            int slot = c.kind().processing() ? 1 : 0;
             while (slot < slots.size() && !pattern.getDefinition().equals(AEItemKey.of(slots.getStackInSlot(slot)))) slot++;
             if (slot == slots.size()) continue;
             if (pending != null) slot = pending.source.slot();
@@ -151,7 +151,8 @@ public final class WorkshopBridge {
                 if (offer == null) continue;
                 recipe = WorkshopRecipe.prepare(current,offer,level);
                 if (recipe == null) continue;
-                if (simulated && recipe.inputs().keySet().stream().anyMatch(k -> !(k instanceof AEItemKey))) continue;
+                if (simulated && c.kind() != Kind.PETROCHEMICAL
+                        && recipe.inputs().keySet().stream().anyMatch(k -> !(k instanceof AEItemKey))) continue;
                 power = CraftingCpuHelper.calculatePatternPower(offer);
             } catch (RuntimeException invalid) { continue; }
             if (!Double.isFinite(power) || power <= 0) continue;
@@ -293,10 +294,11 @@ public final class WorkshopBridge {
             var tag = (CompoundTag)raw;
             if (!tag.hasUUID("factory") || !tag.hasUUID("anchor")) continue;
             var dest = new Destination(tag.getUUID("factory"),tag.getUUID("anchor"),BlockPos.of(tag.getLong("pos")),tag.getString("level"));
-            var buffer = new LinkedHashMap<AEItemKey,Long>();
+            var buffer = new LinkedHashMap<AEKey,Long>();
             for (var item : tag.getList("outputs",Tag.TAG_COMPOUND)) {
                 var s=GenericStack.readTag(registry,(CompoundTag)item);
-                if (s != null && s.what() instanceof AEItemKey key && s.amount()>0) buffer.put(key,s.amount());
+                if (s != null && (s.what() instanceof AEItemKey || s.what() instanceof AEFluidKey) && s.amount()>0)
+                    buffer.put(s.what(),s.amount());
             }
             if (!buffer.isEmpty()) deliveries.put(dest,buffer);
         }

@@ -10,10 +10,14 @@ RESOURCES = Path(__file__).resolve().parents[1] / "src/main/resources"
 ASSETS = RESOURCES / "assets/ifn"
 RECIPES = RESOURCES / "data/ifn/recipe"
 OPTIONAL = {
+    "ifn:pandora_controller": "oritech",
+    "ifn:petrochemical_controller": "immersiveengineering",
     "ifn:lightning_channel_card": "ae2lt",
+    "ifn:lightning_processing_controller": "ae2lt",
     "ifn:overload_root": "ae2lt",
     "ifn:overload_terminal": "ae2lt",
     "ifn:wireless_router_overload": "ae2lt",
+    "ifn:sequence_lightning": "ae2lt",
     "ifn:sequence_overload": "ae2lt",
     "ifn:sequence_frame": "ae2lt",
     "ifn:sequence_supply": "ae2lt",
@@ -105,6 +109,17 @@ def check_workshop():
     frames = animation.get("frames") or range(count)
     indices = {frame["index"] if isinstance(frame, dict) else frame for frame in frames}
     assert len(indices) > 1 and all(0 <= i < count for i in indices), rotor
+    name = "lightning_processing_controller"
+    panel = ASSETS / f"textures/block/{name}.png"
+    lit = {side for side, face, path in workshop_faces(name)
+           if path == panel and face.get("neoforge_data", {}).get("block_light", 0) > 0}
+    assert lit == {"north", "south", "east", "west"}, "Lightning controller faces"
+    width, height = png_size(panel)
+    assert width > 0 and height > width and height % width == 0, panel
+    assert json.loads(panel.with_suffix(".png.mcmeta").read_text("utf8"))["animation"]["frametime"] > 0, panel
+    for folder in ("loot_table/blocks", "recipe", "advancement/recipes/production"):
+        data = json.loads((RESOURCES / f"data/ifn/{folder}/{name}.json").read_text("utf8"))
+        assert data["neoforge:conditions"] == [{"type": "neoforge:mod_loaded", "modid": "ae2lt"}], folder
     print(f"Workshop: {len(walls)} distinct walls, {len(lamps)} emissive ceiling lights, {len(indices)} fan frames")
 
 
@@ -175,6 +190,27 @@ def check_overload_matrix():
     print("Overload matrix: 27 parts, 6 complete faces, 4 placement directions")
 
 
+def check_guides():
+    locales = [json.loads((ASSETS / f"lang/{lang}.json").read_text("utf8")) for lang in ("en_us", "zh_cn")]
+    assert locales[0].keys() == locales[1].keys(), locales[0].keys() ^ locales[1].keys()
+    roots = [ASSETS / "ae2guide"]
+    for mod in sorted(set(OPTIONAL.values())):
+        pack = RESOURCES / "resourcepacks" / f"guide_{mod}"
+        assert json.loads((pack / "pack.mcmeta").read_text("utf8"))["pack"]["pack_format"] > 0, pack
+        roots.append(pack / "assets/ifn/ae2guide")
+    for root in roots:
+        pages = list(root.rglob("*.md"))
+        assert pages, root
+        for page in pages:
+            text = page.read_text("utf8")
+            opened = False
+            for tag in re.findall(r"</?ifn:CodeBlock[^>]*>", text):
+                assert opened == tag.startswith("</"), (page, tag)
+                opened = not opened
+            assert not opened, page
+    print(f"Checked {len(roots)} guide roots and {len(locales[0])} bilingual keys")
+
+
 def check(mods):
     expected = set()
     guide_roots = [RESOURCES / "assets/ifn/ae2guide"]
@@ -195,6 +231,10 @@ def check(mods):
         if recipe["type"] == "ifn:sequence":
             tier = recipe["tier"]
             assert tier not in ("universal", "overload") or (tier == "overload" and recipe["output"]["item"] == "ifn:overload_root" and "ae2lt" in required), f"Pack-owned machine recipe: {path}"
+            if tier == "lightning":
+                assert "ae2lt" in required and recipe["output"]["item"].startswith("ae2lt:"), path
+                assert recipe["output"]["face"] in range(1, 37), path
+                assert all(s["face"] in range(1,37) and s.get("count",1) in range(1,65) for s in recipe["steps"]), path
             steps = recipe["steps"]
             inputs = [f"ifn:sequence_{tier}"] + [s["item"] for s in steps]
             output = recipe["output"]["item"]
@@ -206,6 +246,9 @@ def check(mods):
                 assert tier == "fluix" and len(steps) == 128, path
                 assert {LABELS.get(s["face"], s["face"]) for s in steps} == set(range(1, 7)), path
             sequences.setdefault(tier, []).append((path.name, steps))
+            if tier == "lightning":
+                sequences.setdefault("overload", []).append((path.name, steps))
+                routes.append((["ifn:sequence_overload", *inputs[1:]], output))
         else:
             if recipe["type"] == "minecraft:stonecutting":
                 ingredients = [recipe["ingredient"]]
@@ -248,7 +291,10 @@ def check(mods):
 
 
 if __name__ == "__main__":
+    check_guides()
     check_workshop()
     check_overload_matrix()
-    for installed in (set(), {"mekanism"}, {"ae2lt"}, {"mekanism", "ae2lt"}):
-        check(installed)
+    mods = sorted(set(OPTIONAL.values()))
+    for n in range(len(mods) + 1):
+        for installed in combinations(mods, n):
+            check(set(installed))

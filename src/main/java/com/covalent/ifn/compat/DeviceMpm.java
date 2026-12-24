@@ -76,7 +76,11 @@ public final class DeviceMpm {
         }
 
         MpmPackage.Function query(String name, int arity, Probe probe) {
-            return new MpmPackage.Function(name, "mpm.ifn." + id + "." + name, arity, 4, false, true,
+            return function(name, arity, false, probe);
+        }
+
+        MpmPackage.Function function(String name, int arity, boolean write, Probe probe) {
+            return new MpmPackage.Function(name, "mpm.ifn." + id + "." + name, arity, write ? 16 : 4, write, true,
                     (context, args) -> {
                         var tile = context.device(args.getFirst());
                         if (!blocks.contains(blockId(tile))) throw new IOException("E_MPM_DEVICE " + id);

@@ -13,7 +13,7 @@ item_ids:
 
 # Overload Sequence Assembly Matrix
 
-The matrix offers **36 logical faces**. Scripts select these by number, independently of which casing faces east. The matrix can assemble an [overloaded wireless root](../network/overload.md). This consumes the entire matrix. Modpacks can supply additional recipes.
+The matrix offers **36 logical faces**. Scripts select these by number, independently of which casing faces east. The matrix can assemble an [overloaded wireless root](../network/overload.md). Only the root recipe consumes the matrix. The installed collapse module drops with the product. Modpacks can supply additional recipes.
 
 With AE2 Lightning Tech (`ae2lt`) installed, gather **14 Overload Assembly Blocks, 12 Overload Supply Units and 1 Overload Assembly Core** for a **3×3×3** matrix. Drag each model to rotate it.
 
@@ -66,7 +66,13 @@ Fit every block inside the [factory floor's work area](floor.md). Touch a connec
 
 The matrix exposes **36 fixed logical faces** to scripts. Import `"std/sequence" as sq`, bind the matrix and call `sq.faces(machine)`. Follow the modpack recipe with `sq.put`, then collect the result from the specified face with `sq.take`. Hoppers and item pipes cannot access these faces.
 
-A matrix runs up to 16 copies of one recipe together. The first step sets the batch size. Scale the remaining steps by the same factor and pass the batch quantities to `sq.put` and `sq.take`. See [assembly batches](sequence.md) and the [sequence library](../loom/libraries.md).
+## Lightning drive
+
+Put a lightning cell in an ME drive on the same grid as the matrix. Inside a factory, connect both to the same internal cable grid. Keep the AE grid online. Each complete feed draws **one high-voltage bolt** and final assembly draws **three more**. The panel shows the outstanding charge during a shortage. The next feed can start while the arcs are still visible.
+
+One charge covers a whole parallel batch. While idle, insert one Lightning Collapse Matrix on the right to use the same quantities of **extreme-high-voltage lightning** and multiply capacity by 20. Base capacity increases from 16 to 320. With four additional lanes from a sequence workshop, the cap reaches 400. The first feed sets the batch size. Collect all products before switching voltage. Shift-click the batch button from automatic mode to select the maximum.
+
+The [lightning workshop](lightning_processing.md) shares four recipes with the matrix. Only the matrix can make the overloaded root.
 
 ## Structure component recipes
 

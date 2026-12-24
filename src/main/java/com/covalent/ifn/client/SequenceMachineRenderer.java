@@ -55,7 +55,7 @@ public final class SequenceMachineRenderer implements BlockEntityRenderer<Sequen
         float progress = core.motionProgress(partial);
         if (progress < 0) return;
         boolean press = core.assemblyMotion();
-        if (machine.kind().matrix()) {
+        if (machine.kind().matrix() || machine.kind().lightning()) {
             discharge(machine, core, progress, press, pose, buffers, overlay);
             return;
         }
@@ -89,8 +89,8 @@ public final class SequenceMachineRenderer implements BlockEntityRenderer<Sequen
     private static void discharge(SequenceMachine part, SequenceMachine core, float progress, boolean press,
                                   PoseStack pose, MultiBufferSource buffers, int overlay) {
         var level = part.getLevel();
-        if (level == null || part == core) return;
-        int cycles = press ? 5 : 1;
+        if (level == null || part == core && part.kind().matrix()) return;
+        int cycles = press ? 2 : 1;
         int frame = (press ? 16 : 0) + (int) (progress * cycles * 16) % 16;
         var pos = part.getBlockPos();
         var center = core.getBlockPos();
@@ -106,7 +106,7 @@ public final class SequenceMachineRenderer implements BlockEntityRenderer<Sequen
             int y = vertical ? dz * side.getStepY() : -dy;
             float u = (3 * (frame % 4) + 1 + x) / 12f;
             float v = (3 * (frame / 4) + 1 + y) / 24f;
-            float z = x == 0 && y == 0 ? 6.80f : 8.03f;
+            float z = part != core && x == 0 && y == 0 ? 6.80f : 8.03f;
             pose.pushPose();
             pose.translate(.5, .5, .5);
             pose.mulPose(vertical ? Axis.XP.rotationDegrees(-90 * side.getStepY())

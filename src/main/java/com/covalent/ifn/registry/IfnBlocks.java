@@ -104,6 +104,7 @@ public final class IfnBlocks {
     public static final Supplier<Block> SHIELDED_DOOR = BLOCKS.register("shielded_door", com.covalent.ifn.workshop.WorkshopDoor::new);
     public static final Supplier<Block> GLASS_DOOR = BLOCKS.register("glass_door", com.covalent.ifn.workshop.WorkshopDoor::new);
     public static final Supplier<Block> SEALED_DOOR = BLOCKS.register("sealed_door", com.covalent.ifn.workshop.WorkshopDoor::new);
+    public static final boolean LIGHTNING = net.neoforged.fml.ModList.get().isLoaded("ae2lt");
     public static final Supplier<Block> NETWORK_ROOM_CONTROLLER = BLOCKS.register("network_room_controller",
             () -> new com.covalent.ifn.workshop.WorkshopBlock(com.covalent.ifn.workshop.WorkshopBlock.Kind.NETWORK));
     public static final Supplier<Block> CRAFTING_WORKSHOP_CONTROLLER = BLOCKS.register("crafting_workshop_controller",
@@ -112,11 +113,20 @@ public final class IfnBlocks {
             () -> new com.covalent.ifn.workshop.WorkshopBlock(com.covalent.ifn.workshop.WorkshopBlock.Kind.SIMULATION));
     public static final Supplier<Block> SIMULATED_PROCESSING_CONTROLLER = BLOCKS.register("simulated_processing_controller",
             () -> new com.covalent.ifn.workshop.WorkshopBlock(com.covalent.ifn.workshop.WorkshopBlock.Kind.PROCESSING));
-    public static final java.util.List<Supplier<Block>> WORKSHOPS = java.util.List.of(
+    public static final Supplier<Block> LIGHTNING_PROCESSING_CONTROLLER = LIGHTNING ? BLOCKS.register("lightning_processing_controller",
+            () -> new com.covalent.ifn.workshop.WorkshopBlock(com.covalent.ifn.workshop.WorkshopBlock.Kind.LIGHTNING)) : null;
+    public static final Supplier<Block> PETROCHEMICAL_CONTROLLER = net.neoforged.fml.ModList.get().isLoaded("immersiveengineering")
+            ? BLOCKS.register("petrochemical_controller", () -> new com.covalent.ifn.workshop.WorkshopBlock(
+                    com.covalent.ifn.workshop.WorkshopBlock.Kind.PETROCHEMICAL)) : null;
+    public static final Supplier<Block> PANDORA_CONTROLLER = net.neoforged.fml.ModList.get().isLoaded("oritech")
+            ? BLOCKS.register("pandora_controller", () -> new com.covalent.ifn.workshop.WorkshopBlock(
+                    com.covalent.ifn.workshop.WorkshopBlock.Kind.PANDORA)) : null;
+    public static final java.util.List<Supplier<Block>> WORKSHOPS = java.util.stream.Stream.of(
             NETWORK_ROOM_CONTROLLER,
             CRAFTING_WORKSHOP_CONTROLLER,
             SIMULATED_CRAFTING_CONTROLLER,
-            SIMULATED_PROCESSING_CONTROLLER);
+            SIMULATED_PROCESSING_CONTROLLER,
+            PETROCHEMICAL_CONTROLLER, PANDORA_CONTROLLER, LIGHTNING_PROCESSING_CONTROLLER).filter(java.util.Objects::nonNull).toList();
     public static final Supplier<Block> FACTORY_CABLE = factoryCable("factory_cable");
     public static final Supplier<Block> FACTORY_CABLE_ORANGE = factoryCable("factory_cable_orange");
     public static final Supplier<Block> FACTORY_CABLE_MAGENTA = factoryCable("factory_cable_magenta");
@@ -163,7 +173,6 @@ public final class IfnBlocks {
     public static final Supplier<Block> NETWORK_ROUTER_MAX = BLOCKS.register("network_router_max",
             () -> new NetworkRouterBlock(128));
 
-    public static final boolean LIGHTNING = net.neoforged.fml.ModList.get().isLoaded("ae2lt");
     public static final java.util.Map<String,Supplier<Block>> WIRELESS_ROUTERS = new java.util.LinkedHashMap<>();
     static {
         wireless("l3", 8);
@@ -226,7 +235,8 @@ public final class IfnBlocks {
     public static final java.util.Map<com.covalent.ifn.sequence.SequenceBlock.Kind,Supplier<Block>> SEQUENCE=new java.util.EnumMap<>(com.covalent.ifn.sequence.SequenceBlock.Kind.class);
     static {
         for(var k:com.covalent.ifn.sequence.SequenceBlock.Kind.values()) {
-            if((k.matrix() || k==com.covalent.ifn.sequence.SequenceBlock.Kind.PIGMEE) && !net.neoforged.fml.ModList.get().isLoaded("ae2lt"))continue;
+            if (!LIGHTNING && (k.matrix() || k == com.covalent.ifn.sequence.SequenceBlock.Kind.PIGMEE
+                    || k == com.covalent.ifn.sequence.SequenceBlock.Kind.LIGHTNING)) continue;
             if(k==com.covalent.ifn.sequence.SequenceBlock.Kind.UNIVERSAL && !net.neoforged.fml.ModList.get().isLoaded("mekanism"))continue;
             SEQUENCE.put(k,BLOCKS.register("sequence_"+k.name().toLowerCase(java.util.Locale.ROOT),() -> k.logical()
                     ? new com.covalent.ifn.sequence.SequenceStructureBlock(k)

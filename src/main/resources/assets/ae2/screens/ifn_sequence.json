@@ -14,15 +14,18 @@
         "top": 6
       }
     },
+    "voltage": { "position": { "top": 22, "left": 8 } },
+    "charges": { "position": { "top": 38, "left": 8 } },
+    "estimate": { "position": { "top": 54, "left": 8 } },
     "state": {
       "position": {
         "left": 8,
-        "top": 74
+        "top": 69
       }
     },
     "progress": {
       "position": {
-        "top": 89,
+        "top": 85,
         "left": 103
       }
     }

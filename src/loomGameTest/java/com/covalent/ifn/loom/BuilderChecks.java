@@ -32,6 +32,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -127,7 +128,7 @@ final class BuilderChecks {
             needed.merge(RACK.get().asItem(), -1, Integer::sum);
             needed.forEach((item, count) -> stockAlpha(test, manual, item, count));
         });
-        test.runAtTickTime(370, () -> {
+        test.runAtTickTime(410, () -> {
             checkFinished(test, host, manual, network);
             test.assertTrue(level.getBlockEntity(rack.pos()) == original, "Already-installed rack was replaced");
             for (var item : materials(network).keySet()) test.assertTrue(manual.stock(item) == 0, "Unused alpha input " + item);
@@ -160,16 +161,19 @@ final class BuilderChecks {
                     "Stock assembly input " + item));
         });
         var wall = assembly.steps().stream().filter(s -> s.state().is(SHIELDED_WALL.get())).findFirst().orElseThrow();
-        test.runAtTickTime(520, () -> {
+        test.runAtTickTime(590, () -> {
             test.assertTrue(automatic.running() && automatic.progress() > assembly.steps().indexOf(wall)
                     && automatic.progress() < automatic.total(), "Construction should span multiple ticks " + describe(automatic));
             test.assertTrue(level.getBlockState(wall.pos()).is(SHIELDED_WALL.get()), "Early assembly wall missing");
+            int current = automatic.progress();
+            test.runAfterDelay(10, () -> test.assertTrue(automatic.progress() - current == 20,
+                    "Assembly builder should advance by two steps per tick " + describe(automatic)));
             level.removeBlock(wall.pos(), false);
             var storage = host.mainGrid().getStorageService().getInventory();
             test.assertTrue(storage.insert(AEItemKey.of(SHIELDED_WALL.get().asItem()), 1, Actionable.MODULATE,
                     IActionSource.ofMachine(host.router())) == 1, "Stock one spare wall");
         });
-        test.runAtTickTime(610, () -> {
+        test.runAtTickTime(900, () -> {
             test.assertTrue(!automatic.running() && automatic.status().equals("incomplete")
                     && automatic.progress() == assembly.steps().indexOf(wall) && level.isEmptyBlock(wall.pos()),
                     "Final check must stop at the gap " + describe(automatic));
@@ -178,7 +182,7 @@ final class BuilderChecks {
                     IActionSource.ofMachine(host.router())) == 1, "Verification used the spare block");
             automatic.interact(player, false);
         });
-        test.runAtTickTime(750, () -> {
+        test.runAtTickTime(1260, () -> {
             checkFinished(test, host, automatic, assembly);
             test.assertTrue(automatic.stock(tile) == 5 && automatic.stock(FACTORY_FLOOR.get().asItem()) == 0,
                     "Automatic construction mixed ME and alpha inventories");
@@ -301,7 +305,7 @@ final class BuilderChecks {
         var processing = WorkshopPlan.create("process", process.getBlockPos(), Direction.NORTH);
         var inputs = materials(crafting);
         materials(processing).forEach((item, count) -> inputs.merge(item, count, Integer::sum));
-        test.runAtTickTime(880, () -> {
+        test.runAtTickTime(1390, () -> {
             test.assertTrue(!address(test, host, craft).equals(address(test, host, process)), "Duplicate hall unit leases");
             var storage = host.mainGrid().getStorageService().getInventory();
             inputs.forEach((item, count) -> test.assertTrue(storage.insert(AEItemKey.of(item), count,
@@ -309,7 +313,7 @@ final class BuilderChecks {
             startHall(test, player, craft, crafting);
             startHall(test, player, process, processing);
         });
-        test.runAtTickTime(1200, () -> {
+        test.runAtTickTime(1750, () -> {
             LoomGameFactory.supplyPower(host);
             for (var unit : List.of(craft, process)) test.assertTrue(unit.running() && unit.progress() > 0
                     && unit.progress() < unit.total(), "Expected concurrent work " + describe(unit));
@@ -320,15 +324,18 @@ final class BuilderChecks {
             test.runAfterDelay(40, () -> {
                 test.assertTrue(craft.running() && craft.status().equals("offline") && craft.progress() == paused,
                         "Disconnected unit must suspend " + describe(craft));
-                test.assertTrue(process.progress() > active, "Second unit stopped " + describe(process));
+                test.assertTrue(process.progress() - active == 160,
+                        "Processing builder should advance by four steps per tick " + describe(process));
                 level.setBlockAndUpdate(cable, FACTORY_CABLE.get().defaultBlockState());
                 host.panel().invalidateBus();
             });
             test.runAfterDelay(160, () -> test.assertTrue(craft.online(host) && craft.progress() > paused,
                     "Reconnected unit did not resume " + describe(craft)));
         });
-        test.runAtTickTime(2100, () -> LoomGameFactory.supplyPower(host));
-        test.runAtTickTime(3000, () -> {
+        test.runAtTickTime(2750, () -> LoomGameFactory.supplyPower(host));
+        test.runAtTickTime(3750, () -> LoomGameFactory.supplyPower(host));
+        test.runAtTickTime(4550, () -> LoomGameFactory.supplyPower(host));
+        test.runAtTickTime(4870, () -> {
             checkFinished(test, host, craft, crafting);
             checkFinished(test, host, process, processing);
             for (var plan : List.of(crafting, processing)) {
@@ -361,7 +368,7 @@ final class BuilderChecks {
                             "Hall display " + port + " " + hub.granted() + "/" + hub.factoryChannels()
                                     + " online=" + hub.online() + " powered=" + hub.getMainNode().isPowered() + " " + member);
                 }
-                System.out.println("IFN_BUILDER_OK plans=4 facings=4 network=alpha assembly=ME craft=ME process=ME"
+                System.out.println("IFN_BUILDER_OK plans=" + WorkshopPlan.names().size() + " facings=4 network=alpha assembly=ME craft=ME process=ME"
                         + " concurrent=2 resume=ok permissions=ok IP=ok channels=1 shell=ok refund=ok verify=ok"
                         + " LS=alpha physicalPorts=0 hopper=blocked displays=2x197/197 recovered=" + recovered);
                 test.succeed();
@@ -490,7 +497,12 @@ final class BuilderChecks {
                         && step.state().getValue(DOWN) == (y > unit.getY()), "Column joints");
             }
             var items = materials(plan);
-            test.assertTrue(items.equals(WorkshopPlan.materials(name)), "Incorrect material list " + name + " " + front);
+            test.assertTrue(!items.containsKey(Items.AIR) && items.getOrDefault(WorkshopPlan.controller(name).asItem(), 0) == 1
+                    && items.equals(WorkshopPlan.materials(name)), "Incorrect material list " + name + " " + front);
+            if (front == Direction.NORTH)
+                System.out.println("IFN_BUILDER_PLAN " + name + " steps=" + plan.steps().size() + " materials=" + items.size());
+            if (name.equals("petrochemical") || name.equals("pandora"))
+                inspectIndustrial(test, plan, unit, front, occupied, items);
             test.assertTrue(items.get(WORKSHOP_FLOOR.get().asItem()) == plan.width() * plan.depth()
                     && occupied.contains(unit.relative(front.getOpposite())) && !occupied.contains(unit)
                     && plan.maxCorner().getY() - plan.minCorner().getY() + 1 == plan.height(), "Blueprint bounds " + name);
@@ -498,6 +510,33 @@ final class BuilderChecks {
                     && items.get(DISPLAY_PANEL.get().asItem()) == 98 && items.get(DISPLAY_HUB.get().asItem()) == 1
                     && items.get(PROJECTOR_FRAME.get().asItem()) == 8 && items.get(PROJECTOR.get().asItem()) == 1,
                     "Hall equipment " + name);
+        }
+    }
+
+    private static void inspectIndustrial(GameTestHelper test, WorkshopPlan plan, BlockPos unit, Direction front,
+                                          HashSet<BlockPos> occupied, Map<Item, Integer> items) {
+        boolean petro = plan.name().equals("petrochemical");
+        var door = petro ? SEALED_DOOR.get() : SHIELDED_DOOR.get();
+        test.assertTrue(plan.width() == (petro ? 24 : 26) && plan.depth() == (petro ? 32 : 26) && plan.height() == 16
+                && items.getOrDefault(door.asItem(), 0) == 2 && items.getOrDefault(GLASS_DOOR.get().asItem(), 0) == 2
+                && plan.steps().stream().filter(step -> step.pos().getY() == plan.maxCorner().getY()).count()
+                == plan.width() * plan.depth(), "Industrial shell " + plan.name());
+        var entry = unit.relative(front.getOpposite(), 3);
+        for (int i=0; i<plan.width()/2-3; i++) {
+            var pos = entry.relative(front.getClockWise(), i);
+            test.assertTrue(!occupied.contains(pos) && !occupied.contains(pos.above()), "Blocked control passage " + pos);
+        }
+        if (petro) {
+            test.assertTrue(items.containsKey(Blocks.OCHRE_FROGLIGHT.asItem()) && items.containsKey(Blocks.CYAN_STAINED_GLASS.asItem())
+                    && items.containsKey(Blocks.WAXED_COPPER_GRATE.asItem()), "Missing refinery equipment");
+        } else {
+            test.assertTrue(items.getOrDefault(WORKSHOP_RAY_LIGHT.get().asItem(), 0) == 8, "Missing field emitters");
+            for (var step : plan.steps()) if (step.state().is(WORKSHOP_RAY_LIGHT.get())) {
+                var base = step.pos().atY(unit.getY());
+                test.assertTrue(plan.steps().stream().anyMatch(s -> s.pos().equals(base) && s.state().is(Blocks.AMETHYST_BLOCK)),
+                        "Missing beam collector " + base);
+                for (int h=1; h<14; h++) test.assertTrue(!occupied.contains(base.above(h)), "Obstructed emitter " + base);
+            }
         }
     }
 }

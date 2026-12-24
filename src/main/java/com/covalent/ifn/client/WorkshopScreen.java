@@ -19,6 +19,14 @@ public final class WorkshopScreen extends AEBaseScreen<WorkshopMenu> {
     private int editRevision = -1, rowPage;
     private String table = "";
     private String[] rows = {};
+    private static String slotTitle(Kind kind) {
+        return switch (kind) {
+            case PETROCHEMICAL -> "pump";
+            case PANDORA -> "core";
+            case PROCESSING -> "machine";
+            default -> "slots";
+        };
+    }
     public WorkshopScreen(WorkshopMenu menu, Inventory inv, Component title, ScreenStyle style) {
         super(menu, inv, title, style);
     }
@@ -124,7 +132,7 @@ public final class WorkshopScreen extends AEBaseScreen<WorkshopMenu> {
         g.fill(x+9,y+42,x+172,y+66,0xFF2A3441);
         if (rows.length == 0) {
             boolean setup = menu.status.equals("empty") || menu.status.equals("recipe");
-            String label = menu.host.kind() == Kind.PROCESSING ? "machine" : "slots";
+            String label = slotTitle(menu.host.kind());
             text(g,x+12,y+44,tr(setup ? label : "operator"),155,0xFF92D8FF);
             text(g,x+12,y+56,setup ? tr("select") : Component.literal(menu.operator),155,0xFFECEFF1);
         }
@@ -189,10 +197,29 @@ public final class WorkshopScreen extends AEBaseScreen<WorkshopMenu> {
         var kind = menu.host.kind();
         boolean network = kind == Kind.NETWORK;
         int gray = 0xFF454556, accent = 0xFF265980;
+        text(g,x+44,y+120,Component.translatable("container.inventory"),158,gray);
         text(g,x+182,y+6,tr(!menu.formed ? "invalid" : menu.powered ? "online" : "unpowered"),60,
                 menu.formed && menu.powered ? 0xFF1D6859 : 0xFF9B391D);
+        if (kind == Kind.LIGHTNING) {
+            if (!menu.formed) {
+                text(g,x+12,y+26,tr("hint4"),226,accent);
+                text(g,x+12,y+44,tr("arc_shell"),226,gray);
+                text(g,x+12,y+61,tr("arc_roof"),226,gray);
+                text(g,x+12,y+78,tr("arc_station"),226,gray);
+                text(g,x+12,y+95,tr("arc_range"),226,gray);
+            } else {
+                g.fill(x+9,y+22,x+239,y+55,0xFF29253A);
+                text(g,x+14,y+28,tr("arc_count",menu.devices),218,0xFFEBDEFF);
+                text(g,x+14,y+42,tr("arc_grid",menu.poweredStations, menu.devices),218,0xFF8CEBFF);
+                text(g,x+12,y+64,tr(menu.soundproof ? "arc_quiet" : "arc_open"),226,
+                        menu.soundproof ? 0xFF1D6859 : 0xFF9B391D);
+                text(g,x+12,y+80,tr("arc_jacket"),226,gray);
+                text(g,x+12,y+96,tr("arc_ports"),226,accent);
+            }
+            return;
+        }
         if (network) text(g,x+70,y+26,tr("cards",menu.cards),96,gray);
-        else if (!kind.simulated() || !menu.formed) text(g,x+178,y+26,tr(kind == Kind.PROCESSING ? "machine" : "slots"),64,accent);
+        else if (!kind.simulated() || !menu.formed) text(g,x+178,y+26,tr(slotTitle(kind)),64,accent);
         if (!menu.formed) {
             text(g,x+12,y+50,tr("hint"+kind.ordinal()),226,gray);
             text(g,x+12,y+66,tr("floor"),226,gray);
@@ -224,6 +251,5 @@ public final class WorkshopScreen extends AEBaseScreen<WorkshopMenu> {
             text(g,x+12,y+84,tr("machines",menu.sequenceMachines),228,gray);
             text(g,x+12,y+97,tr("boost",menu.parallelBonus,menu.speedBonus),228,accent);
         }
-        text(g,x+44,y+120,Component.translatable("container.inventory"),158,gray);
     }
 }

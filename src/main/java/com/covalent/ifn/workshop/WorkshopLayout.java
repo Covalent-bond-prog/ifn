@@ -61,16 +61,32 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
                 .placement(WorkshopType.Placement.FLOOR_OR_WALL).controllers(Integer.MAX_VALUE)
                 .devices(be -> be instanceof NetworkSwitchBlockEntity || be instanceof RackBlockEntity).build());
         event.register(WorkshopType.builder(CRAFTING,IfnBlocks.CRAFTING_WORKSHOP_CONTROLLER.get(),SOUNDPROOF,SHIELDED)
-                .devices(be -> be instanceof MolecularAssemblerBlockEntity || be instanceof com.covalent.ifn.sequence.SequenceMachine).build());
+                .devices(be -> be instanceof MolecularAssemblerBlockEntity
+                        || be instanceof com.covalent.ifn.sequence.SequenceMachine machine && !LightningHall.station(machine)).build());
         event.register(WorkshopType.builder(SIMULATION,IfnBlocks.SIMULATED_CRAFTING_CONTROLLER.get(),SHIELDED,REINFORCED)
                  .requires(NETWORK).maximum(96,96,30)
-                .devices(be -> be instanceof com.covalent.ifn.display.DisplayHub
-                        || be instanceof com.covalent.ifn.display.Projector).build());
+                .devices(WorkshopLayout::display).build());
         event.register(WorkshopType.builder(PROCESSING,IfnBlocks.SIMULATED_PROCESSING_CONTROLLER.get(),SHIELDED,SOUNDPROOF,REINFORCED)
                  .requires(NETWORK).maximum(96,96,30)
-                .devices(be -> be instanceof com.covalent.ifn.display.DisplayHub
-                        || be instanceof com.covalent.ifn.display.Projector).build());
+                .devices(WorkshopLayout::display).build());
+        if (IfnBlocks.LIGHTNING) event.register(LightningHall.type());
+        if (IfnBlocks.PETROCHEMICAL_CONTROLLER != null) {
+            event.register(WorkshopType.builder(PETROCHEMICAL, IfnBlocks.PETROCHEMICAL_CONTROLLER.get(), HEATPROOF, SEALED_PRESSURE)
+                    .requires(NETWORK).ceiling(HEATPROOF).minimum(20,20,14).maximum(28,28,14)
+                    .devices(WorkshopLayout::display)
+                    .validate((level, room) -> Math.min(room.width(), room.depth()) == 20
+                            && Math.max(room.width(), room.depth()) == 28).build());
+        }
+        if (IfnBlocks.PANDORA_CONTROLLER != null) {
+            event.register(WorkshopType.builder(PANDORA, IfnBlocks.PANDORA_CONTROLLER.get(), SHIELDED, REINFORCED)
+                    .requires(NETWORK).ceiling(SHIELDED).minimum(22,22,14).maximum(22,22,14)
+                    .devices(WorkshopLayout::display).build());
+        }
         WorkshopRegistry.initialize(event);
+    }
+
+    private static boolean display(BlockEntity be) {
+        return be instanceof com.covalent.ifn.display.DisplayHub || be instanceof com.covalent.ifn.display.Projector;
     }
 
     public static List<BlockEntity> entities(Level level, BlockPos floor, int side, int height) {
@@ -200,7 +216,7 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
                 || shell.z2+extra >= floor.getZ()+side ? null : shell;
     }
 
-    private static boolean matches(Level level, BlockPos pos, Wall required, Direction.Axis axis) {
+    static boolean matches(Level level, BlockPos pos, Wall required, Direction.Axis axis) {
         var state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof WorkshopDoor door)) return required.equals(wall(state.getBlock()));
         if (!door.accepts(required) || state.getValue(WorkshopDoor.FACING).getAxis() != axis) return false;

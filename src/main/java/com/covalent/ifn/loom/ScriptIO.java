@@ -80,6 +80,7 @@ final class ScriptIO {
         }
         int face = SequenceRecipes.face(side);
         if (face < 1 || face > s.faces()) throw new IOException("E_SEQUENCE_FACE");
+        if (op.equals("available")) return s.available(face);
         var port = new SeqPort(s, face);
         return transfer(m, op.equals("put") ? new Ends(me, port) : new Ends(port, me), item(id), count);
     }
@@ -87,6 +88,8 @@ final class ScriptIO {
     Obj sequence() {
         return method ->
                 switch (method) {
+                    case "available" -> fn(2, a -> job.world(m -> (long) assembler(m, a.getFirst())
+                            .available(SequenceRecipes.face(display(a.get(1))))));
                     case "faces" ->
                             fn(1, a -> job.world(m -> (long) assembler(m, a.getFirst()).faces()));
                     case "physical" ->

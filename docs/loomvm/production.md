@@ -191,7 +191,7 @@ return 0;
 | `std/ae2` | `count(id)`、`has(id,n)` 查询 ME，`orders()` 查看订单。`craft(id,n)` 开始规划后反复调用 `poll()`，由它提交并返回 `PLANNING`、`CRAFTING` 或 `DONE`。空闲时返回 `IDLE` |
 | `std/device` | `bind(selector)` 返回唯一 IP。`bindAll(selector)` 返回按行排列的 IP，用 `size`、`one`、`at` 读取。`name`、`type`、`online`、`cap`、`busy`、`done` 查询设备。`count`、`capacity`、`free` 接受端口文本 |
 | `std/transfer` | `item(from,to,id,n)`、`fluid`、`chemical` 和 `energy(from,to,n)` 尝试一次，返回实际数量。化学品需要对应 ME 适配器。物品、流体和化学品共用卡吞吐，FE 由能源能力限流 |
-| `std/sequence` | `faces`、`physical` 查询序列机。`put(m,face,id,n)` 与 `take(m,face,id,n)` 在主 ME 和指定逻辑面间搬运。默认 1 件，1200 刻无进展时超时 |
+| `std/sequence` | `faces`、`physical` 查询序列机。`available(m,face)` 读取指定逻辑面目前可取的成品数。`put(m,face,id,n)` 与 `take(m,face,id,n)` 在主 ME 和指定逻辑面间搬运。默认 1 件，1200 刻无进展时超时 |
 | `std/solver` | `next()` 领取[模拟车间任务票](../workshop-api.md#求解器数据)。`size(t)` 和 `target(t,i)` 读取行数和目标，`read(t,key)` 读文本。`greedy(t)` 和 `coordinateDescent(t)` 生成解，`commit(t,solution)` 提交。总控填 `@ls` 后可由有本厂 root 权限的普通 LS 作业接单 |
 | `std/lines` | `endOfLine` 和 `nextLine` 扫描 UTF-8 文本。`put`、`prefix`、`row` 写入缓冲区，`flush` 送出剩余内容。 |
 | `std/fs` | `read`、`exists`、`list`、`isDir` 查询文件和目录。`entries` 每行列出一个名称，目录末尾有斜杠。`size` 返回文件的 UTF-8 字节数。`mkdir`、`write`、`copy`、`move` 和 `remove` 需要 root |

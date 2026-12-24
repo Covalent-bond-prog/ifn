@@ -68,6 +68,14 @@ final class ProductionChecks {
         machine.configure(1);
         machine.receiveEnergy(30000,false);
         test.assertTrue(machine.ready(),"BASIC faces");
+        var recovery = com.covalent.ifn.storage.OrderRecoveryCell.pack(
+                appeng.api.stacks.AEFluidKey.of(net.minecraft.world.level.material.Fluids.WATER),Long.MAX_VALUE);
+        var port = machine.port(net.minecraft.core.Direction.DOWN);
+        test.assertTrue(!port.isItemValid(0,recovery) && port.insertItem(0,recovery,true)==recovery
+                && port.insertItem(0,recovery,false)==recovery && machine.insertStep(1,recovery,1,true)==recovery
+                && machine.insertStep(1,recovery,1,false)==recovery && machine.available()==0
+                && recovery.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV).getFirst().amount()==Long.MAX_VALUE,
+                "A recovery cell with stored fluid must never be used as program data");
         for (var pos : java.util.List.of(a,b)) level.getBlockEntity(pos).getPersistentData().putBoolean(com.covalent.ifn.compat.ThermalChecks.FIXTURE,true);
         host.panel().invalidateBus();
         var bus = host.panel().bus();
@@ -92,7 +100,10 @@ final class ProductionChecks {
                 if (sq.faces(m) != 2 || sq.physical(m, "down") != 1) { return 1; }
                 sq.put(m, "alpha", "minecraft:copper_ingot");
                 sq.put(m, "beta", "minecraft:redstone");
+                wait(sq.available(m, 1) > 0, 1200);
+                if (sq.available(m, "alpha") != 1 || sq.available(m, 2) != 0) { return 2; }
                 sq.take(m, "alpha", "minecraft:lightning_rod");
+                if (sq.available(m, 1) != 0) { return 3; }
                 return 42;
                 """.formatted(DeviceAddress.text(bus.memberAt(assembler).address())));
         var kernel = host.router().kernel();
@@ -158,7 +169,7 @@ final class ProductionChecks {
             var stock = host.mainGrid().getStorageService().getCachedInventory();
             test.assertTrue(sequence.contains("DONE K0 exit=42") && stock.get(appeng.api.stacks.AEItemKey.of(Items.LIGHTNING_ROD))==1,
                     "Sequence to ME " + sequence + " " + kernel.status());
-            System.out.println("IFN_NATIVE_AE2_OK sequence=true firewall=true " + kernel.status());
+            System.out.println("IFN_NATIVE_AE2_OK sequence=true firewall=true available=true " + kernel.status());
             test.succeed();
         });
     }

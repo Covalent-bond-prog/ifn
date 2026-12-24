@@ -1,0 +1,35 @@
+{
+  "type": "ifn:sequence",
+  "tier": "fluix",
+  "steps": [
+    {
+      "face": 2,
+      "item": "ifn:sequence_frame",
+      "count": 2
+    },
+    {
+      "face": 4,
+      "item": "ifn:sequence_supply",
+      "count": 2
+    },
+    {
+      "face": 6,
+      "item": "ae2lt:overload_processor",
+      "count": 2
+    },
+    {
+      "face": 1,
+      "item": "ifn:sequence_fluix"
+    }
+  ],
+  "output": {
+    "face": 1,
+    "item": "ifn:sequence_lightning"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2lt"
+    }
+  ]
+}

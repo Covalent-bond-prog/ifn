@@ -267,7 +267,33 @@ public final class ClientAcceptance {
         sim.getInternalInventory().setItemDirect(0,PatternDetailsHelper.encodeCraftingPattern(recipe,cells,
                 recipe.value().assemble(input,level.registryAccess()),false,false));
         FactoryMultiblock.refresh(level,host.panel().getBlockPos());
-        int t = 1;
+        var entrance = lan.getBlockPos().north();
+        DoorChecks.place(test,entrance,(com.covalent.ifn.workshop.WorkshopDoor)SHIELDED_DOOR.get(),false);
+        DoorChecks.use(test,entrance,player);
+        player.teleportTo(entrance.getX()+0.5,entrance.getY(),entrance.getZ()+0.5);
+        test.runAtTickTime(18,() -> {
+            DoorChecks.expect(test,entrance,true);
+            player.teleportTo(entrance.getX()+0.5,entrance.getY(),entrance.getZ()-1.5);
+        });
+        test.runAtTickTime(36,() -> {
+            DoorChecks.expect(test,entrance,false);
+            level.setBlockAndUpdate(entrance.north(),net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState());
+            player.teleportTo(entrance.getX()+0.5,entrance.getY(),entrance.getZ()+0.5);
+        });
+        test.runAtTickTime(41,() -> {
+            level.removeBlock(entrance.north(),false);
+            DoorChecks.expect(test,entrance,true);
+        });
+        test.runAtTickTime(58,() -> {
+            DoorChecks.expect(test,entrance,true);
+            player.teleportTo(entrance.getX()+0.5,entrance.getY(),entrance.getZ()-1.5);
+        });
+        test.runAtTickTime(77,() -> {
+            DoorChecks.expect(test,entrance,false);
+            test.assertTrue(lan.panel()==host.panel(),"Door disrupted workshop");
+            System.out.println("IFN_CLIENT_DOOR_OK occupied=true auto=true powerLoss=true");
+        });
+        int t = 80;
         for (var c : List.of(lan,pool,sim,proc)) {
             var pos = c.getBlockPos();
             test.runAtTickTime(t,() -> player.teleportTo(pos.getX()+0.5,pos.getY(),pos.getZ()+1.5));

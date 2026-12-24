@@ -81,6 +81,12 @@ public final class IfnItems {
     public static final Supplier<Item> CRAFTING_WORKSHOP_CONTROLLER = blockItem("crafting_workshop_controller", IfnBlocks.CRAFTING_WORKSHOP_CONTROLLER);
     public static final Supplier<Item> SIMULATED_CRAFTING_CONTROLLER = blockItem("simulated_crafting_controller", IfnBlocks.SIMULATED_CRAFTING_CONTROLLER);
     public static final Supplier<Item> SIMULATED_PROCESSING_CONTROLLER = blockItem("simulated_processing_controller", IfnBlocks.SIMULATED_PROCESSING_CONTROLLER);
+    public static final Supplier<Item> PETROCHEMICAL_CONTROLLER = IfnBlocks.PETROCHEMICAL_CONTROLLER == null
+            ? null : blockItem("petrochemical_controller", IfnBlocks.PETROCHEMICAL_CONTROLLER);
+    public static final Supplier<Item> PANDORA_CONTROLLER = IfnBlocks.PANDORA_CONTROLLER == null
+            ? null : blockItem("pandora_controller", IfnBlocks.PANDORA_CONTROLLER);
+    public static final Supplier<Item> LIGHTNING_PROCESSING_CONTROLLER = IfnBlocks.LIGHTNING
+            ? blockItem("lightning_processing_controller", IfnBlocks.LIGHTNING_PROCESSING_CONTROLLER) : null;
     public static final Supplier<Item> FACTORY_CABLE = blockItem("factory_cable", IfnBlocks.FACTORY_CABLE);
     public static final Supplier<Item> FACTORY_CABLE_ORANGE = blockItem("factory_cable_orange", IfnBlocks.FACTORY_CABLE_ORANGE);
     public static final Supplier<Item> FACTORY_CABLE_MAGENTA = blockItem("factory_cable_magenta", IfnBlocks.FACTORY_CABLE_MAGENTA);

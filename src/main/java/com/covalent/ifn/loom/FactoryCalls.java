@@ -167,8 +167,8 @@ public final class FactoryCalls {
                 throw failure;
             }
         });
-        for (String op : List.of("faces","physical","put","take")) {
-            int arity = op.equals("faces") ? 1 : op.equals("physical") ? 2 : 4;
+        for (String op : List.of("faces","physical","available","put","take")) {
+            int arity = op.equals("faces") ? 1 : (op.equals("physical") || op.equals("available")) ? 2 : 4;
             add(result,job,host,"sequence." + op,arity,8,arity == 4,a -> job.io.sequenceStep(host,
                     ports.device(a.get(0)),op,arity > 1 ? a.get(1) : "",arity == 4 ? a.get(2) : "",arity == 4 ? portion(quantity(a.get(3))) : 1));
         }

@@ -113,6 +113,6 @@ power reserve-first off
 devices
 nano /os/lib/sequence.loom  (replace the sample IP with your machine’s LAN address)
 run /os/lib/sequence.loom publish
-std/sequence: faces(device), physical(device,"north"), put(device,face,item), take(device,face,item)
+std/sequence: faces(device), physical(device,"north"), available(device,face), put(device,face,item,n), take(device,face,item,n)
 
 factory-reset (local owner only; review scope, then factory-reset --confirm to reset A and credentials; B is preserved)

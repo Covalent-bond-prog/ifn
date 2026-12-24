@@ -33,7 +33,7 @@ public final class Projector extends BlockEntity {
                 status = frame.item().isEmpty() ? "idle" : "active";
             }
         }
-        boolean next = frame.type().equals("PROCESSING");
+        boolean next = frame.processing();
         if (!item.equals(frame.item()) || processing != next) {
             item = frame.item();
             processing = next;

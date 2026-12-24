@@ -21,7 +21,10 @@ public final class WorkshopMenu extends AEBaseMenu {
                 case NETWORK -> "gui.ifn.workshop.panel";
                 case CRAFTING -> "gui.ifn.workshop.crafting";
                 case SIMULATION -> "gui.ifn.workshop.simulation";
+                case PETROCHEMICAL -> "gui.ifn.workshop.petrochemical";
+                case PANDORA -> "gui.ifn.workshop.pandora";
                 case PROCESSING -> "gui.ifn.workshop.processing";
+                case LIGHTNING -> "gui.ifn.workshop.lightning";
             }))
             .buildUnregistered(ResourceLocation.parse("ifn:workshop"));
     public final WorkshopController host;
@@ -46,6 +49,8 @@ public final class WorkshopMenu extends AEBaseMenu {
     @GuiSync(28) public int sequenceMachines;
     @GuiSync(29) public int parallelBonus;
     @GuiSync(30) public int speedBonus;
+    @GuiSync(31) public boolean soundproof;
+    @GuiSync(32) public int poweredStations;
     private record Edit(int slot, int revision, String source) {}
     private int inspected = -1;
     private long slotRevision;
@@ -80,7 +85,7 @@ public final class WorkshopMenu extends AEBaseMenu {
         return super.stillValid(p) && !host.isRemoved() && host.getLevel() == p.level()
                 && p.distanceToSqr(host.getBlockPos().getCenter()) <= 64;
     }
-    public int firstPattern() { return host.kind() == Kind.PROCESSING ? 1 : 0; }
+    public int firstPattern() { return host.kind().processing() ? 1 : 0; }
     public void change(int by) { sendClientAction("change",by); }
     public void applyOperator(String source) { sendClientAction("operator",new Edit(page,revision,source)); }
     @Override public void broadcastChanges() {
@@ -102,12 +107,21 @@ public final class WorkshopMenu extends AEBaseMenu {
         side = layout.sideLimit();
         height = layout.height();
         switches = layout.switches() - (panel.rackPower() ? 0 : layout.mounted());
+        if (host.kind() == Kind.LIGHTNING) {
+            soundproof = host.lightningSoundproof();
+            poweredStations = 0;
+            for (var pos : room.devices()) {
+                if (host.getLevel().getBlockEntity(pos) instanceof com.covalent.ifn.sequence.SequenceMachine station
+                        && LightningHall.station(station) && station.getMainNode().isActive()) poweredStations++;
+            }
+            return;
+        }
         if (host.kind().simulated()) {
             var inv = host.getInternalInventory();
             pages = inv.size();
             page = Math.clamp(page,firstPattern(),pages-1);
             var stack = inv.getStackInSlot(page);
-            var unit = host.kind() == Kind.PROCESSING ? inv.getStackInSlot(0) : ItemStack.EMPTY;
+            var unit = host.kind().processing() ? inv.getStackInSlot(0) : ItemStack.EMPTY;
             var source = host.operator(page);
             if (page != inspected || slotRevision != host.revision(page) || !operator.equals(source)
                     || !ItemStack.matches(pattern,stack) || !ItemStack.matches(machine,unit)) {

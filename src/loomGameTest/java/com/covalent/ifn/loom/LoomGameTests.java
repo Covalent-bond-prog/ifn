@@ -38,6 +38,18 @@ public final class LoomGameTests {
 
     private static void verifyRecovery(GameTestHelper test, LoomMachine m, UUID owner) throws IOException {
         var registry = test.getLevel().registryAccess();
+        var drive = m.drive();
+        var chunk = test.getLevel().getChunkAt(drive.getBlockPos());
+        boolean unsaved = chunk.isUnsaved();
+        try {
+            chunk.setUnsaved(false);
+            var first = drive.saveWithFullMetadata(registry);
+            var second = drive.saveWithFullMetadata(registry);
+            test.assertTrue(first.equals(second) && !chunk.isUnsaved(), "Saving an unchanged drive dirtied its chunk");
+            System.out.println("IFN_DRIVE_SAVE_OK repeated=2 dirty=false");
+        } finally {
+            chunk.setUnsaved(unsaved);
+        }
         var hw = m.router().hardware();
         var one = hw.openShell(m);
         var two = hw.openShell(m);
@@ -115,7 +127,7 @@ public final class LoomGameTests {
         WorkshopChecks.large(test);
     }
 
-    @GameTest(template="workshop_lab", batch="builder", timeoutTicks=3600)
+    @GameTest(template="workshop_lab", batch="builder", timeoutTicks=5400)
     public static void builder(GameTestHelper test) throws IOException {
         BuilderChecks.run(test);
     }
@@ -123,6 +135,21 @@ public final class LoomGameTests {
     @GameTest(template="workshop_lab", batch="display", timeoutTicks=420)
     public static void displays(GameTestHelper test) throws IOException {
         DisplayChecks.run(test);
+    }
+
+    @GameTest(template="loom_lab", batch="workshop_doors", timeoutTicks=80)
+    public static void workshopDoors(GameTestHelper test) {
+        DoorChecks.run(test);
+    }
+
+    @GameTest(template="workshop_lab", batch="lightning_hall", timeoutTicks=400)
+    public static void lightningHall(GameTestHelper test) throws IOException {
+        LightningHallChecks.run(test);
+    }
+
+    @GameTest(template="workshop_lab", batch="industrial_halls", timeoutTicks=700)
+    public static void industrialHalls(GameTestHelper test) throws IOException {
+        IndustrialHallChecks.run(test);
     }
 
     @GameTest(template="loom_lab", batch="workshops", timeoutTicks=6300)

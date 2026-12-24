@@ -21,13 +21,11 @@ import java.util.UUID;
 public final class FactoryDiskCell implements StorageCell {
 
     private final ItemStack stack;
-    private final ISaveProvider host;
     private final UUID diskId;
     private final net.minecraft.server.MinecraftServer server;
 
     public FactoryDiskCell(ItemStack stack, @Nullable ISaveProvider host) {
         this.stack = stack;
-        this.host = host;
         var current = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         this.server = host instanceof BlockEntity be && be.getLevel() instanceof ServerLevel world ? world.getServer()
                 : host != null && current != null && current.isSameThread() ? current : null;
@@ -106,8 +104,5 @@ public final class FactoryDiskCell implements StorageCell {
 
     @Override
     public void persist() {
-        if (host != null) {
-            host.saveChanges();
-        }
     }
 }
