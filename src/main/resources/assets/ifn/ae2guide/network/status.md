@@ -23,6 +23,10 @@ Jade reports the status of the block under your crosshair. Right-click to equip 
 
 A powered ME Controller can appear online on an ordinary ME grid. When a root joins, the controller structure shares the root unit’s address. To inspect a face on a factory machine, find its IP with `devices` in LoomShell and use `inspect <IP> <side>`. Valid sides are `north`, `south`, `east`, `west`, `up` and `down`.
 
+## Wearing a helmet and goggles together
+
+With Curios installed, equip the goggles in an active Head accessory slot to keep your helmet on. Holding the goggles or using a cosmetic slot will leave the panel off. Without Curios, right-click the goggles to equip them in the helmet slot.
+
 ## Where to point the goggles
 
 | Question | Aim at | Reading the result |

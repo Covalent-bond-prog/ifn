@@ -2,6 +2,8 @@
 
 ## 中文
 
+网络工程师眼镜可以放入 Curios 头部饰品槽，与头盔同时使用。车间求解器路径框取消文字阴影，调整文字和应用按钮的颜色，并用蓝色边框标出当前输入框。
+
 **升级前请备份存档。** 本分支从 0.4.7 建立，仍能读取 LFS1 工厂磁盘。只读浏览保留旧格式。每张盘首次成功写入后升级为 LFS2，可保存空目录和修改时间。只支持 LFS1 的旧版无法再读取该盘。
 
 [车间革命](src/main/resources/assets/ifn/ae2guide/_zh_cn/factory/workshops.md)新增车间地板、七种墙体和四种基础总控。弱电室提供设备面板和三档扩建，最高 96×96×16。序列装配车间保留样板池，分子装配室与加速卡还能提升序列机的并行度与速度。16×8×8 序列装配车间和 32³ 模拟车间需要完整封顶。模拟车间可以布置计算机柱、全息投影仪和拼接屏幕。LoomShell 的 `display` 命令可使用终端的 36 KiB 显存驱动第二路 HDMI。附属可以[注册车间、材料和单方块配方](docs/workshop-api.md)，也可以[提供厂内网络和自定义网线](docs/network-api.md)。
@@ -47,6 +49,8 @@ DHCP 修改网段前缀或网关后，保留原 IP 的设备也会刷新子网�
 3. **0.4.10** 《计算机网络》扩写为十二章、100 页的双语读本。点击目录跳转到各章，点击页标题返回目录。
 
 ## English
+
+Network Engineer Goggles now work in a Curios Head slot alongside a helmet. The workshop solver field uses shadow-free text, a blue focus outline and higher-contrast text and button colors.
 
 **Back up your world before upgrading.** This branch started from 0.4.7 and can read LFS1 factory disks. Browsing leaves each disk unchanged. The first successful write upgrades that disk to LFS2, which stores empty directories and modification times. Older versions that only support LFS1 cannot read the upgraded disk.
 

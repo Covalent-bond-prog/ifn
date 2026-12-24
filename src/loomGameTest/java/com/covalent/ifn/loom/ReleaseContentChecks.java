@@ -2,6 +2,7 @@ package com.covalent.ifn.loom;
 
 import com.covalent.ifn.api.workshop.WorkshopWallBlock;
 import com.covalent.ifn.block.DfsControllerBlockEntity;
+import com.covalent.ifn.item.NetworkGogglesItem;
 import com.covalent.ifn.registry.IfnItems;
 import com.covalent.ifn.sequence.SequenceRecipes;
 import com.covalent.ifn.workshop.WorkshopController;
@@ -11,8 +12,12 @@ import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.block.Block;
@@ -51,7 +56,43 @@ final class ReleaseContentChecks {
         } finally { player.setItemInHand(hand,previous); }
     }
 
+    private static void goggles(GameTestHelper test) throws IOException {
+        var player = test.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var pair = IfnItems.NETWORK_GOGGLES.get().getDefaultInstance();
+        test.assertTrue(pair.is(TagKey.create(Registries.ITEM, ResourceLocation.parse("curios:head"))), "Goggles tag");
+        player.setItemSlot(EquipmentSlot.HEAD, pair.copy());
+        test.assertTrue(NetworkGogglesItem.isWorn(player), "Vanilla goggles");
+        var helmet = new ItemStack(Items.IRON_HELMET);
+        player.setItemSlot(EquipmentSlot.HEAD, helmet);
+        player.setItemSlot(EquipmentSlot.MAINHAND, pair.copy());
+        test.assertTrue(!NetworkGogglesItem.isWorn(player), "Held goggles must not enable the HUD");
+        boolean curios = net.neoforged.fml.ModList.get().isLoaded("curios");
+        if (curios) try {
+            var api = Class.forName("top.theillusivec4.curios.api.CuriosApi");
+            var inventory = Class.forName("top.theillusivec4.curios.api.type.capability.ICuriosItemHandler");
+            var groups = Class.forName("top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler");
+            var handler = ((Optional<?>) api.getMethod("getCuriosInventory", LivingEntity.class).invoke(null, player)).orElseThrow();
+            inventory.getMethod("reset").invoke(handler);
+            var head = ((Optional<?>) inventory.getMethod("getStacksHandler", String.class).invoke(handler,"head")).orElseThrow();
+            var slots = (net.neoforged.neoforge.items.IItemHandler) groups.getMethod("getStacks").invoke(head);
+            test.assertTrue(slots.getSlots() > 0 && slots.isItemValid(0, pair)
+                    && slots.insertItem(0, pair.copy(), false).isEmpty(), "Curios head slot rejected goggles");
+            test.assertTrue(NetworkGogglesItem.isWorn(player) && player.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET),
+                    "Curios goggles with helmet");
+            var active = inventory.getMethod("setSlotActive", String.class, int.class, boolean.class);
+            active.invoke(handler, "head", 0, false);
+            test.assertTrue(!NetworkGogglesItem.isWorn(player), "Disabled accessory slot");
+            active.invoke(handler, "head", 0, true);
+            test.assertTrue(slots.extractItem(0, 1, false).is(pair.getItem()) && !NetworkGogglesItem.isWorn(player),
+                    "Removed Curios goggles");
+        } catch (ReflectiveOperationException ex) {
+            throw new IOException("Curios goggles check failed", ex);
+        }
+        System.out.println("IFN_GOGGLES_OK helmet=true held=false curios=" + curios);
+    }
+
     static void run(GameTestHelper test) throws IOException {
+        goggles(test);
         var level = test.getLevel();
         var registry = level.registryAccess();
         var manager = level.getRecipeManager();

@@ -4,6 +4,7 @@ import com.covalent.ifn.block.DhcpBlock;
 import com.covalent.ifn.block.NetworkRouterBlock;
 import com.covalent.ifn.block.NetworkSwitchBlock;
 import com.covalent.ifn.block.RootControllerUnitBlock;
+import com.covalent.ifn.item.NetworkGogglesItem;
 import com.covalent.ifn.item.NetworkToolItem;
 import com.covalent.ifn.block.DhcpService;
 import com.covalent.ifn.block.NetworkRouterBlockEntity;
@@ -359,9 +360,7 @@ public final class IfnMod {
 
     private static void handleAsk(AskNetInfoPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer player)) {
-                return;
-            }
+            if (!(context.player() instanceof ServerPlayer player) || !NetworkGogglesItem.isWorn(player)) return;
             var data = NetInfoBuilder.build(player.serverLevel(), payload.pos(), payload.part());
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
                     player, new NetInfoPayload(payload.pos(), data));

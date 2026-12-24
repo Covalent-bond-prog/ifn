@@ -1,12 +1,14 @@
 package com.covalent.ifn.client;
 
 import appeng.client.gui.AEBaseScreen;
+import appeng.client.gui.style.PaletteColor;
 import appeng.client.gui.style.ScreenStyle;
 import appeng.client.gui.widgets.AE2Button;
 import appeng.client.gui.widgets.AETextField;
 import com.covalent.ifn.workshop.WorkshopController;
 import com.covalent.ifn.workshop.WorkshopBlock.Kind;
 import com.covalent.ifn.workshop.WorkshopMenu;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
@@ -14,6 +16,7 @@ import net.minecraft.world.entity.player.Inventory;
 import org.lwjgl.glfw.GLFW;
 
 public final class WorkshopScreen extends AEBaseScreen<WorkshopMenu> {
+    private static final int READ_ONLY_INK = 0xFFF2F2F2;
     private AE2Button next, prev, prevRows, nextRows, apply;
     private AETextField operator;
     private int editRevision = -1, rowPage;
@@ -45,10 +48,18 @@ public final class WorkshopScreen extends AEBaseScreen<WorkshopMenu> {
             String draft = operator == null ? "" : operator.getValue();
             operator = addRenderableWidget(new AETextField(style,font,leftPos+50,topPos+98,126,12));
             operator.setBordered(false);
+            operator.setTextShadow(false);
+            operator.setTextColorUneditable(READ_ONLY_INK);
             operator.setMaxLength(WorkshopController.MAX_LENGTH);
             operator.setPlaceholder(tr("example"));
             operator.setValue(draft);
-            apply = addRenderableWidget(new AE2Button(leftPos+182,topPos+96,57,16,tr("apply"),b->save()));
+            int ink = style.getColor(PaletteColor.TEXTFIELD_TEXT).toARGB();
+            apply = addRenderableWidget(new AE2Button(leftPos+182,topPos+96,57,16,tr("apply"),b->save()) {
+                @Override protected void renderButtonText(GuiGraphics g, Font font, int padding, int color, int offset) {
+                    int rgb = (active ? ink : READ_ONLY_INK) & 0xFFFFFF;
+                    super.renderButtonText(g, font, padding, (color & 0xFF000000) | rgb, offset);
+                }
+            });
             apply.setTooltip(Tooltip.create(tr("help")));
         }
     }
@@ -164,7 +175,8 @@ public final class WorkshopScreen extends AEBaseScreen<WorkshopMenu> {
         text(g,x+163,y+70,tr("logs"),76,accent);
         text(g,x+10,y+83,tr("batch",menu.batch),153,gray);
         text(g,x+166,y+83,tr("published",menu.patterns),73,gray);
-        text(g,x+10,y+100,tr("operator"),38,accent);
+        text(g,x+10,y+100,tr("operator"),38,0xFF204566);
+        if (operator.isFocused()) g.renderOutline(x+49,y+97,128,14,accent);
         if (my >= y+68 && my < y+81 && mx >= x+10 && mx < x+239) {
             var hint = state.copy();
             if (failed && !modified()) {

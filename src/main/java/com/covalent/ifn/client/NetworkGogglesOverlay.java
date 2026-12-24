@@ -16,7 +16,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -31,6 +30,8 @@ public final class NetworkGogglesOverlay {
     private static BlockPos lastPos;
     private static int lastPart;
     private static long lastRequest;
+    private static int equipmentTick = -1;
+    private static boolean equipped;
     private static CompoundTag data;
 
     private record Display(BlockPos pos, int part, ItemStack icon, Panel panel) {}
@@ -55,6 +56,7 @@ public final class NetworkGogglesOverlay {
 
     private static void reset() {
         world = null;
+        equipmentTick = -1;
         shown = candidate = null;
         cachedState = null;
         data = cachedData = null;
@@ -64,8 +66,11 @@ public final class NetworkGogglesOverlay {
     }
 
     private static Display target(Minecraft mc, long now) {
-        if (!(mc.player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof NetworkGogglesItem)
-                || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+        if (equipmentTick != mc.player.tickCount) {
+            equipmentTick = mc.player.tickCount;
+            equipped = NetworkGogglesItem.isWorn(mc.player);
+        }
+        if (!equipped || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
             lastPos = null;
             data = cachedData = null;
             candidate = null;
