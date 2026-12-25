@@ -190,6 +190,7 @@ public final class WorkshopBuilder extends AENetworkedBlockEntity implements IFa
     public void interact(ServerPlayer player, boolean cycle) {
         if (level != player.serverLevel() || !player.mayBuild() || player.isSpectator()
                 || !level.mayInteract(player, worldPosition)) { show(player, "permission"); return; }
+
         if (running && !cycle && player.getUUID().equals(operator.getId())) { stop("paused"); show(player, status); return; }
         var host = machine();
         if (host == null) { show(player, "offline"); return; }
@@ -241,7 +242,8 @@ public final class WorkshopBuilder extends AENetworkedBlockEntity implements IFa
         var low = plan.minCorner();
         var high = plan.maxCorner();
         var floor = shape.floorMin();
-        boolean tallHall = blueprint.equals("craft") || blueprint.equals("process");
+
+        boolean tallHall = blueprint.equals("equipment") || blueprint.equals("craft") || blueprint.equals("process");
         return low.getY() == floor.getY() && low.getX() >= floor.getX() && low.getZ() >= floor.getZ()
                 && high.getX() < floor.getX() + shape.floorSide() && high.getZ() < floor.getZ() + shape.floorSide()
                 && (tallHall || high.getY() <= floor.getY() + shape.height())
@@ -249,6 +251,7 @@ public final class WorkshopBuilder extends AENetworkedBlockEntity implements IFa
                 && level.getWorldBorder().isWithinBounds(low) && level.getWorldBorder().isWithinBounds(high);
     }
     private boolean loaded(ServerLevel server) {
+
         var min = plan.minCorner().offset(-1, 0, -1);
         var max = plan.maxCorner().offset(1, 0, 1);
         for (int x = min.getX() >> 4; x <= max.getX() >> 4; x++)
@@ -290,6 +293,7 @@ public final class WorkshopBuilder extends AENetworkedBlockEntity implements IFa
         returnToNetwork = supply.automatic;
         pendingReturn = supply.give(stack);
         if (pendingReturn.isEmpty()) return;
+
         if (isRemoved()) {
             Containers.dropItemStack(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), pendingReturn);
             pendingReturn = ItemStack.EMPTY;
@@ -339,6 +343,7 @@ public final class WorkshopBuilder extends AENetworkedBlockEntity implements IFa
             return;
         }
         BuilderSupply supply = null;
+
         int placements = plan.width() * plan.depth() <= 128 ? 2 : 4;
         int limit = Math.min(total, progress + placements);
         while (progress < limit) {
@@ -352,6 +357,7 @@ public final class WorkshopBuilder extends AENetworkedBlockEntity implements IFa
             progress++;
             if (!pendingReturn.isEmpty()) break;
         }
+
         if (progress == total) checked = 0;
         update(progress == total ? "verifying" : "running");
     }
@@ -375,7 +381,8 @@ public final class WorkshopBuilder extends AENetworkedBlockEntity implements IFa
     }
     private boolean available(WorkshopPlan.Step step) {
         var current = level.getBlockState(step.pos());
-        if (step.state().is(IfnBlocks.WORKSHOP_FLOOR.get())) return current.is(IfnBlocks.FACTORY_FLOOR.get());
+        if (step.pos().getY() == plan.minCorner().getY() && step.state().is(IfnBlocks.WORKSHOP_FLOOR.get()))
+            return current.is(IfnBlocks.FACTORY_FLOOR.get());
         return current.isAir() && (!step.door() || level.getBlockState(step.upper()).isAir());
     }
 

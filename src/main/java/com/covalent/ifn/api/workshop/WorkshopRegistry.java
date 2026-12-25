@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.Block;
 import net.neoforged.fml.ModLoader;
 
 public final class WorkshopRegistry {
+    public static final ResourceLocation EQUIPMENT = ResourceLocation.parse("ifn:equipment");
     public static final ResourceLocation NETWORK = ResourceLocation.parse("ifn:network_room");
     public static final ResourceLocation CRAFTING = ResourceLocation.parse("ifn:crafting_workshop");
     public static final ResourceLocation SIMULATION = ResourceLocation.parse("ifn:simulated_crafting");

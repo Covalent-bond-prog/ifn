@@ -116,6 +116,7 @@ public final class FactoryEnergy {
         }
         return moved;
     }
+
     public long send(Direction side,long amount) {
         update();
         if(!enabled || servicing || amount<=0)return 0;
@@ -137,6 +138,14 @@ public final class FactoryEnergy {
             }finally{servicing=false;panel.setChanged();}
         }
         return delivered;
+    }
+    public boolean consume(long fe) {
+        if (fe <= 0 || servicing || !powered() || stored < fe) return false;
+        stored -= fe;
+        pushed = Math.min(pushed, stored);
+        fresh = Math.min(fresh, stored);
+        panel.setChanged();
+        return true;
     }
     public long stored() {return stored;}
     public long capacity() {return capacity;}

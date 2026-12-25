@@ -216,6 +216,7 @@ public final class FactoryBus {
 
         FactoryControllerPanelBlockEntity master = findMaster(level, parts);
         if (master != null) {
+
             members.add(new Member(master.getBlockPos(), Role.CONTROLLER,
                     FactoryNumbers.ADDRESS_CONTROLLER, 0, true,
                     master.getBlockState().getBlock().getName().getString()));
@@ -244,6 +245,7 @@ public final class FactoryBus {
 
         EnergyHatchBlockEntity energyIn = findEnergy(level, parts, true);
         if (energyIn != null) {
+
             members.add(new Member(energyIn.getBlockPos(), Role.ENERGY_IN,
                     FactoryNumbers.ADDRESS_ENERGY_IN, 0, true,
                     energyIn.getBlockState().getBlock().getName().getString()));
@@ -300,6 +302,21 @@ public final class FactoryBus {
                 }
             }
         }
+
+        for (var room : shape.layout().rooms()) if (room.loaded(level))
+            for (var pos : room.controllers()) if (level.getBlockEntity(pos) instanceof com.covalent.ifn.workshop.WorkshopController)
+                externalSet.add(pos);
+        for (var room : shape.layout().rooms()) if (room.loaded(level))
+            for (var pos : room.devices()) if (level.getBlockEntity(pos) instanceof com.covalent.ifn.workshop.CollectorBlock.Device)
+                externalSet.add(pos);
+        for (var room:shape.layout().rooms()) {
+            if (room.controllers().isEmpty() || !(level.getBlockEntity(room.controllers().getFirst()) instanceof com.covalent.ifn.workshop.WorkshopController controller)
+                    || !controller.kind().service()) continue;
+            externalSet.removeIf(pos -> room.contains(pos) && !room.controllers().contains(pos)
+                    && !(level.getBlockEntity(pos) instanceof com.covalent.ifn.workshop.CollectorBlock.Device)
+                    && !(level.getBlockEntity(pos) instanceof com.covalent.ifn.display.DisplayHub));
+        }
+        aliases.entrySet().removeIf(e -> !externalSet.contains(e.getValue()));
         List<BlockPos> external = new ArrayList<>(externalSet);
         external.sort((a, b) -> {
             int byY = Integer.compare(a.getY(), b.getY());
@@ -331,6 +348,7 @@ public final class FactoryBus {
                 needsAddress = device.needsFactoryAddress();
                 name = device.factoryDeviceName();
             } else {
+
                 channels = 1;
                 needsAddress = true;
                 if(be instanceof net.minecraft.world.Nameable named && named.hasCustomName())
@@ -355,6 +373,7 @@ public final class FactoryBus {
         int slotsUsed = used;
 
         if (master != null) {
+
             var represented = new HashSet<appeng.api.networking.IGrid>();
             for (var pos : network.nativeCables.stream().sorted().toList()) {
                 if (level.getBlockEntity(pos) instanceof FactoryCableBlockEntity cable) {

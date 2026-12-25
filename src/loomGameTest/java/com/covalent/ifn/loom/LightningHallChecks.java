@@ -123,7 +123,8 @@ final class LightningHallChecks {
         }
         var drive = (DriveBlockEntity)level.getBlockEntity(find(normal,AEBlocks.DRIVE.block()));
         var power = find(normal,AEBlocks.ENERGY_ACCEPTOR.block()).north();
-        level.setBlockAndUpdate(power,AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        LoomGameFactory.battery(level,power);
+
         var center = drive.getBlockPos().west(2).above(4);
         level.setBlockAndUpdate(center.below(2),FACTORY_CABLE.get().defaultBlockState());
         for (int x=-1; x<=1; x++) for (int y=-1; y<=1; y++) for (int z=-1; z<=1; z++) {

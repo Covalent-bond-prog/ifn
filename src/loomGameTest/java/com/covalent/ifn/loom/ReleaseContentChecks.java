@@ -28,7 +28,7 @@ final class ReleaseContentChecks {
             CLEANROOM_WALL,PRESSURE_WALL,SEALED_PRESSURE_WALL,HEATPROOF_WALL,SHIELDED_WALL,NETWORK_ROOM_CONTROLLER,
             CRAFTING_WORKSHOP_CONTROLLER,SIMULATED_CRAFTING_CONTROLLER,SIMULATED_PROCESSING_CONTROLLER,DFS_CONTROLLER,
             WORKSHOP_LIGHT,WORKSHOP_STRIP_LIGHT,WORKSHOP_GRID_LIGHT,WORKSHOP_RING_LIGHT,WORKSHOP_RAY_LIGHT,
-            WORKSHOP_BUILDER,DISPLAY_PANEL,DISPLAY_HUB,COMPUTE_COLUMN,PROJECTOR,PROJECTOR_FRAME,
+            EQUIPMENT_CONTROLLER,DATA_COLLECTOR,SERVICE_LIFT,PARALLEL_MODULE,WORKSHOP_BUILDER,DISPLAY_PANEL,DISPLAY_HUB,COMPUTE_COLUMN,PROJECTOR,PROJECTOR_FRAME,
             RADIATOR,RACK,SHIELDED_DOOR,GLASS_DOOR,SEALED_DOOR,LIGHTNING_PROCESSING_CONTROLLER,
             PETROCHEMICAL_CONTROLLER,PANDORA_CONTROLLER,SEQUENCE.get(com.covalent.ifn.sequence.SequenceBlock.Kind.LIGHTNING))
             .filter(Objects::nonNull).toList();
@@ -72,6 +72,7 @@ final class ReleaseContentChecks {
             var inventory = Class.forName("top.theillusivec4.curios.api.type.capability.ICuriosItemHandler");
             var groups = Class.forName("top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler");
             var handler = ((Optional<?>) api.getMethod("getCuriosInventory", LivingEntity.class).invoke(null, player)).orElseThrow();
+
             inventory.getMethod("reset").invoke(handler);
             var head = ((Optional<?>) inventory.getMethod("getStacksHandler", String.class).invoke(handler,"head")).orElseThrow();
             var slots = (net.neoforged.neoforge.items.IItemHandler) groups.getMethod("getStacks").invoke(head);

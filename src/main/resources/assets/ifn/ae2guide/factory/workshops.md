@@ -35,6 +35,18 @@ item_ids:
   - ifn:rack_switch_h600
   - ifn:rack_switch_h900p
   - ifn:network_room_controller
+  - ifn:equipment_controller
+  - ifn:data_collector
+  - ifn:service_lift
+  - ifn:parallel_module
+  - ifn:igk_1000
+  - ifn:igk_2000
+  - ifn:igk_3000
+  - ifn:igk_4000
+  - ifn:igk_5000
+  - ifn:igk_6000
+  - ifn:igk_h100
+  - ifn:igk_h100plus
   - ifn:crafting_workshop_controller
   - ifn:simulated_crafting_controller
   - ifn:simulated_processing_controller
@@ -42,7 +54,7 @@ item_ids:
 
 # Workshops
 
-Mark out a rectangle on a formed [factory floor](floor.md). Replace the entire footprint with Workshop Floor, **including the tiles beneath the walls**. Start the walls one block above the floor. Complete every corner, build at least two blocks high and leave no gaps between wall layers. The factory checks the structure every 20 ticks. Right-click the controller for status. Publishing patterns requires factory power, a running LoomOS and an active ME uplink.
+Mark out a rectangle on a formed [factory floor](floor.md). Replace the entire footprint with Workshop Floor, **including the tiles beneath the walls**. Start the walls one block above the floor. Complete every corner, build at least two blocks high and leave no gaps between wall layers. The factory checks the structure every 20 ticks. Right-click the controller for status. Check factory power, LoomOS and the ME uplink before using workshop services.
 
 A Sequence Assembly Workshop with a **16×8** or **8×16** footprint must be **8** blocks tall. Either simulated workshop with a **32×32** footprint must be **32** blocks tall. These dimensions include the floor, all wall layers and the roof. Continue each wall ring through the top layer. Fill the center with the innermost wall material, workshop lights or radiators. These base workshops can stay open at other sizes. The lightning, petrochemical and Pandora workshops each require a full roof as shown in their blueprints. Displays may sit just below a tall roof. Controllers and ordinary machines remain subject to the factory’s range card height limit.
 
@@ -100,93 +112,74 @@ All five lights and the radiator are registered ceiling fixtures. For a workshop
 
 <BlockImage id="ifn:crafting_workshop_controller" scale="3" />
 
-Use shielded walls outside and soundproof walls inside. Place one controller against the inner wall. Insert up to nine crafting patterns. All Molecular Assemblers inside share those patterns. Each adds one craft per tick to the pool. Two assemblers can handle an order of 32 crafts in batches of two.
+Build shielded walls outside and soundproof walls inside. Place one controller against the inner wall. Right-click it to see the address, parallel capacity, step, batch size and output port. Use LoomScript's `std/sequence` to supply ingredients in order and extract finished items through the 128 logical ports. This controller has no pattern slots. Only this workshop can assemble IGK computing platforms.
 
-Place each [Sequence Assembler](sequence.md) entirely inside the powered room. Each Molecular Assembler increases the batch limit of every Sequence Assembler by one, up to four extra copies and 64 copies total. Each Acceleration Card in a Molecular Assembler adds 25% speed to every step and final assembly. The room can double speed, multiplying the effect of each machine’s own cards. Material and energy costs still scale with the number of copies.
+The initial parallel limit is 2. Place parallel modules in the northwest and southeast mounting columns, one block in from both edges of the interior, at heights 3, 4 and 5 above the floor. Each multiplies the limit by 64, up to 2,147,483,647. The first input sets the batch size. Supply the same number of runs at each step and collect from the specified output port. A power outage pauses assembly.
 
-For example, give two Molecular Assemblers two cards each. A Basic Sequence Assembler can now make four lightning rods in one batch, taking 10 ticks for each input and 30 ticks for final assembly. Check the controller for device counts and bonuses. Upgrades refresh on the next factory scan. Speed changes apply to the next step. If the factory loses power or removing an assembler lowers capacity below the current batch size, that batch pauses until capacity returns.
+For each run, supply the first item to the listed port, then Calculation Processors to port 92 and Engineering Processors to port 127. Collect one platform from port 128.
+
+| Platform | First item | Initial port | Calculation | Engineering | Operations per tick |
+| --- | --- | --- | --- | --- | --- |
+| IGK 1000 | `ifn:factory_casing` | 64 | 2 | 2 | 1 |
+| IGK 2000 | IGK 1000 | 65 | 3 | 3 | 2 |
+| IGK 3000 | IGK 2000 | 66 | 4 | 4 | 4 |
+| IGK 4000 | IGK 3000 | 67 | 5 | 5 | 8 |
+| IGK 5000 | IGK 4000 | 68 | 6 | 6 | 16 |
+| IGK 6000 | IGK 5000 | 69 | 7 | 7 | 32 |
+| IGK H100 | IGK 6000 | 70 | 8 | 8 | 64 |
+| IGK H100 Plus | IGK H100 | 71 | 9 | 9 | 128 |
+
+## Equipment workshop and data collection
+
+<BlockImage id="ifn:equipment_controller" scale="3" />
+
+Form a network room and expand the factory. Select the `equipment` blueprint to build a 36×36×24 workshop with reinforced outer walls and shielded inner walls. The controller and data collector are on the ground floor. Right-click the lift with an empty hand to go up, or sneak and right-click to go down. Install 2U IGK platforms in racks on the upper floors. Training and inference share computing capacity and draw factory power.
+
+Check the controller, collector and production device addresses in the network room. Connect the machines to factory cables and check that they have channels and addresses. Sign in to LoomShell as root. Substitute the equipment controller address in the first command and the production device address in the third. The first command prompts for a password.
+
+```
+ifn -u root -p 192.168.0.33 -tr true
+col data /samples
+col -p 192.168.0.21
+collector
+```
+
+Press `q` to exit the monitor. Run `col sources` to list subscriptions and `col clear` to remove them. For a remote machine, use `col -p ROUTER_IP/DEVICE_IP`. The remote factory must grant your factory read access to port 1 of the `collector` service. Use `false` in the first command to stop collection.
+
+Complete an operation on a subscribed machine. Each SNBT record includes the timestamp, operation, inputs and returns by slot, net consumption, output, item components and run count. Allow disk space for these files. Training uses up to 256 recent samples held in the equipment controller. Sequence assembly records are excluded from training.
+
+| Source | Supported operations |
+| --- | --- |
+| Molecular Assembler | Crafting, including retained ingredients and returned containers |
+| Furnace, Blast Furnace, Smoker | Smelting, blasting and smoking respectively |
+| AE2 Inscriber and Charger | Inscribing, processor assembly and recipe-based charging |
+| With Mekanism installed | Deterministic item recipes in the Crusher, Enrichment Chamber, Energized Smelter and their factory variants |
+
+Processes involving fluids, chemicals or randomized byproducts require dedicated adapters.
 
 ## Simulated crafting and processing
 
-Both rooms need a working network room in the same factory. Place one controller against the inner wall of each room.
+Both workshops require a formed network room and equipment workshop in the same factory. Simulated crafting uses reinforced outer walls and shielded inner walls. It accepts crafting recipes. Simulated processing adds a soundproof layer between those walls and supports both crafting and adapted processing operations.
 
-- For crafting, build reinforced outer walls and shielded inner walls. Insert up to nine crafting patterns. Disable fluid substitution for recipes with fluid alternatives. Simulated workshops accept item inputs only.
-- For processing, build reinforced, soundproof and shielded walls from outside to inside. Put a machine item in the first slot and up to eight processing patterns in the others. The machine stays in its slot. Supported machines include furnaces, blast furnaces, smokers, stonecutters, AE2 Inscribers, single-block IFN sequence machines and single-block machines with an adapter. List reusable presses in the outputs too. Unknown machines, fluid processing patterns and mismatched recipes will not publish.
+Run `col train 32`, monitor epochs with `collector`, then run `col deploy` for an API key. After collecting a sample of sand smelted into glass, replace KEY and the example addresses below. The processing workshop here is 192.168.0.34.
 
-### Run a batch and compare solvers
+```
+industrial 192.168.0.34 connect 192.168.0.33 KEY
+industrial 192.168.0.34 submit {"target":"minecraft:glass","count":16}
+industrial 192.168.0.34 status
+```
 
-1. Right-click the controller. Use the upper arrows to select an installed pattern. Only patterns in this controller can run here. The lower arrows page through the tensor. Hover over a row to see its full text. Before your first order, the table previews ingredients, products and returned containers for one run.
-2. Leave the solver set to `/os/lib/greedy.ls` and place an order at an ME terminal. Once the crafting CPU selects the actual ingredients and batch size, the workshop issues one ticket for that batch. The table now shows the targets to fit. Rows marked `!` require an exact match. Examples include items with data components, ingredients that leave containers and reusable presses.
-3. Hover over the status or **Log & gain** to see the ticket ID, batch size and results. Compare the baseline cost `base` with your solution's `cost`. The total absolute error is `L1`. Production takes `ticks` game ticks against a baseline of 40. Waiting for compute and solving take additional time.
-4. Enter `/os/lib/descent.ls` in the solver field. Click **Apply** or press Enter. Repeat the order and compare times for equal batch sizes. Each slot stores its own path. Press Esc to discard edits. Clear the field and apply to restore the default.
+In LoomScript use `import "std/industrial" as ind;` for `ind.train`, `ind.deploy`, `ind.connect`, `ind.submit`, `ind.status` and `ind.cancel`. Refresh your key after retraining or redeployment. Request a whole multiple of the output per run.
 
-The default script fills each row with as many 7-unit operations as it can, then uses 4s and 1s for the remainder. The second script also tries other combinations and shared operations across neighboring rows. Run `cat /os/lib/std/solver.ls` in [LoomShell](../loom/os.md) to read both algorithms.
+The model predicts materials from samples. Only after reserving them does the controller verify the current recipe. Printing 64 logic circuits borrows one logic press and consumes 64 gold ingots. The press returns to ME after delivery. Assembling processors consumes the printed circuits, printed silicon and redstone. Baking eight cakes returns 24 empty buckets. If a tool changes durability or components, supply a separate starting tool per run. Each used tool returns in the state specified by the recipe.
 
-### How a solution earns a speedup
-
-For each ingredient, the workshop selects the first pattern published by any workshop in the same factory that lists this ingredient as its primary output. It expands one level, rounding up the number of runs needed for the whole batch. It skips that branch if the current recipe returns the ingredient or the upstream recipe consumes the ingredient or any output of the current recipe. Identical materials share a row. The workshop also skips a branch if it would take the ticket past 81 rows or any quantity past the unsigned 128-bit limit. Upstream quantities affect the score only. The workshop never charges for those ingredients twice.
-
-Divide each quantity by the shared `scale` and round up to get a target between 1 and 1,000,000. **The solution changes production time only.** The workshop still consumes all ingredients and delivers the recipe's products and returned containers. Overshooting a target gives no extra items.
-
-The solver script produces four integer weights per row in order. Each weight is the number of times to use that operation, from 0 to 1,000,000. Join all weights with commas and no spaces. The last row's fourth weight must be zero.
-
-| Position | Effect per use | Cost |
-| --- | --- | --- |
-| 1 | Add 1 to this row | 8 |
-| 2 | Add 4 to this row | 15 |
-| 3 | Add 7 to this row | 23 |
-| 4 | Add 3 each to this row and the next | 16 |
-
-For a single target of 32, `32,0,0,0` costs 256. With `0,1,4,0`, one 4 and four 7s give exactly 32 at a cost of 107. Production takes 17 ticks instead of 40. For two targets of 3, the default solver works row by row and production takes 40 ticks. Switch to `/os/lib/descent.ls` to get `0,0,0,1,0,0,0,0`. One shared operation covers both rows, reducing production to 14 ticks.
-
-The baseline cost is eight times the sum of all targets. Add up the absolute errors for each row to get `L1`. Errors on different rows cannot cancel out. The solution costs the sum of operation costs plus `12 × L1`. Round `40 × solution cost ÷ baseline cost` up to get the production time in ticks.
-
-- A mismatch on any `!` row or a total error above 20% of the target sum rejects the solution.
-- Above 5% and up to 20% error, production takes at least 30 ticks. At 5% or less, the regular formula applies.
-
-### Solve tickets with LoomScript
-
-Use `nano /home/mine.ls` in LoomShell to save this script. Set the slot's solver path to `/home/mine.ls`. The workshop starts an isolated LS job for each batch. Replace `solver.greedy(t)` with your own algorithm as you experiment.
-
-~~~ls
-import "std/solver" as solver;
-let t = solver.next();
-if (t == "") { return 0; }
-let answer = solver.greedy(t);
-solver.commit(t, answer);
-return 0;
-~~~
-
-Custom paths must start with `/home/`, end in `.ls` and fit within 120 characters. An automatic job loads only the selected script and `std/solver`. It can read its ticket but cannot interact with the world. A ticket with `k` rows prepays `32 + 4 × k` CU at 4,096 steps per CU. This payment can span several ticks. The job has 64 KiB of memory. Submit once. A return value of `QUEUED` means the workshop will check the solution. A failed job or rejected solution uses baseline speed.
-
-To handle tickets from a regular LS job, set the slot to `@ls`. Save the example below as `/home/manual.ls`, place an order and enter `run /home/manual.ls` as root in this factory. Regular jobs use the factory’s compute and memory. If tickets expire, check `compute` and `meminfo`, then try a compute pool or a shorter program. This example takes one ticket. An empty string from `next()` means no ticket is available.
-
-~~~ls
-import "std/solver" as solver;
-let t = solver.next();
-if (t == "") { return 0; }
-let answer = solver.coordinateDescent(t);
-print solver.commit(t, answer);
-print solver.read(t, "status");
-print solver.read(t, "detail");
-return 0;
-~~~
-
-`solver.size(t)` returns the row count. `solver.target(t,i)` returns the numeric target at zero-based index `i`. `solver.read(t,key)` returns text. Read `item0`, `qty0`, `target0` and `hard0` for the first row's item, raw quantity, scaled target and exact-match flag. Read `batch`, `scale`, `baselineSteps` and `deadline` for the actual operation count, scale, baseline cost and expiration tick. Read `detail` for the ticket ID, diagnostics and, once graded, cost and production time.
-
-Manual submission returns `OK` or an `ERR_*` code. For `ERR_FIT`, check the total error. For `ERR_CONSERVATION_VIOLATION`, check the exact-match rows. For `ERR_TOPOLOGY`, remove the last row's link to the next row. The same job can correct a rejected solution before the deadline. A different process receives `ERR_OWNER` on submission. A changed order invalidates the ticket and returns `ERR_STALE`. A ticket is bound to the actual ingredients, pattern, processing machine, order and batch size. It accepts one successful submission. If an active order goes 1,200 ticks from ticket issue without an accepted solution, the controller reports `ERR_EXPIRED` and runs the batch at baseline speed.
-
-### Batch size and delivery
-
-Production also consumes compute. The first CU covers up to 32 operations per batch. Each additional CU doubles the limit. Furnaces, blast furnaces, smokers and stonecutters count one operation per input item. A furnace pattern with 64 sand takes 64 operations. Other machines default to one operation per pattern execution.
-
-Each simulated workshop can run up to 18,446,744,073,709,551,615 operations per tick across all crafting CPUs. Individual jobs still depend on AE2's quantity limits, ingredients, power, CPU capacity and storage space. The factory router holds products and returned containers until the original network accepts them. Breaking the router puts undelivered items in order recovery cells.
+`WAIT_MATERIAL` means some items are missing. Use `industrial 192.168.0.34 cancel` to release reserved items. An invalid prediction costs the batch's consumables and returns borrowed tools, one strange product and one failure report. When ME is full, the controller holds pending deliveries.
 
 ## Displays and holograms
 
 Stack compute columns in the four corners. Their end caps join automatically. Tile up to 1,024 panels into a rectangle. Attach one hub along the outside edge facing the same way. Connect a factory cable to the back of the hub. It takes one channel and no IP address. Each panel adds two channels, so a 14×7 wall needs 197 channels. Loss of power or channels blanks the screen. Right-click the hub with an empty hand to switch inputs. Sneak and right-click to check status.
 
-HDMI 1 follows the simulation controller in the same room. It previews the first valid pattern until a ticket supplies batch size, verified cost and production time. The speed multiplier divides the 40-tick baseline by the verified duration. Surround a projector with eight projection frames at the same level. Keep five blocks clear over the entire 3×3 base. The hologram represents the output item type.
+HDMI 1 follows the simulation controller in the same room. It shows the target, quantity and inference progress for an order. Surround a projector with eight projection frames at the same level. Keep five blocks clear over the entire 3×3 base. The hologram represents the output item type.
 
 HDMI 2 accepts LoomShell text. Run `display list` to identify local hubs and `display info` to check the terminal’s 36 KiB of VRAM. As root, run `display write 1 Line ready` or `display load 1 /home/log.txt` to send UTF-8 text to the first screen. The viewport shows the first lines and clips long rows. Run `display clear 1` to clear it or `display select 1 1` to restore workshop telemetry. Only the input selection persists. Resend text after disconnecting or reloading.
 
@@ -214,7 +207,7 @@ HDMI 2 accepts LoomShell text. Run `display list` to identify local hubs and `di
 
 Place the unit on the factory floor. Its back faces the center of the entrance wall one block away. Attach a powered factory cable to the side. The unit needs a unique factory IP address and one channel. Look up the address on the network room panel.
 
-Sneak and right-click with an empty hand to cycle through blueprints. The base set includes the network room (8×8×6), sequence assembly (8 wide, 16 deep, 8 high), simulated crafting and simulated processing (both 32×32×32). Installing the relevant mods adds lightning, soundproof lightning, petrochemical and Pandora blueprints. Right-click to start, pause or resume. Allow space for the unit outside the footprint. A simulation hall also needs an operating network room. Feed FE to the energy acceptor behind the display to power its local AE grid.
+Sneak and right-click with an empty hand to cycle through blueprints. The base set includes the network room (8×8×6), sequence assembly (8 wide, 16 deep, 8 high), equipment (36×36×24), simulated crafting and simulated processing (both 32×32×32). Installing the relevant mods adds lightning, soundproof lightning, petrochemical and Pandora blueprints. Right-click to start, pause or resume. Allow space for the unit outside the footprint. Build the network room before the equipment workshop. Both must be operational to use a simulation workshop. Feed FE to the energy acceptor behind the display to power its local AE grid.
 
 **The only material port is logical face α.** Hoppers, pipes and adjacent inventories have no access. Use `io/materials 192.168.0.21` to see α stock and the full blueprint bill. Replace the sample IP throughout. This standalone LS example transfers the floor tiles for one assembly hall from the main ME grid.
 
@@ -251,6 +244,14 @@ Automatic mode draws from the main ME grid, then from factory bus storage. Chang
 <RecipesFor id="ifn:network_room_controller" />
 
 <RecipesFor id="ifn:crafting_workshop_controller" />
+
+<RecipesFor id="ifn:equipment_controller" />
+
+<RecipesFor id="ifn:data_collector" />
+
+<RecipesFor id="ifn:service_lift" />
+
+<RecipesFor id="ifn:parallel_module" />
 
 <RecipesFor id="ifn:simulated_crafting_controller" />
 

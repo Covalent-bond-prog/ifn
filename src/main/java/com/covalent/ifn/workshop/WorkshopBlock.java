@@ -18,7 +18,9 @@ import net.minecraft.world.phys.BlockHitResult;
 
 public final class WorkshopBlock extends AEBaseEntityBlock<WorkshopController> {
     public enum Kind {
-        NETWORK, CRAFTING, SIMULATION, PROCESSING, LIGHTNING, PETROCHEMICAL, PANDORA;
+        NETWORK, CRAFTING, SIMULATION, PROCESSING, LIGHTNING, PETROCHEMICAL, PANDORA, EQUIPMENT;
+        public boolean inference() { return this == SIMULATION || this == PROCESSING; }
+        public boolean service() { return inference() || this == CRAFTING || this == EQUIPMENT; }
         public boolean processing() { return this == PROCESSING || this == PETROCHEMICAL || this == PANDORA; }
         public boolean simulated() { return this == SIMULATION || processing(); }
     }
@@ -29,7 +31,8 @@ public final class WorkshopBlock extends AEBaseEntityBlock<WorkshopController> {
     }
     public void bind() {
         setBlockEntity(WorkshopController.class, IfnBlockEntities.WORKSHOP.get(), null,
-                kind == Kind.LIGHTNING ? (world, pos, state, controller) -> controller.tickLightning() : null);
+                kind == Kind.LIGHTNING ? (world, pos, state, controller) -> controller.tickLightning()
+                : kind.service() ? (world, pos, state, controller) -> controller.service().tick() : null);
     }
     @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hit) {

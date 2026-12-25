@@ -41,6 +41,7 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
         layout.powerRacks(level, on);
         if (layout.mounted() != 0) invalidateBus();
     }
+
     private transient FactoryBus cachedBus;
     private java.util.List<appeng.api.implementations.blockentities.IChestOrDrive> mounted = java.util.List.of();
     private transient long cachedBusTick = Long.MIN_VALUE;
@@ -152,6 +153,7 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
         var oldLayout = layout;
         FactoryMultiblock.refresh(level, worldPosition);
         if (master && formed) {
+
             if (oldLayout == layout) {
                 bindWorkshops();
                 if (rackPower) layout.powerRacks(level, true);
@@ -170,7 +172,7 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
             var be = level.getBlockEntity(pos);
             if (be instanceof com.covalent.ifn.workshop.WorkshopController c) {
                 c.bind(this);
-                if (c.kind().simulated()) for (var device : room.devices()) {
+                if ((c.kind().simulated() || c.kind()==com.covalent.ifn.workshop.WorkshopBlock.Kind.EQUIPMENT)) for (var device : room.devices()) {
                     if (level.isLoaded(device)) com.covalent.ifn.display.DisplayLink.bind(level.getBlockEntity(device), pos);
                 }
             }

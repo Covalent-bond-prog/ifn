@@ -26,7 +26,28 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import static com.covalent.ifn.workshop.WorkshopBlock.Kind;
 
-public final class WorkshopController extends AEBaseInvBlockEntity {
+public final class WorkshopController extends AEBaseInvBlockEntity implements com.covalent.ifn.factory.IFactoryDevice {
+    private final ServiceNode service = new ServiceNode(this);
+    private final com.covalent.ifn.sequence.AssemblyService assemblyService = new com.covalent.ifn.sequence.AssemblyService(this);
+    public ServiceNode service() { return service; }
+    public com.covalent.ifn.sequence.AssemblyService assemblyService() { return assemblyService; }
+    @Override public boolean needsFactoryAddress() { return true; }
+    @Override public String factoryDeviceName() { return getBlockState().getBlock().getName().getString(); }
+    @Override public boolean triggerEvent(int id, int data) {
+        if (id == 87 && kind() == Kind.CRAFTING) return assemblyService.motion(data);
+        if (id == 88 && kind().service()) return service.pulse(data);
+        return super.triggerEvent(id, data);
+    }
+    @Override public void addAdditionalDrops(net.minecraft.world.level.Level world, BlockPos pos, List<ItemStack> drops) {
+        super.addAdditionalDrops(world, pos, drops);
+        service.drops(drops);
+        if (kind() == Kind.CRAFTING) assemblyService.drops(drops);
+    }
+    @Override public void clearContent() {
+        super.clearContent();
+        service.clear();
+        if (kind() == Kind.CRAFTING) assemblyService.clear();
+    }
     private final AppEngInternalInventory slots;
     private BlockPos owner;
     private AssemblyBoost assembly = AssemblyBoost.NONE;
@@ -45,7 +66,7 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
 
     public WorkshopController(BlockPos pos, BlockState state) {
         super(IfnBlockEntities.WORKSHOP.get(), pos, state);
-        int size = switch (kind()) { case NETWORK -> 3; case LIGHTNING -> 0; default -> 9; };
+        int size = switch (kind()) { case NETWORK -> 3; case CRAFTING, SIMULATION, PROCESSING, EQUIPMENT, LIGHTNING -> 0; default -> 9; };
         slots = new AppEngInternalInventory(this, size, 1, new IAEItemFilter() {
             @Override public boolean allowInsert(InternalInventory inv, int slot, ItemStack stack) {
                 if (kind() == Kind.NETWORK) return stack.is(IfnItems.RANGE_CARD.get());
@@ -56,10 +77,12 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
     }
     @Override public AppEngInternalInventory getInternalInventory() { return slots; }
     public Kind kind() { return ((WorkshopBlock)getBlockState().getBlock()).kind; }
+    @Override public void setRemoved() { service.unload(); super.setRemoved(); }
+    @Override public void onChunkUnloaded() { service.unload(); super.onChunkUnloaded(); }
     public void bind(FactoryControllerPanelBlockEntity candidate) {
         if (owner != null && owner.compareTo(candidate.getBlockPos()) < 0 && panel() != null) return;
         owner = candidate.getBlockPos();
-        if (kind() == Kind.CRAFTING) bindAssembly(candidate.shape().layout().at(worldPosition));
+        if (kind() == Kind.CRAFTING) assemblyRoom=candidate.shape().layout().at(worldPosition);
         if (kind() == Kind.LIGHTNING) {
             var room = candidate.shape().layout().at(worldPosition);
             if (room != null && room.loaded(level)) for (var pos : room.devices())
@@ -146,8 +169,11 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
                 || !(level.getBlockEntity(owner) instanceof FactoryControllerPanelBlockEntity panel)
                 || panel.shape() == null) return null;
         var layout = panel.shape().layout();
-        if (kind().simulated() && layout.rooms().stream().noneMatch(r -> r.type().id().equals(com.covalent.ifn.api.workshop.WorkshopRegistry.NETWORK) && r.loaded(level)
+        if ((kind().simulated() || kind()==Kind.EQUIPMENT) && layout.rooms().stream().noneMatch(r -> r.type().id().equals(com.covalent.ifn.api.workshop.WorkshopRegistry.NETWORK) && r.loaded(level)
                 && r.controllers().stream().anyMatch(p -> level.getBlockEntity(p) instanceof WorkshopController c && c.kind()==Kind.NETWORK && c.panel()==panel))) return null;
+        if (kind().inference() && layout.rooms().stream().noneMatch(r -> r.type().id().equals(com.covalent.ifn.api.workshop.WorkshopRegistry.EQUIPMENT)
+                && r.loaded(level) && r.controllers().stream().anyMatch(p -> level.getBlockEntity(p) instanceof WorkshopController c
+                && c.kind()==Kind.EQUIPMENT && c.panel()==panel))) return null;
         var room = layout.at(worldPosition);
         return room != null && room.type().controller() == getBlockState().getBlock() && room.loaded(level) ? panel : null;
     }
@@ -248,6 +274,8 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
     }
     @Override public void saveAdditional(CompoundTag tag, HolderLookup.Provider registry) {
         super.saveAdditional(tag, registry);
+        if (kind().service()) tag.put("service", service.save(registry));
+        if (kind() == Kind.CRAFTING) tag.put("assemblyService", assemblyService.save(registry));
         if (kind().simulated()) {
             var programs = new CompoundTag();
             for (int i = 0; i < slots.size(); i++)
@@ -257,6 +285,13 @@ public final class WorkshopController extends AEBaseInvBlockEntity {
     }
     @Override public void loadTag(CompoundTag tag, HolderLookup.Provider registry) {
         super.loadTag(tag, registry);
+        if (kind().service()) {
+            service.load(tag.getCompound("service"), registry);
+
+            if (!tag.contains("service")) for (int i = 0; i < 9; i++)
+                service.recover(ItemStack.parseOptional(registry, tag.getCompound("inv").getCompound("item" + i)));
+        }
+        if (kind() == Kind.CRAFTING) assemblyService.load(tag.getCompound("assemblyService"), registry);
         if (kind().simulated()) {
             var programs = tag.getCompound("solvers");
             for (int i = 0; i < slots.size(); i++) if (operatorSlot(i)) {

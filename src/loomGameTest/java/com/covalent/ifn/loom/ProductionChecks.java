@@ -33,7 +33,7 @@ final class ProductionChecks {
         var root = host.router().getBlockPos();
         var drive = root.north();
         level.setBlockAndUpdate(drive,appeng.core.definitions.AEBlocks.DRIVE.block().defaultBlockState());
-        level.setBlockAndUpdate(drive.above(),appeng.core.definitions.AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        LoomGameFactory.battery(level,drive.above());
         level.setBlockAndUpdate(drive.east(),appeng.core.definitions.AEBlocks.CRAFTING_STORAGE_1K.block().defaultBlockState());
         level.setBlockAndUpdate(drive.west(),IfnBlocks.ROOT_CONTROLLER_UNIT.get().defaultBlockState());
         var authority = (com.covalent.ifn.block.RootControllerUnitBlockEntity) level.getBlockEntity(drive.west());

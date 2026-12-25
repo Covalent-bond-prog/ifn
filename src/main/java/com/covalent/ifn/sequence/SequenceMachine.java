@@ -174,6 +174,7 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
     public void configure(int side) {
         if(side<0 || side>=6 || !canConfigure())return;
         int next=(map[side]+1)%(faces()+1);
+
         if(map[side]==0){
             for(int label=1;label<=faces();label++){
                 boolean used=false;
@@ -313,6 +314,9 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
             for (int i = 0; i < batch; i++) if (level.random.nextInt(4) == 0) copies++;
         }
         outputRemaining = output.getCount() * copies;
+        if (com.covalent.ifn.workshop.ServiceNode.watched(this) && !kind().lightning())
+            com.covalent.ifn.workshop.ServiceNode.capture(this,prefix.stream()
+                    .map(s->new ItemStack(s.item(),s.count())).toList(),output,"sequence",batch);
         outFace = recipe.output().face();
         pending = null;
         assembling = false;
@@ -417,6 +421,7 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
             public ItemStack insertItem(int i,ItemStack s,boolean sim){return i==0?insert(physical(side),s,sim):s;}
         };return ports[idx];
     }
+
     private void refreshStructureVisuals(long now) {
         var parts = structure();
         long next = now + 20;
@@ -498,10 +503,12 @@ public final class SequenceMachine extends AENetworkedBlockEntity implements IFa
         assembling=t.getBoolean("assembling");output=ItemStack.parseOptional(r,t.getCompound("product"));pending=t.contains("recipe")?SequenceRecipes.migrateId(ResourceLocation.tryParse(t.getString("recipe"))):null;
         if (collapseSlot != null) collapseSlot.readFromNBT(t, "collapse", r);
         if (kind().lightning()) {
+
             delay = 0;
             unpaidStep = t.getBoolean("unpaidStep");
             pulsePaid = Math.clamp(t.getInt("pulsePaid"), 0, kind().lightningCost(finalPulse()) - 1);
         }
+
         int maxBatch = Math.max(1, boostedLimit(kind().maxParallel, AssemblyBoost.MAX_PARALLEL_BONUS));
         selectedBatch=Math.clamp(t.getInt("selectedBatch"),0,maxBatch);
         batch=Math.clamp(t.getInt("batch"),1,maxBatch);

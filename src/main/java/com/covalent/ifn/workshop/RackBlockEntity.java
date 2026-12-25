@@ -21,7 +21,15 @@ public final class RackBlockEntity extends AEBaseInvBlockEntity {
             return fits(slot, stack);
         }
     });
-    private boolean powered;
+    static long revision;
+    private boolean powered, computing;
+    @Override public void setRemoved() {
+        if (level!=null && !level.isClientSide) revision++;
+        super.setRemoved();
+    }
+    public void computing(boolean value) {
+        if (computing != value) { computing = value; markForUpdate(); }
+    }
     private int clientFaces;
 
     public RackBlockEntity(BlockPos pos, BlockState state) {
@@ -31,7 +39,7 @@ public final class RackBlockEntity extends AEBaseInvBlockEntity {
 
     public static int height(ItemStack stack) {
         if (stack.isEmpty()) return 0;
-        if (stack.getItem() instanceof RackSwitchItem || stack.is(IfnItems.NETWORK_SWITCH.get())) return RackSwitchItem.UNITS;
+        if (stack.getItem() instanceof Platform || stack.getItem() instanceof RackSwitchItem || stack.is(IfnItems.NETWORK_SWITCH.get())) return RackSwitchItem.UNITS;
         return stack.getItem() instanceof BlockItem && !stack.is(IfnItems.RACK.get()) ? 1 : 0;
     }
 
@@ -65,11 +73,11 @@ public final class RackBlockEntity extends AEBaseInvBlockEntity {
     }
     public boolean running(int unit) {
         int slot = anchor(unit);
-        return powered && slot >= 0 && height(inventory.getStackInSlot(slot)) == RackSwitchItem.UNITS;
+        return slot >= 0 && (inventory.getStackInSlot(slot).getItem() instanceof Platform ? computing : powered) && height(inventory.getStackInSlot(slot)) == RackSwitchItem.UNITS;
     }
     public int switches() {
         int total = 0;
-        for (var stack : inventory) if (height(stack) == RackSwitchItem.UNITS) total++;
+        for (var stack : inventory) if (!(stack.getItem() instanceof Platform) && height(stack) == RackSwitchItem.UNITS) total++;
         return total;
     }
     public int copperPorts() {
@@ -84,13 +92,14 @@ public final class RackBlockEntity extends AEBaseInvBlockEntity {
             if (stack.isEmpty()) continue;
             int face = stack.getItem() instanceof RackSwitchItem item ? item.model().ordinal() + 1
                     : stack.is(IfnItems.NETWORK_SWITCH.get()) ? LEGACY : PASSIVE;
-            if (active && face != PASSIVE) face |= LIVE;
+            if (stack.getItem() instanceof Platform) face = computing ? 14 : 8;
+            else if (active && face != PASSIVE) face |= LIVE;
             mask |= face << (4 * i);
         }
         return mask;
     }
     @Override public void onChangeInventory(AppEngInternalInventory inv, int slot) {
-        if (level != null && !level.isClientSide) markForUpdate();
+        if (level != null && !level.isClientSide) { revision++; markForUpdate(); }
     }
     @Override protected void writeToStream(RegistryFriendlyByteBuf buf) {
         super.writeToStream(buf);

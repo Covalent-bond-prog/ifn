@@ -24,7 +24,7 @@ final class DhcpChecks {
         var switchPos = cablePos.east();
         var machinePos = switchPos.east();
         test.setBlock(rootPos, IfnBlocks.ROOT_CONTROLLER_UNIT.get());
-        test.setBlock(rootPos.west(), AEBlocks.CREATIVE_ENERGY_CELL.block());
+        LoomGameFactory.battery(test.getLevel(),test.absolutePos(rootPos.west()));
         test.setBlock(routerPos, IfnBlocks.NETWORK_ROUTER_L3.get().defaultBlockState()
                 .setValue(NetworkRouterBlock.FACING, Direction.WEST));
         test.setBlock(switchPos, IfnBlocks.NETWORK_SWITCH.get().defaultBlockState()

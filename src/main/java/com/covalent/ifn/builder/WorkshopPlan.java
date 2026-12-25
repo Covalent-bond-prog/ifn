@@ -30,6 +30,7 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
         if (LIGHTNING) Collections.addAll(names, "lightning", "lightning_quiet");
         if (PETROCHEMICAL_CONTROLLER != null) names.add("petrochemical");
         if (PANDORA_CONTROLLER != null) names.add("pandora");
+        names.add("equipment");
         return List.copyOf(names);
     }
 
@@ -69,6 +70,7 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
     public static Block controller(String name) {
         if (!NAMES.contains(name)) throw new IllegalArgumentException("Unknown workshop " + name);
         return switch (name) {
+            case "equipment" -> EQUIPMENT_CONTROLLER.get();
             case "network" -> NETWORK_ROOM_CONTROLLER.get();
             case "assembly" -> CRAFTING_WORKSHOP_CONTROLLER.get();
             case "craft" -> SIMULATED_CRAFTING_CONTROLLER.get();
@@ -81,6 +83,7 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
     }
 
     private record Size(int width, int depth, int height) {}
+    private static final Size EQUIPMENT = new Size(36,36,24);
     private static final Size NETWORK = new Size(8, 8, 6);
     private static final Size ASSEMBLY = new Size(8, 16, 8);
     private static final Size SIMULATION = new Size(32, 32, 32);
@@ -92,6 +95,7 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
     private static Size size(String name) {
         if (!NAMES.contains(name)) throw new IllegalArgumentException("Unknown workshop " + name);
         return switch (name) {
+            case "equipment" -> EQUIPMENT;
             case "network" -> NETWORK;
             case "assembly" -> ASSEMBLY;
             case "craft", "process" -> SIMULATION;
@@ -117,7 +121,7 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
         Block[] walls = switch (name) {
             case "network" -> new Block[]{shield};
             case "assembly" -> new Block[]{shield, acoustic};
-            case "craft" -> new Block[]{reinforced, shield};
+            case "equipment", "craft" -> new Block[]{reinforced, shield};
             case "process" -> new Block[]{reinforced, acoustic, shield};
             case "lightning", "pandora" -> new Block[]{reinforced, shield};
             case "petrochemical" -> new Block[]{SEALED_PRESSURE_WALL.get(), HEATPROOF_WALL.get()};
@@ -129,6 +133,7 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
         var floor = unit.below().relative(back).relative(right, 1 - size.width / 2);
         var far = floor.relative(right, size.width - 1).relative(back, size.depth - 1).above(size.height - 1);
         var steps = new ArrayList<Step>();
+
         for (int y = -1; y <= size.height - 2; y++) for (int z = 0; z < size.depth; z++) {
             var row = floor.relative(back, z).above(y + 1);
             int end = Math.min(z, size.depth - 1 - z);
@@ -150,11 +155,14 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
                     } else state = walls[ring].defaultBlockState();
                 } else if (y == 0 && x == walls.length && z == walls.length) {
                     state = controller(name).defaultBlockState();
+                } else if (size == EQUIPMENT) {
+                    state = equipment(x,y,z,front);
                 } else if (size == PETROCHEMICAL || size == PANDORA) {
                     Block block = size == PETROCHEMICAL ? IndustrialPlans.petrochemical(x, y, z)
                             : IndustrialPlans.pandora(x, y, z);
                     state = block == null ? null : block.defaultBlockState();
                 } else if (size == ARC || size == QUIET) {
+
                     int offset = size == QUIET ? 1 : 0;
                     state = lightning(x-offset, y, z-offset, front);
                 } else if (y == size.height - 2) {
@@ -191,6 +199,7 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
             if (bay == 2 && (u == 5 || v == 8)) return WORKSHOP_RING_LIGHT.get().defaultBlockState();
             return SHIELDED_WALL.get().defaultBlockState();
         }
+
         if (bay == 0) {
             if (y == 0) return copper.defaultBlockState();
             if (y == 1) return SEQUENCE.get(SequenceBlock.Kind.LIGHTNING).get().defaultBlockState()
@@ -204,11 +213,13 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
         }
         if (y == 0 && x == 11 && z == 23 || y == 1 && (u == 4 && z >= 8 && z <= 23 || u >= 4 && z == 23))
             return FACTORY_CABLE.get().defaultBlockState();
+
         if (bay == 1 && (y == 8 || y == 11)) return (u == 5 || v == 8 ? grille : copper).defaultBlockState();
         if (bay == 1 && u != 5 && v != 8 && y >= 9)
             return (y == 12 ? WORKSHOP_RING_LIGHT.get() : Blocks.CHAIN).defaultBlockState();
         if (bay == 1 && y == 0 && u <= 5)
             return (u == 4 && v == 8 ? WORKSHOP_GRID_LIGHT.get() : steel).defaultBlockState();
+
         if (v == 5 || v == 11) {
             if (u == 2) return (y == 2 || y == 9 ? copper : y == 3 ? WORKSHOP_STRIP_LIGHT.get() : steel).defaultBlockState();
             if (u == 3 && (y == 0 || y >= 9)) return copper.defaultBlockState();
@@ -244,19 +255,67 @@ public record WorkshopPlan(String name, List<Step> steps, BlockPos minCorner, Bl
         return inner;
     }
 
+    private static BlockState equipment(int x,int y,int z,Direction front) {
+        int u=Math.min(x,35-x), v=Math.min(z,35-z);
+        int h=y%8;
+        if (y==22 || h==7) {
+            Block base=y==22 ? SHIELDED_WALL.get() : WORKSHOP_FLOOR.get();
+            if ((u==4 || u==10 || u==16) && v>3)
+                base=z%6==0 ? RADIATOR.get() : WORKSHOP_STRIP_LIGHT.get();
+            else if (v==3 && u%4==2) base=WORKSHOP_RING_LIGHT.get();
+            return base.defaultBlockState();
+        }
+        if (x==30 && z==4 && h==0) return SERVICE_LIFT.get().defaultBlockState();
+        if (x==31 && z==4 || u==3 && v==3) return COMPUTE_COLUMN.get().defaultBlockState()
+                .setValue(UP,h<6 && y!=21).setValue(DOWN,h>0);
+        if (y>=8) {
+            if (u>=5 && u<=14 && v>=6 && z%6!=0 && h<3 && (u%4==1 || u%4==2))
+                return RACK.get().defaultBlockState().setValue(HORIZONTAL_FACING,
+                        (x<18)==(u%4==1) ? front.getClockWise() : front.getCounterClockWise());
+            if (h==3 && u>=5 && u<=14 && u%4<3 && v>=6 && z%6!=0) return RADIATOR.get().defaultBlockState();
+            if (h==0 && v==3 && u==17) return WORKSHOP_RAY_LIGHT.get().defaultBlockState();
+        } else {
+            if (x==3 && z==2 && h==0) return DATA_COLLECTOR.get().defaultBlockState();
+            if (z==30 && u>=10 && h>=1 && h<=5) return DISPLAY_PANEL.get().defaultBlockState().setValue(HORIZONTAL_FACING,front);
+            if (z==30 && x==17 && h==0) return DISPLAY_HUB.get().defaultBlockState().setValue(HORIZONTAL_FACING,front);
+            if (z==31 && x==17 && h==0) return FACTORY_CABLE.get().defaultBlockState();
+            if (z==31 && x==16 && h==0) return AEBlocks.ENERGY_ACCEPTOR.block().defaultBlockState();
+            if (u==2 && v>=7 && v<=15 && h<4) {
+                if (z%4==0) return COMPUTE_COLUMN.get().defaultBlockState().setValue(UP,h<3).setValue(DOWN,h>0);
+                return (h==0 || h==3 ? PROJECTOR_FRAME.get() : Blocks.TINTED_GLASS).defaultBlockState();
+            }
+            if ((z==13 || z==21) && u>=8 && u<16 && h==0) return PROJECTOR_FRAME.get().defaultBlockState();
+            if ((z==13 || z==21) && u>=8 && u<16 && h==1 && u%4!=0)
+                return (u%4==2 ? WORKSHOP_STRIP_LIGHT.get() : Blocks.TINTED_GLASS).defaultBlockState();
+            if (z==30 && u>=10 && h==0) return Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+            if ((z==12 || z==20) && u>=8 && u<16 && h==0)
+                return (u%3==0 ? WORKSHOP_GRID_LIGHT.get() : Blocks.SMOOTH_QUARTZ).defaultBlockState();
+            if (v==6 && u==6) return (h==4 ? WORKSHOP_RING_LIGHT.get() : Blocks.TINTED_GLASS).defaultBlockState();
+        }
+        return null;
+    }
     private static BlockState interior(Size size, int x, int y, int z, int layers, Direction front) {
         if (size == NETWORK) {
             if (y == 0 && z == 6 && x >= 2 && x <= 5)
                 return RACK.get().defaultBlockState().setValue(HORIZONTAL_FACING, front);
         } else if (size == ASSEMBLY) {
-            if (y != 0 || x != 2 && x != 5) return null;
-            if (z == 4 || z == 11) return AEBlocks.MOLECULAR_ASSEMBLER.block().defaultBlockState();
-            if (z == 5 || z == 10) return FACTORY_CABLE.get().defaultBlockState();
-            if (z == 6 || z == 9) {
-                var tier = x == 2 ? SequenceBlock.Kind.BASIC : z == 6 ? SequenceBlock.Kind.CERTUS : SequenceBlock.Kind.FLUIX;
-                return SEQUENCE.get(tier).get().defaultBlockState().setValue(HORIZONTAL_FACING,
-                        x == 2 ? front.getCounterClockWise() : front.getClockWise());
+            if (x!=2 && x!=5) {
+                if (y==4 && (z==5 || z==10)) return WORKSHOP_STRIP_LIGHT.get().defaultBlockState();
+                return null;
             }
+            if (z==2 || z==13) {
+                if (y==0) return PROJECTOR_FRAME.get().defaultBlockState();
+                if (y==1 || y==5) return WORKSHOP_RING_LIGHT.get().defaultBlockState();
+                return null;
+            }
+            if (z<4 || z>11) return null;
+            if (y==0) return PROJECTOR_FRAME.get().defaultBlockState();
+            if (z==5 || z==10) {
+                if (y==4) return WORKSHOP_RING_LIGHT.get().defaultBlockState();
+                if (y<4) return COMPUTE_COLUMN.get().defaultBlockState().setValue(DOWN,y>1).setValue(UP,y<3);
+            }
+            if (y==4) return RADIATOR.get().defaultBlockState();
+            if (y==1) return (z%3==0?WORKSHOP_GRID_LIGHT.get():Blocks.TINTED_GLASS).defaultBlockState();
         } else {
             if ((x == 6 || x == 25) && (z == 6 || z == 25))
                 return COMPUTE_COLUMN.get().defaultBlockState().setValue(DOWN, y > 0).setValue(UP, y < size.height - 3);

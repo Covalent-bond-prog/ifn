@@ -122,6 +122,21 @@ public final class LoomGameTests {
         DhcpChecks.changePrefix(test);
     }
 
+    @GameTest(template="loom_lab", batch="network_services", timeoutTicks=1200)
+    public static void routedStorageAndLocalCrafting(GameTestHelper test) {
+        RoutedServicesChecks.run(test, RoutedServicesChecks.Wiring.ROUTER_THEN_SWITCH);
+    }
+
+    @GameTest(template="loom_lab", batch="network_services", timeoutTicks=1200)
+    public static void switchedUplinkAndLocalCrafting(GameTestHelper test) {
+        RoutedServicesChecks.run(test, RoutedServicesChecks.Wiring.SWITCH_THEN_ROUTER);
+    }
+
+    @GameTest(template="loom_lab", batch="network_services", timeoutTicks=1200)
+    public static void bridgedStorageAndLocalCrafting(GameTestHelper test) {
+        RoutedServicesChecks.run(test, RoutedServicesChecks.Wiring.BRIDGE_THEN_SWITCH);
+    }
+
     @GameTest(template="workshop_lab", batch="large_workshop", timeoutTicks=300)
     public static void largeWorkshop(GameTestHelper test) throws IOException {
         WorkshopChecks.large(test);

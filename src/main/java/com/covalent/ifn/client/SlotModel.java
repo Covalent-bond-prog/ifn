@@ -36,6 +36,8 @@ final class SlotModel extends BakedModelWrapper<BakedModel> {
             for (var entry : Map.copyOf(faces).entrySet())
                 faces.put(entry.getKey() | RackBlockEntity.LIVE, entry.getValue() + "_on");
             faces.put(RackBlockEntity.PASSIVE, "rack_passive");
+            faces.put(8, "igk");
+            faces.put(14, "igk_on");
         } else {
             for (int i = 0; i < DIMMS.length; i++) faces.put(i + 1, "dimm_" + DIMMS[i]);
         }

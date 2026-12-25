@@ -10,7 +10,7 @@ public record DisplayFrame(String type, String item, String state, long batch, l
     public static final DisplayFrame EMPTY = new DisplayFrame("", "", "", 0, 0, 0, 0, 0, 0, "");
 
     public static DisplayFrame of(WorkshopController c) {
-        return c == null || !c.kind().simulated() ? EMPTY : WorkshopTelemetry.current(c);
+        return c == null || !(c.kind().simulated() || c.kind()==com.covalent.ifn.workshop.WorkshopBlock.Kind.EQUIPMENT) ? EMPTY : WorkshopTelemetry.current(c);
     }
     public boolean processing() {
         return type.equals("PROCESSING") || type.equals("PETROCHEMICAL") || type.equals("PANDORA");

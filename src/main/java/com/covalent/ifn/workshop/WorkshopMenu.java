@@ -18,6 +18,7 @@ import static com.covalent.ifn.workshop.WorkshopBlock.Kind;
 public final class WorkshopMenu extends AEBaseMenu {
     public static final MenuType<WorkshopMenu> TYPE = MenuTypeBuilder.create(WorkshopMenu::new,WorkshopController.class)
             .withMenuTitle(c -> Component.translatable(switch (c.kind()) {
+                case EQUIPMENT -> "gui.ifn.workshop.equipment";
                 case NETWORK -> "gui.ifn.workshop.panel";
                 case CRAFTING -> "gui.ifn.workshop.crafting";
                 case SIMULATION -> "gui.ifn.workshop.simulation";
@@ -66,7 +67,7 @@ public final class WorkshopMenu extends AEBaseMenu {
             page = Math.clamp(page+change,firstPattern(),pages-1);
             update();
         });
-        if (host.kind().simulated()) registerClientAction("operator", Edit.class, edit -> {
+        if (host.kind().simulated() && !host.kind().service()) registerClientAction("operator", Edit.class, edit -> {
             if (edit == null || edit.source() == null || !WorkshopController.accepted(edit.source())
                     || !stillValid(getPlayer()) || getPlayer().isSpectator() || !formed
                     || edit.slot() != page || edit.revision() != revision) return;
@@ -107,6 +108,12 @@ public final class WorkshopMenu extends AEBaseMenu {
         side = layout.sideLimit();
         height = layout.height();
         switches = layout.switches() - (panel.rackPower() ? 0 : layout.mounted());
+        if (host.kind().service()) {
+            var member = panel.bus().memberAt(host.getBlockPos());
+            status = !panel.bus().locallyAddressable(member) ? "OFFLINE" : DeviceAddress.text(member.address());
+            entries = host.service().summary();
+            return;
+        }
         if (host.kind() == Kind.LIGHTNING) {
             soundproof = host.lightningSoundproof();
             poweredStations = 0;

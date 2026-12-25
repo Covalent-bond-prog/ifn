@@ -55,7 +55,7 @@ final class ProjectorRenderer implements BlockEntityRenderer<Projector> {
         }
         pose.popPose();
     }
-    private static void strip(VertexConsumer b, PoseStack.Pose pose, double a, double c,
+    static void strip(VertexConsumer b, PoseStack.Pose pose, double a, double c,
                               float r1,float y1,float r2,float y2,int color,int start,int end) {
         point(b,pose,a,r1,y1,color,start); point(b,pose,a,r2,y2,color,end);
         point(b,pose,c,r2,y2,color,end); point(b,pose,c,r1,y1,color,start);

@@ -137,8 +137,8 @@ public record LoomProgram(Map<String,List<Op>> functions, List<Export> exports) 
                     return new Op(Code.SEQUENCE_PHYSICAL,dev,side,null,null,0,0,varName);}
                 Code code=switch(method){case "put"->Code.SEQUENCE_PUT;case "take"->Code.SEQUENCE_TAKE;default->throw error("unknown sequence operation");};
                 boolean reference=numbers.contains(word);
-                String face=reference?"$"+name():word.startsWith("\"")?string():Integer.toString(number(1,36));
-                if(!reference && (com.covalent.ifn.sequence.SequenceRecipes.face(face)<1 || com.covalent.ifn.sequence.SequenceRecipes.face(face)>36))throw error("invalid face");
+                String face=reference?"$"+name():word.startsWith("\"")?string():Integer.toString(number(1,128));
+                if(!reference && (com.covalent.ifn.sequence.SequenceRecipes.face(face)<1 || com.covalent.ifn.sequence.SequenceRecipes.face(face)>128))throw error("invalid face");
                 expect(",");Item item=item();
                 long count=take(",")?number(1,Long.MAX_VALUE):1;
                 expect(")");

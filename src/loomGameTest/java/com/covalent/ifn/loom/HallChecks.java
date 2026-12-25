@@ -63,6 +63,7 @@ final class HallChecks {
                         SHIELDED_WALL.get(), SOUNDPROOF_WALL.get()),
                 new Hall(root.offset(32, -1, 36), 8, 16, 8, CRAFTING_WORKSHOP_CONTROLLER.get(),
                         SHIELDED_WALL.get(), SOUNDPROOF_WALL.get()));
+        WorkshopChecks.equipment(level,root.offset(67,0,45));
         halls.forEach(hall -> hall.build(level));
         var atLimit = halls.getFirst().floor().offset(6, 16, 6);
         var aboveLimit = atLimit.above();
@@ -73,7 +74,7 @@ final class HallChecks {
         Runnable refresh = () -> FactoryMultiblock.refresh(level, panel.getBlockPos());
         refresh.run();
         halls.forEach(hall -> hall.check(test, panel, true, "Enclosed hall"));
-        test.assertTrue(panel.shape().height() == 16 && panel.bus().locallyAddressable(atLimit)
+        test.assertTrue(panel.shape().height() == 16 && panel.bus().memberAt(atLimit)==null
                 && panel.bus().memberAt(aboveLimit) == null, "Tall displays must not extend the factory LAN");
 
         for (var hall : halls) place(level, hall.centerTile(), Blocks.AIR);

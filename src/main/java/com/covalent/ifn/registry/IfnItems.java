@@ -59,6 +59,22 @@ public final class IfnItems {
     public static final Supplier<Item> PROJECTOR = blockItem("projector", IfnBlocks.PROJECTOR);
     public static final Supplier<Item> COMPUTE_COLUMN = blockItem("compute_column", IfnBlocks.COMPUTE_COLUMN);
     public static final Supplier<Item> PROJECTOR_FRAME = blockItem("projector_frame", IfnBlocks.PROJECTOR_FRAME);
+    public static final Supplier<Item> EQUIPMENT_CONTROLLER = blockItem("equipment_controller", IfnBlocks.EQUIPMENT_CONTROLLER);
+    public static final Supplier<Item> DATA_COLLECTOR = blockItem("data_collector", IfnBlocks.DATA_COLLECTOR);
+    public static final Supplier<Item> SERVICE_LIFT = blockItem("service_lift", IfnBlocks.SERVICE_LIFT);
+    public static final Supplier<Item> PARALLEL_MODULE = blockItem("parallel_module", IfnBlocks.PARALLEL_MODULE);
+    public static final Supplier<Item> PARCEL=track(ITEMS.register("stock_parcel",com.covalent.ifn.workshop.StockParcel::new));
+    public static final Supplier<Item> STRANGE_CRAFT = track(ITEMS.register("strange_craft", () -> new Item(new Item.Properties())));
+    public static final Supplier<Item> STRANGE_PROCESS = track(ITEMS.register("strange_process", () -> new Item(new Item.Properties())));
+    public static final Supplier<Item> FAILURE_DATA = track(ITEMS.register("failure_data", () -> new Item(new Item.Properties())));
+    public static final java.util.Map<String, Supplier<Item>> IGK = new java.util.LinkedHashMap<>();
+    static {
+        int index = 0;
+        for (String name : List.of("1000","2000","3000","4000","5000","6000","h100","h100plus")) {
+            int rate = 1 << index++;
+            IGK.put(name, track(ITEMS.register("igk_"+name, () -> new com.covalent.ifn.workshop.Platform(rate))));
+        }
+    }
     public static final Supplier<Item> RACK = blockItem("rack", IfnBlocks.RACK);
     public static final Supplier<Item> WORKSHOP_LIGHT = blockItem("workshop_light", IfnBlocks.WORKSHOP_LIGHT);
     public static final Supplier<Item> WORKSHOP_STRIP_LIGHT = blockItem("workshop_strip_light", IfnBlocks.WORKSHOP_STRIP_LIGHT);

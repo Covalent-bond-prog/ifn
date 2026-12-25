@@ -238,6 +238,10 @@ def check(mods):
             steps = recipe["steps"]
             inputs = [f"ifn:sequence_{tier}"] + [s["item"] for s in steps]
             output = recipe["output"]["item"]
+            if output.startswith("ifn:igk_"):
+                assert tier == "fluix" and recipe["output"]["face"] == 128, path
+                assert all(s["face"] in range(1, 129) for s in steps), path
+                inputs[0] = "ifn:crafting_workshop_controller"
             board = {"ifn:memory_slot": "ifn:memory_card_1k",
                      "ifn:factory_controller_panel": "ae2:1k_crafting_storage"}.get(output)
             if board:

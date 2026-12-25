@@ -135,25 +135,9 @@ public final class ClientAcceptance {
             var menu = view.getMenu();
             int n = menu.host.kind().ordinal();
             if ((captured & (1 << n)) == 0 && ++seen > 9) {
-                if (menu.host.kind().simulated() && !menu.status.equals("ready")) throw new AssertionError("Client menu " + menu.status);
+                if (menu.host.kind().service() && (menu.entries.isBlank() || menu.status.equals("OFFLINE"))) throw new AssertionError("Client menu " + menu.status);
                 if (seen == 10) Screenshot.grab(mc.gameDirectory,"ifn-" + menu.host.kind().name() + ".png",mc.getMainRenderTarget(),msg -> {});
                 if (seen == 10) System.out.println("IFN_CLIENT_SCREEN_OK " + menu.host.kind() + " slot=" + menu.page + " status=" + menu.status);
-                if (menu.host.kind().simulated()) {
-                    if (seen == 10) {
-                        var field = view.children().stream().filter(appeng.client.gui.widgets.AETextField.class::isInstance)
-                                .map(appeng.client.gui.widgets.AETextField.class::cast).findFirst().orElseThrow();
-                        click(view,field);
-                        field.selectAll();
-                        for (char ch : "/os/lib/descent.ls".toCharArray()) view.charTyped(ch,0);
-                        return;
-                    }
-                    var apply = view.children().stream().filter(appeng.client.gui.widgets.AE2Button.class::isInstance)
-                            .map(appeng.client.gui.widgets.AE2Button.class::cast)
-                            .filter(b -> b.getMessage().getString().equals(net.minecraft.client.resources.language.I18n.get("gui.ifn.workshop.apply")))
-                            .findFirst().orElseThrow();
-                    if (!apply.active && seen < 25) return;
-                    click(view,apply);
-                }
                 captured |= 1 << n;
                 seen = 0;
             }
@@ -238,7 +222,7 @@ public final class ClientAcceptance {
         finished = true;
     }
 
-    @GameTest(template="loom_lab",batch="real_screens",timeoutTicks=900)
+    @GameTest(template="workshop_lab",batch="real_screens",timeoutTicks=900)
     public static void screens(GameTestHelper test) throws IOException {
         var level = test.getLevel();
         var server = level.getServer();
@@ -256,16 +240,10 @@ public final class ClientAcceptance {
         level.setBlockAndUpdate(pool.getBlockPos().east(),appeng.core.definitions.AEBlocks.MOLECULAR_ASSEMBLER.block().defaultBlockState());
         var sim = WorkshopChecks.room(level,root.south(9),SIMULATED_CRAFTING_CONTROLLER.get(),REINFORCED_WALL.get(),SHIELDED_WALL.get());
         var proc = WorkshopChecks.room(level,root.south(9).east(9),SIMULATED_PROCESSING_CONTROLLER.get(),REINFORCED_WALL.get(),SOUNDPROOF_WALL.get(),SHIELDED_WALL.get());
-        proc.getInternalInventory().setItemDirect(0,Items.FURNACE.getDefaultInstance());
-        proc.getInternalInventory().setItemDirect(1,PatternDetailsHelper.encodeProcessingPattern(List.of(new GenericStack(AEItemKey.of(Items.SAND),32)),
-                List.of(new GenericStack(AEItemKey.of(Items.GLASS),32))));
-        var cells = new ItemStack[9];
-        Arrays.fill(cells,ItemStack.EMPTY);
-        cells[0]=Items.OAK_LOG.getDefaultInstance();
-        var input = CraftingInput.of(1,1,List.of(cells[0]));
-        var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,input,level).orElseThrow();
-        sim.getInternalInventory().setItemDirect(0,PatternDetailsHelper.encodeCraftingPattern(recipe,cells,
-                recipe.value().assemble(input,level.registryAccess()),false,false));
+        lan.getInternalInventory().setItemDirect(1,IfnItems.RANGE_CARD.get().getDefaultInstance());
+        for (int x=0;x<64;x++) for (int z=0;z<64;z++) if (x>=18 || z>=18)
+            level.setBlock(root.offset(x,-1,z),FACTORY_FLOOR.get().defaultBlockState(),18);
+        WorkshopChecks.equipment(level,root.offset(40,0,22));
         FactoryMultiblock.refresh(level,host.panel().getBlockPos());
         var entrance = lan.getBlockPos().north();
         DoorChecks.place(test,entrance,(com.covalent.ifn.workshop.WorkshopDoor)SHIELDED_DOOR.get(),false);
@@ -303,8 +281,7 @@ public final class ClientAcceptance {
             });
             test.runAtTickTime(t+85,() -> {
                 test.assertTrue((captured & 1 << c.kind().ordinal()) != 0,"Missing client screen " + c.kind());
-                if (c.kind().simulated()) test.assertTrue(c.operator(c.kind() == com.covalent.ifn.workshop.WorkshopBlock.Kind.PROCESSING ? 1 : 0)
-                        .equals("/os/lib/descent.ls"),"Client solver edit");
+                if (c.kind().service()) test.assertTrue(c.getInternalInventory().size()==0,"Service slots");
                 player.closeContainer();
             });
             t += 95;
@@ -345,7 +322,7 @@ public final class ClientAcceptance {
                 net.minecraft.resources.ResourceLocation.parse("ae2lt:wireless_overloaded_controller"));
         level.setBlockAndUpdate(main,controller.defaultBlockState());
         level.setBlockAndUpdate(main.east(),OVERLOAD_ROOT.get().defaultBlockState());
-        level.setBlockAndUpdate(main.west(),appeng.core.definitions.AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        LoomGameFactory.battery(level,main.west());
         level.setBlockAndUpdate(terminal,DOMAIN_TERMINAL.get().defaultBlockState());
         var domain = (com.covalent.ifn.block.DomainTerminalBlockEntity)level.getBlockEntity(terminal);
         var rootUnit = (com.covalent.ifn.block.RootControllerUnitBlockEntity)level.getBlockEntity(main.east());

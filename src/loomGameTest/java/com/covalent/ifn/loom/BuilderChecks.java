@@ -103,6 +103,7 @@ final class BuilderChecks {
         });
 
         test.runAtTickTime(200, () -> {
+
             level.setBlockAndUpdate(door.upper(), Blocks.STONE.defaultBlockState());
             player.setPos(manual.getBlockPos().getCenter());
             manual.interact(player, false);
@@ -197,10 +198,11 @@ final class BuilderChecks {
             for (int x = 0; x < 80; x++) for (int z = 0; z < 80; z++)
                 if (x >= 32 || z >= 32) level.setBlock(root.offset(x, -1, z), FACTORY_FLOOR.get().defaultBlockState(), Block.UPDATE_CLIENTS);
             LoomGameFactory.supplyPower(host);
+            var equipment = unit(level, root.offset(18, 0, 36));
             var craft = unit(level, root.offset(55, 0, 2));
             var process = unit(level, root.offset(55, 0, 38));
             FactoryMultiblock.refresh(level, host.panel().getBlockPos());
-            buildHalls(test, host, player, craft, process);
+            buildHalls(test, host, player, craft, process, equipment);
         });
     }
 
@@ -244,11 +246,11 @@ final class BuilderChecks {
                     """.formatted(address(test, host, unit)));
             var owner = player.getUUID();
             int pid = host.router().kernel().submit(host, path, null, owner, () -> false);
-            test.runAfterDelay(2000, () -> {
+            test.runAfterDelay(780, () -> {
                 try {
                     String result = ScriptJobs.status(host, Integer.toString(pid), false, owner, true);
                     long remaining = host.mainGrid().getStorageService().getInventory().extract(AEItemKey.of(rack), 4,
-                            Actionable.SIMULATE, IActionSource.ofMachine(host.router()));
+                            Actionable.MODULATE, IActionSource.ofMachine(host.router()));
                     test.assertTrue(result.contains("DONE K0 exit=42") && unit.stock(rack) == 1 && remaining == 2,
                             "K0 alpha transfer " + result + " alpha=" + unit.stock(rack) + " ME=" + remaining);
                 } catch (IOException e) { throw new IllegalStateException(e); }
@@ -261,6 +263,7 @@ final class BuilderChecks {
         var tile = WORKSHOP_FLOOR.get().asItem();
         java.util.function.Consumer<BlockEvent.EntityPlaceEvent> cancel = event -> {
             if (event.getLevel() != level || !event.getPos().equals(floor)) return;
+
             stockAlpha(test, unit, tile, 4096);
             event.setCanceled(true);
         };
@@ -299,23 +302,26 @@ final class BuilderChecks {
     }
 
     private static void buildHalls(GameTestHelper test, LoomMachine host, ServerPlayer player,
-                                   WorkshopBuilder craft, WorkshopBuilder process) {
+                                   WorkshopBuilder craft, WorkshopBuilder process, WorkshopBuilder equipment) {
         var level = test.getLevel();
         var crafting = WorkshopPlan.create("craft", craft.getBlockPos(), Direction.NORTH);
         var processing = WorkshopPlan.create("process", process.getBlockPos(), Direction.NORTH);
+        var racks = WorkshopPlan.create("equipment", equipment.getBlockPos(), Direction.NORTH);
         var inputs = materials(crafting);
+        materials(racks).forEach((item, count) -> inputs.merge(item, count, Integer::sum));
         materials(processing).forEach((item, count) -> inputs.merge(item, count, Integer::sum));
         test.runAtTickTime(1390, () -> {
             test.assertTrue(!address(test, host, craft).equals(address(test, host, process)), "Duplicate hall unit leases");
             var storage = host.mainGrid().getStorageService().getInventory();
             inputs.forEach((item, count) -> test.assertTrue(storage.insert(AEItemKey.of(item), count,
                     Actionable.MODULATE, IActionSource.ofMachine(host.router())) == count, "Stock hall input " + item));
+            startHall(test, player, equipment, racks);
             startHall(test, player, craft, crafting);
             startHall(test, player, process, processing);
         });
         test.runAtTickTime(1750, () -> {
             LoomGameFactory.supplyPower(host);
-            for (var unit : List.of(craft, process)) test.assertTrue(unit.running() && unit.progress() > 0
+            for (var unit : List.of(craft, process, equipment)) test.assertTrue(unit.running() && unit.progress() > 0
                     && unit.progress() < unit.total(), "Expected concurrent work " + describe(unit));
             int paused = craft.progress(), active = process.progress();
             var cable = craft.getBlockPos().west();
@@ -335,7 +341,8 @@ final class BuilderChecks {
         test.runAtTickTime(2750, () -> LoomGameFactory.supplyPower(host));
         test.runAtTickTime(3750, () -> LoomGameFactory.supplyPower(host));
         test.runAtTickTime(4550, () -> LoomGameFactory.supplyPower(host));
-        test.runAtTickTime(4870, () -> {
+        test.runAtTickTime(5150, () -> {
+            checkFinished(test, host, equipment, racks);
             checkFinished(test, host, craft, crafting);
             checkFinished(test, host, process, processing);
             for (var plan : List.of(crafting, processing)) {
@@ -346,7 +353,7 @@ final class BuilderChecks {
             var storage = host.mainGrid().getStorageService().getInventory();
             for (var item : inputs.keySet()) test.assertTrue(storage.extract(AEItemKey.of(item), 1,
                     Actionable.SIMULATE, IActionSource.ofMachine(host.router())) == 0, "Unused hall material " + item);
-            int recovered = 128 + 2 * 32 * 32;
+            int recovered = 128 + 2 * 32 * 32 + 36 * 36;
             test.assertTrue(storage.extract(AEItemKey.of(FACTORY_FLOOR.get().asItem()), recovered + 1,
                     Actionable.SIMULATE, IActionSource.ofMachine(host.router())) == recovered, "Return all hall tiles to ME");
             var ports = new ArrayList<BlockPos>();
@@ -355,7 +362,7 @@ final class BuilderChecks {
                 var acceptor = port.south().west();
                 test.assertTrue(level.getBlockState(acceptor).is(AEBlocks.ENERGY_ACCEPTOR.block())
                         && level.isEmptyBlock(acceptor.above()), "Missing accessible display power input " + plan.name());
-                level.setBlockAndUpdate(acceptor.above(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+                LoomGameFactory.battery(level,acceptor.above());
                 ports.add(port);
             }
             test.runAfterDelay(150, () -> {
@@ -369,7 +376,7 @@ final class BuilderChecks {
                                     + " online=" + hub.online() + " powered=" + hub.getMainNode().isPowered() + " " + member);
                 }
                 System.out.println("IFN_BUILDER_OK plans=" + WorkshopPlan.names().size() + " facings=4 network=alpha assembly=ME craft=ME process=ME"
-                        + " concurrent=2 resume=ok permissions=ok IP=ok channels=1 shell=ok refund=ok verify=ok"
+                        + " equipment=ME concurrent=3 resume=ok permissions=ok IP=ok channels=1 shell=ok refund=ok verify=ok"
                         + " LS=alpha physicalPorts=0 hopper=blocked displays=2x197/197 recovered=" + recovered);
                 test.succeed();
             });
@@ -392,7 +399,7 @@ final class BuilderChecks {
     private static WorkshopBuilder unit(Level level, BlockPos pos) {
         level.setBlockAndUpdate(pos, WORKSHOP_BUILDER.get().defaultBlockState().setValue(HORIZONTAL_FACING, Direction.NORTH));
         level.setBlockAndUpdate(pos.west(), FACTORY_CABLE.get().defaultBlockState());
-        level.setBlockAndUpdate(pos.west(2), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        LoomGameFactory.battery(level,pos.west(2));
         return (WorkshopBuilder) level.getBlockEntity(pos);
     }
 
@@ -486,6 +493,8 @@ final class BuilderChecks {
         for (var name : WorkshopPlan.names()) for (var front : Direction.Plane.HORIZONTAL) {
             var plan = WorkshopPlan.create(name, unit, front);
             var occupied = new HashSet<BlockPos>();
+            var columns = new HashSet<BlockPos>();
+            for (var s:plan.steps()) if (s.state().is(COMPUTE_COLUMN.get())) columns.add(s.pos());
             int y = unit.getY() - 1;
             for (var step : plan.steps()) {
                 var p = step.pos();
@@ -493,8 +502,8 @@ final class BuilderChecks {
                     test.fail("Overlapping or out-of-order step " + p + " " + name);
                 y = p.getY();
                 if (step.door()) test.assertTrue(step.state().getValue(HORIZONTAL_FACING) == front, "Rotated door");
-                if (step.state().is(COMPUTE_COLUMN.get())) test.assertTrue(step.state().getValue(UP) == (y < unit.getY() + 29)
-                        && step.state().getValue(DOWN) == (y > unit.getY()), "Column joints");
+                if (step.state().is(COMPUTE_COLUMN.get())) test.assertTrue(step.state().getValue(UP) == columns.contains(p.above())
+                        && step.state().getValue(DOWN) == columns.contains(p.below()), "Column joints");
             }
             var items = materials(plan);
             test.assertTrue(!items.containsKey(Items.AIR) && items.getOrDefault(WorkshopPlan.controller(name).asItem(), 0) == 1
@@ -503,7 +512,8 @@ final class BuilderChecks {
                 System.out.println("IFN_BUILDER_PLAN " + name + " steps=" + plan.steps().size() + " materials=" + items.size());
             if (name.equals("petrochemical") || name.equals("pandora"))
                 inspectIndustrial(test, plan, unit, front, occupied, items);
-            test.assertTrue(items.get(WORKSHOP_FLOOR.get().asItem()) == plan.width() * plan.depth()
+            test.assertTrue(items.get(WORKSHOP_FLOOR.get().asItem()) == plan.width() * plan.depth() + (name.equals("equipment")
+                    ? plan.steps().stream().filter(s->s.pos().getY()>unit.getY() && s.state().is(WORKSHOP_FLOOR.get())).count():0)
                     && occupied.contains(unit.relative(front.getOpposite())) && !occupied.contains(unit)
                     && plan.maxCorner().getY() - plan.minCorner().getY() + 1 == plan.height(), "Blueprint bounds " + name);
             if (plan.height() == 32) test.assertTrue(items.get(COMPUTE_COLUMN.get().asItem()) == 120
@@ -521,6 +531,7 @@ final class BuilderChecks {
                 && items.getOrDefault(door.asItem(), 0) == 2 && items.getOrDefault(GLASS_DOOR.get().asItem(), 0) == 2
                 && plan.steps().stream().filter(step -> step.pos().getY() == plan.maxCorner().getY()).count()
                 == plan.width() * plan.depth(), "Industrial shell " + plan.name());
+
         var entry = unit.relative(front.getOpposite(), 3);
         for (int i=0; i<plan.width()/2-3; i++) {
             var pos = entry.relative(front.getClockWise(), i);

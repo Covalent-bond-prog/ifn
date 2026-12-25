@@ -40,7 +40,7 @@ public final class WorkshopScreen extends AEBaseScreen<WorkshopMenu> {
         if (menu.host.kind() == Kind.NETWORK) {
             prev = addRenderableWidget(new AE2Button(leftPos+169,topPos+22,17,16,Component.literal("<"),b->menu.change(-1)));
             next = addRenderableWidget(new AE2Button(leftPos+222,topPos+22,17,16,Component.literal(">"),b->menu.change(1)));
-        } else if (menu.host.kind().simulated()) {
+        } else if (menu.host.kind().simulated() && !menu.host.kind().service()) {
             prev = arrow(177,22,false,"previous_slot",()->menu.change(-1));
             next = arrow(224,22,true,"next_slot",()->menu.change(1));
             prevRows = arrow(177,46,false,"previous_rows",()->rowPage--);
@@ -212,6 +212,20 @@ public final class WorkshopScreen extends AEBaseScreen<WorkshopMenu> {
         text(g,x+44,y+120,Component.translatable("container.inventory"),158,gray);
         text(g,x+182,y+6,tr(!menu.formed ? "invalid" : menu.powered ? "online" : "unpowered"),60,
                 menu.formed && menu.powered ? 0xFF1D6859 : 0xFF9B391D);
+        if (kind.service()) {
+            g.fill(x+9,y+21,x+239,y+112,0xff101c2a);
+            g.fill(x+9,y+21,x+11,y+112,0xff28dcba);
+            text(g,x+16,y+28,Component.literal("IFN  /  "+kind+"    "+(menu.formed ? menu.status : "—")),215,0xff7af3d8);
+            if (!menu.formed) text(g,x+16,y+48,tr("invalid"),214,0xfffd9666);
+            else {
+                int row=0;
+                for (String line : menu.entries.split("\n")) {
+                    text(g,x+16,y+45+row*13,Component.literal(line),215,row == 0 ? 0xffe9f6ff : 0xff99bad9);
+                    if (++row == 5) break;
+                }
+            }
+            return;
+        }
         if (kind == Kind.LIGHTNING) {
             if (!menu.formed) {
                 text(g,x+12,y+26,tr("hint4"),226,accent);

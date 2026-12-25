@@ -28,6 +28,12 @@ public final class LoomGameFactory {
         return disk;
     }
 
+    static void battery(net.minecraft.world.level.Level level,BlockPos pos) {
+        level.setBlockAndUpdate(pos, AEBlocks.DENSE_ENERGY_CELL.block().defaultBlockState());
+        var cell=(appeng.blockentity.networking.EnergyCellBlockEntity)level.getBlockEntity(pos);
+        cell.injectAEPower(1_600_000,appeng.api.config.Actionable.MODULATE);
+    }
+
     public static void supplyPower(LoomMachine factory) {
         var input = FactoryPattern.parts(factory.router().getBlockPos(), 0).get(1);
         var hatch = (EnergyHatchBlockEntity) factory.router().getLevel().getBlockEntity(input);
@@ -47,7 +53,7 @@ public final class LoomGameFactory {
 
         var drive = router.north();
         level.setBlockAndUpdate(drive, AEBlocks.DRIVE.block().defaultBlockState());
-        level.setBlockAndUpdate(drive.above(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        LoomGameFactory.battery(level,drive.above());
         level.setBlockAndUpdate(drive.east(), AEBlocks.CRAFTING_STORAGE_64K.block().defaultBlockState());
         level.setBlockAndUpdate(drive.west(), ROOT_CONTROLLER_UNIT.get().defaultBlockState());
         var authority = (RootControllerUnitBlockEntity) level.getBlockEntity(drive.west());

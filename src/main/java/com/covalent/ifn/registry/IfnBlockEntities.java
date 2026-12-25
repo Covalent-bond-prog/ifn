@@ -50,6 +50,9 @@ public final class IfnBlockEntities {
     public static final Supplier<BlockEntityType<com.covalent.ifn.display.Projector>> PROJECTOR =
             BLOCK_ENTITIES.register("projector", () -> BlockEntityType.Builder.of(
                     com.covalent.ifn.display.Projector::new, IfnBlocks.PROJECTOR.get()).build(null));
+    public static final Supplier<BlockEntityType<com.covalent.ifn.workshop.CollectorBlock.Device>> COLLECTOR =
+            BLOCK_ENTITIES.register("data_collector", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.workshop.CollectorBlock.Device::new, IfnBlocks.DATA_COLLECTOR.get()).build(null));
     public static final Supplier<BlockEntityType<com.covalent.ifn.workshop.RackBlockEntity>> RACK =
             BLOCK_ENTITIES.register("rack", () -> BlockEntityType.Builder.of(
                     com.covalent.ifn.workshop.RackBlockEntity::new, IfnBlocks.RACK.get()).build(null));

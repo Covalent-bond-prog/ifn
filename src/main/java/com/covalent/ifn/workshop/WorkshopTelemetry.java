@@ -30,6 +30,7 @@ public final class WorkshopTelemetry {
     }
 
     public static DisplayFrame current(WorkshopController c) {
+        if (c.kind().service()) return c.service().frame();
         var previous = LAST.get(c);
         long now = c.getLevel().getGameTime();
         if (previous != null && previous.until > now && previous.revision == c.revision(previous.slot))

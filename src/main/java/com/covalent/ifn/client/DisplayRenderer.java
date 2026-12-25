@@ -84,7 +84,17 @@ final class DisplayRenderer implements BlockEntityRenderer<DisplayHub> {
             box(0,211,480,29,0x10243a);
             box(392,10,5,7,tint);
             box(14,218,3,13,blue);
-            if (hub.input()==2) {
+            boolean inference=f.type().equals("PROCESSING") || f.type().equals("SIMULATION");
+            if (hub.input()==1 && f.type().equals("EQUIPMENT")) {
+                text("IGK    /    COMPUTE CLUSTER",15,9,1.5f,363,WHITE_INK);
+                plot(time,tint,blue);
+                text(f.state(),214,46,2,256,tint);
+                text(f.residual()+" HOSTS    "+f.ticks()+" OP/T",214,79,1.5f,256,WHITE_INK);
+                text("SAMPLES     "+f.batch(),214,112,1.35f,256,WHITE_INK);
+                text("EPOCHS      "+f.cost()+" / "+f.baseline(),214,142,1.35f,256,WHITE_INK);
+                for (int i=0;i<34;i++) box(216+i*7.3f,184,5,8,i*f.baseline()<34*f.cost() ? tint : GRID);
+                text("TRAINING   /   INFERENCE",26,220,1.2f,240,blue);
+            } else if (hub.input()==2) {
                 text("LOOM OS   /   INTEGRATED DISPLAY",15,9,1.5f,363,WHITE_INK);
                 int y = 39;
                 for (var s : f.text().split("\n",14)) {
@@ -99,7 +109,7 @@ final class DisplayRenderer implements BlockEntityRenderer<DisplayHub> {
                     case "PROCESSING" -> "02    /    PROCESS SIMULATION";
                     default -> "01    /    CRAFT SIMULATION";
                 },15,8,1.6f,365,WHITE_INK);
-                String name = "NO PATTERN";
+                String name = inference ? "NO ORDER" : "NO PATTERN";
                 var key = ResourceLocation.tryParse(f.item());
                 if (key!=null && BuiltInRegistries.ITEM.containsKey(key))
                     name=BuiltInRegistries.ITEM.get(key).getDescription().getString();
@@ -108,25 +118,26 @@ final class DisplayRenderer implements BlockEntityRenderer<DisplayHub> {
                 box(200,43,1,153,GRID);
                 box(216,110,248,1,GRID);
                 box(216,158,248,1,GRID);
-                float progress = f.ticks()<=0 ? 0 : Math.clamp((hub.getLevel().getGameTime()-f.started()+time%1)/f.ticks(),0f,1f);
+                float progress = inference && f.baseline()>0 ? (float)f.cost()/f.baseline() : f.ticks()<=0 ? 0 : Math.clamp((hub.getLevel().getGameTime()-f.started()+time%1)/f.ticks(),0f,1f);
                 for (int i=0;i<34;i++) box(216+i*7.3f,195,5,6,i<progress*34 ? tint : GRID);
                 text("OUTPUT",216,43,1,240,DIM);
                 text(name,215,59,2.1f,250,WHITE_INK);
                 text(f.item(),216,86,1,250,blue);
-                text("SPEED",216,120,1,108,DIM);
-                text(f.ticks()==0 ? "--" : String.format(Locale.ROOT,"%.2f x",40.0/f.ticks()),216,134,1.8f,115,tint);
+                text(inference ? "ITEMS / TICK" : "SPEED",216,120,1,108,DIM);
+                text(f.ticks()==0 ? "--" : inference ? String.format(Locale.ROOT,"%.2f",f.state().equals("SUCCESS")?(double)f.batch()/f.ticks():0) : String.format(Locale.ROOT,"%.2f x",40.0/f.ticks()),216,134,1.8f,115,tint);
                 text("BATCH",348,120,1,116,DIM);
                 text(f.batch()==0 ? "--" : Long.toString(f.batch()),348,134,f.batch()>99999999 ? 1 : 1.8f,116,WHITE_INK);
                 text("COST    "+(f.ticks()==0 ? "--" : f.cost()+" / "+f.baseline()),216,170,1,164,DIM);
                 text(f.ticks()==0 ? "-- ticks" : f.ticks()+" ticks",389,170,1,77,WHITE_INK);
                 text(f.state().isEmpty() ? "STANDBY" : f.state().toUpperCase(Locale.ROOT),28,220,1.3f,245,
-                        f.state().startsWith("ERR") ? 0xff7058 : tint);
+                        f.state().startsWith("ERR") || f.state().equals("FAILED") ? 0xff7058 : tint);
             }
             text("HDMI  0"+hub.input(),405,9,1.25f,73,WHITE_INK);
-            if (hub.input()==1 && f.ticks()>0) text("L1  "+f.residual(),188,220,1.1f,97,DIM);
+            if (hub.input()==1 && !inference && !f.type().equals("EQUIPMENT") && f.ticks()>0) text("L1  "+f.residual(),188,220,1.1f,97,DIM);
             text("CH   "+hub.granted()+" / "+hub.factoryChannels(),292,220,1.1f,103,DIM);
             text(hub.width()+" x "+hub.height(),410,220,1.1f,62,WHITE_INK);
         }
+
         void plot(float t, int tint, int blue) {
             for (int i=0;i<11;i++) {
                 box(16+17*i,35,1,170,0x0f233b);

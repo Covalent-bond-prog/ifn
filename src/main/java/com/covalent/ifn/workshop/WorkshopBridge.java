@@ -56,7 +56,7 @@ public final class WorkshopBridge {
             var pos = room.controllers().getFirst();
             if (!(router.getLevel().getBlockEntity(pos) instanceof WorkshopController c) || c.panel() != host.panel()) continue;
             c.published(0);
-            if (c.kind() == Kind.CRAFTING && c.assembly().assemblers() == 0) continue;
+            if (c.kind().service()) continue;
             var slots = c.getInternalInventory();
             int n = 0;
             for (int i = c.kind().processing() ? 1 : 0; i < slots.size(); i++) {
@@ -123,6 +123,7 @@ public final class WorkshopBridge {
         for (var room : layout.rooms()) {
             if (!(room.type().controller() instanceof WorkshopBlock) || room.type().id().equals(com.covalent.ifn.api.workshop.WorkshopRegistry.NETWORK) || !room.loaded(level)) continue;
             if (!(level.getBlockEntity(room.controllers().getFirst()) instanceof WorkshopController c) || c.panel() != host.panel()) continue;
+            if (c.kind().service()) continue;
             if (c.kind().processing() ? !(pattern instanceof AEProcessingPattern)
                     : !(pattern instanceof IMolecularAssemblerSupportedPattern)) continue;
             var slots = c.getInternalInventory();
@@ -143,6 +144,7 @@ public final class WorkshopBridge {
                 var current = PatternDetailsHelper.decodePattern(pattern.getDefinition(),level);
                 if (current == null || !current.equals(pattern) || !current.getOutputs().equals(pattern.getOutputs())
                         || !WorkshopRecipe.supports(c,current)) continue;
+
                 var sample = new ListCraftingInventory(k -> {});
                 for (var input : current.getInputs()) for (var template : input.getPossibleInputs()) {
                     for (var key : inventory.findFuzzyTemplates(template.what())) sample.list.set(key,inventory.list.get(key));

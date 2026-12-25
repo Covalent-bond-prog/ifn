@@ -57,6 +57,7 @@
     "/os/lib/std/ae2.ls",
     "/os/lib/std/sequence.ls",
     "/os/lib/std/transfer.ls",
+    "/os/lib/std/industrial.ls",
     "/os/lib/std/solver.ls"
   ]
 }

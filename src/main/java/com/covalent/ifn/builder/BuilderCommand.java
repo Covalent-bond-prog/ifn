@@ -18,6 +18,8 @@ public record BuilderCommand(UUID factory, WorkshopBuilder unit, int address, bo
     @FunctionalInterface public interface Prompt { void request(BuilderCommand command); }
 
     public static boolean sensitive(String line) {
+        String verb=line.stripLeading().replace("\uFEFF","").split("\\s+",2)[0].toLowerCase(Locale.ROOT);
+        if (verb.equals("ifn") || verb.equals("industrial") || verb.equals("col")) return true;
         return line.replace("\uFEFF","").stripLeading().regionMatches(true,0,"io/auto",0,7);
     }
 

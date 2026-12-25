@@ -19,7 +19,7 @@ public final class DisplayLink {
         if (source.isRemoved() || level == null || level.isClientSide) return null;
         var pos = LINKS.get(source);
         if (pos == null || !level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof WorkshopController c)
-                || !c.kind().simulated()) return null;
+                || !(c.kind().simulated() || c.kind()==com.covalent.ifn.workshop.WorkshopBlock.Kind.EQUIPMENT)) return null;
         var panel = c.panel();
         if (panel == null || !panel.rackPower()) return null;
         var room = panel.shape().layout().at(pos);

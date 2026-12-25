@@ -97,6 +97,8 @@ public final class IfnClientSetup {
                 context -> new BuilderRenderer());
         event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.DISPLAY_HUB.get(),
                 context -> new DisplayRenderer());
+        event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.WORKSHOP.get(),
+                context -> new ServiceRenderer());
         event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.PROJECTOR.get(),
                 context -> new ProjectorRenderer());
         event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.WORKSHOP_RAY_LIGHT.get(),

@@ -48,6 +48,8 @@ public final class FactoryCalls {
         var result = new TreeMap<String, Export>();
         var router = host.router();
         var ports = new FactoryPorts(host, job);
+        add(result,job,host,"industrial.call",3,32,true,a ->
+                com.covalent.ifn.workshop.ServiceNode.command(host,a.get(0),a.get(1),a.get(2)));
         var workshops = router.loom().workshops();
         add(result,job,host,"solver.next",0,8,true,a -> workshops.next(job.pid()));
         add(result,job,host,"solver.read",2,4,true,a -> workshops.read(job.pid(),a.getFirst(),a.getLast()));
@@ -296,6 +298,7 @@ public final class FactoryCalls {
         private void begin(LoomMachine host) throws IOException {
             var grid = host.mainGrid();
             if (grid == null) throw new IOException("E_NO_NETWORK");
+
             if (remaining.bitLength() > 31) limit = craftLimit(grid);
             count = remaining.min(BigInteger.valueOf(limit)).longValueExact();
             submitted = null;

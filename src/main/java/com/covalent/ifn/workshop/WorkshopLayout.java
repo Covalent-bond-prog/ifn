@@ -37,6 +37,7 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
         for (var room : rooms) if (room.type().id().equals(NETWORK))
             for (var pos : room.devices()) setRackPower(level, pos, powered);
     }
+
     public void disconnectRemovedRacks(Level level, WorkshopLayout next) {
         if (rooms.equals(next.rooms)) return;
         var retained = new HashSet<BlockPos>();
@@ -63,11 +64,15 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
         event.register(WorkshopType.builder(CRAFTING,IfnBlocks.CRAFTING_WORKSHOP_CONTROLLER.get(),SOUNDPROOF,SHIELDED)
                 .devices(be -> be instanceof MolecularAssemblerBlockEntity
                         || be instanceof com.covalent.ifn.sequence.SequenceMachine machine && !LightningHall.station(machine)).build());
+        event.register(WorkshopType.builder(EQUIPMENT,IfnBlocks.EQUIPMENT_CONTROLLER.get(),SHIELDED,REINFORCED)
+                .requires(NETWORK).minimum(32,32,22).maximum(32,32,22)
+                .devices(be -> be instanceof RackBlockEntity || be instanceof CollectorBlock.Device || display(be))
+                .validate(WorkshopLayout::equipmentFloors).build());
         event.register(WorkshopType.builder(SIMULATION,IfnBlocks.SIMULATED_CRAFTING_CONTROLLER.get(),SHIELDED,REINFORCED)
-                 .requires(NETWORK).maximum(96,96,30)
+                 .requires(NETWORK,EQUIPMENT).maximum(96,96,30)
                 .devices(WorkshopLayout::display).build());
         event.register(WorkshopType.builder(PROCESSING,IfnBlocks.SIMULATED_PROCESSING_CONTROLLER.get(),SHIELDED,SOUNDPROOF,REINFORCED)
-                 .requires(NETWORK).maximum(96,96,30)
+                 .requires(NETWORK,EQUIPMENT).maximum(96,96,30)
                 .devices(WorkshopLayout::display).build());
         if (IfnBlocks.LIGHTNING) event.register(LightningHall.type());
         if (IfnBlocks.PETROCHEMICAL_CONTROLLER != null) {
@@ -83,6 +88,21 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
                     .devices(WorkshopLayout::display).build());
         }
         WorkshopRegistry.initialize(event);
+    }
+
+    private static boolean equipmentFloors(Level level, WorkshopRoom room) {
+        int lifts = 0;
+        for (int x=1;x<=32;x++) for (int z=1;z<=32;z++) {
+            var pos = room.min().offset(x,-1,z);
+            boolean lift = level.getBlockState(pos.above()).is(IfnBlocks.SERVICE_LIFT.get());
+            if (lift) lifts++;
+            for (int y : new int[]{8,16}) {
+                var deck = level.getBlockState(pos.above(y));
+                if (!deck.is(IfnBlocks.WORKSHOP_FLOOR.get()) && fixture(deck.getBlock()) == null) return false;
+                if (lift && !level.getBlockState(pos.above(y+1)).is(IfnBlocks.SERVICE_LIFT.get())) return false;
+            }
+        }
+        return lifts > 0;
     }
 
     private static boolean display(BlockEntity be) {
@@ -130,6 +150,7 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
             candidates.add(new WorkshopRoom(shell.type,new BlockPos(shell.x1,floor.getY()+1,shell.z1),
                     new BlockPos(shell.x2,floor.getY()+height,shell.z2),valid,List.of()));
         }
+
         var blocked = new HashSet<WorkshopRoom>();
         for (var outer : candidates) for (var inner : candidates) {
             if (outer != inner && outer.encloses(inner)
@@ -148,8 +169,9 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
         for (var room : candidates) {
             var type = room.type();
             var valid = room.controllers().stream().filter(p -> p.getY() <= top).toList();
-            if (valid.isEmpty() || type.ceiling()!=null && room.max().getY()+1 > top || type.min().height() > top-floor.getY()) continue;
-            boolean tall = room.max().getY() == floor.getY()+30 && (type.id().equals(SIMULATION) || type.id().equals(PROCESSING));
+            if (valid.isEmpty() || !type.id().equals(EQUIPMENT) && (type.ceiling()!=null && room.max().getY()+1 > top || type.min().height() > top-floor.getY())) continue;
+
+            boolean tall = type.id().equals(EQUIPMENT) || room.max().getY() == floor.getY()+30 && (type.id().equals(SIMULATION) || type.id().equals(PROCESSING));
             int deviceTop = tall ? room.max().getY() : top;
             var devices = new ArrayList<BlockPos>();
             for (var be : all) if (be.getBlockPos().getY()<=deviceTop && room.contains(be.getBlockPos()) && type.device().test(be))
@@ -158,6 +180,7 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
             var full = new WorkshopRoom(type,room.min(),room.max().atY(Math.min(deviceTop,room.max().getY())),valid,devices);
             if (type.validator().test(level,full)) pending.add(full);
         }
+
         var rooms = new ArrayList<WorkshopRoom>();
         var present = new HashSet<net.minecraft.resources.ResourceLocation>();
         var switches = new HashSet<BlockPos>();
@@ -240,6 +263,7 @@ public record WorkshopLayout(int cards, int switches, List<WorkshopRoom> rooms, 
             int width=x2-x1+1+2*extra, depth=z2-z1+1+2*extra;
             int cap = 0;
             if ((type.id().equals(SIMULATION) || type.id().equals(PROCESSING)) && width==32 && depth==32) cap=31;
+            if (type.id().equals(EQUIPMENT)) cap=23;
             if (type.id().equals(CRAFTING) && Math.max(width,depth)==16 && Math.min(width,depth)==8) cap=7;
             boolean open = cap==0 && type.ceiling()==null;
             for (int h=1; h<=(cap==0 ? 16 : cap); h++) {

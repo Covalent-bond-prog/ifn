@@ -26,6 +26,7 @@ public final class IfnBlocks {
     public static final Supplier<Block> FACTORY_CASING = part("factory_casing");
     public static final Supplier<Block> RUBBER_DUCK = BLOCKS.register("rubber_duck",
             com.covalent.ifn.block.RubberDuckBlock::new);
+
     public static final Supplier<Block> FACTORY_ROUTER_L3 = BLOCKS.register("factory_router_l3",
             () -> new com.covalent.ifn.block.FactoryRouterBlock(8));
     public static final Supplier<Block> FACTORY_ROUTER_L6 = BLOCKS.register("factory_router_l6",
@@ -34,11 +35,13 @@ public final class IfnBlocks {
             () -> new com.covalent.ifn.block.FactoryRouterBlock(32));
     public static final Supplier<Block> FACTORY_ROUTER_MAX = BLOCKS.register("factory_router_max",
             () -> new com.covalent.ifn.block.FactoryRouterBlock(128));
+
     public static final Supplier<Block> FACTORY_DHCP = BLOCKS.register("factory_dhcp",
             com.covalent.ifn.block.FactoryDhcpBlock::new);
     public static final Supplier<Block> DFS_CONTROLLER = BLOCKS.register("dfs_controller",
             () -> new com.covalent.ifn.block.DfsControllerBlock(BlockBehaviour.Properties.of()
                     .strength(3.5F, 8.0F).sound(SoundType.METAL)));
+
     public static final Supplier<Block> ENERGY_INPUT_HATCH = energyHatch("energy_input_hatch", 1_024, true);
     public static final Supplier<Block> ENERGY_INPUT_HATCH_L4 = energyHatch("energy_input_hatch_l4", 10_240, true);
     public static final Supplier<Block> ENERGY_INPUT_HATCH_L6 = energyHatch("energy_input_hatch_l6", 102_400, true);
@@ -57,8 +60,10 @@ public final class IfnBlocks {
             ENERGY_INPUT_HATCH_L8, ENERGY_INPUT_HATCH_L10, ENERGY_INPUT_HATCH_MAX,
             ENERGY_OUTPUT_HATCH, ENERGY_OUTPUT_HATCH_L4, ENERGY_OUTPUT_HATCH_L6,
             ENERGY_OUTPUT_HATCH_L8, ENERGY_OUTPUT_HATCH_L10, ENERGY_OUTPUT_HATCH_MAX);
+
     public static final Supplier<Block> FACTORY_DRIVE = BLOCKS.register("factory_drive",
             com.covalent.ifn.block.FactoryDriveBlock::new);
+
     public static final Supplier<Block> MEMORY_SLOT = BLOCKS.register("memory_slot",
             com.covalent.ifn.block.MemorySlotBlock::new);
     public static final Supplier<Block> FACTORY_CONTROLLER_PANEL = BLOCKS.register("factory_controller_panel",
@@ -89,6 +94,11 @@ public final class IfnBlocks {
     public static final Supplier<Block> PROJECTOR = BLOCKS.register("projector", com.covalent.ifn.display.ProjectorBlock::new);
     public static final Supplier<Block> COMPUTE_COLUMN = BLOCKS.register("compute_column", com.covalent.ifn.display.ComputeColumnBlock::new);
     public static final Supplier<Block> PROJECTOR_FRAME = simple("projector_frame", 3.0F);
+    public static final Supplier<Block> EQUIPMENT_CONTROLLER = BLOCKS.register("equipment_controller",
+            () -> new com.covalent.ifn.workshop.WorkshopBlock(com.covalent.ifn.workshop.WorkshopBlock.Kind.EQUIPMENT));
+    public static final Supplier<Block> DATA_COLLECTOR = BLOCKS.register("data_collector", com.covalent.ifn.workshop.CollectorBlock::new);
+    public static final Supplier<Block> SERVICE_LIFT = BLOCKS.register("service_lift", com.covalent.ifn.workshop.ServiceLift::new);
+    public static final Supplier<Block> PARALLEL_MODULE = simple("parallel_module", 4);
     public static final Supplier<Block> RACK = BLOCKS.register("rack", com.covalent.ifn.workshop.RackBlock::new);
     private static Supplier<Block> ceilingLight(String name) {
         return BLOCKS.register(name,
@@ -122,7 +132,7 @@ public final class IfnBlocks {
             ? BLOCKS.register("pandora_controller", () -> new com.covalent.ifn.workshop.WorkshopBlock(
                     com.covalent.ifn.workshop.WorkshopBlock.Kind.PANDORA)) : null;
     public static final java.util.List<Supplier<Block>> WORKSHOPS = java.util.stream.Stream.of(
-            NETWORK_ROOM_CONTROLLER,
+            EQUIPMENT_CONTROLLER, NETWORK_ROOM_CONTROLLER,
             CRAFTING_WORKSHOP_CONTROLLER,
             SIMULATED_CRAFTING_CONTROLLER,
             SIMULATED_PROCESSING_CONTROLLER,
@@ -153,8 +163,10 @@ public final class IfnBlocks {
     public static final Supplier<Block> POOL_PARALLEL = machine("pool_parallel");
     public static final Supplier<Block> POOL_CONTROLLER = BLOCKS.register("pool_controller",
             com.covalent.ifn.pool.PoolControllerBlock::new);
+
     public static final Supplier<Block> POOL_CONNECTOR = BLOCKS.register("pool_connector",
             () -> new com.covalent.ifn.pool.PoolConnectorBlock(16));
+
     public static final Supplier<Block> POOL_CONNECTOR_OVERLOAD = BLOCKS.register("pool_connector_overload",
             () -> new com.covalent.ifn.pool.PoolConnectorBlock(128));
     public static final java.util.List<Supplier<Block>> POOL_CONNECTORS =

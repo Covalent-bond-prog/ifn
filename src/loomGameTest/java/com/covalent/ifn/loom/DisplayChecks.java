@@ -32,7 +32,7 @@ final class DisplayChecks {
         var panel = DISPLAY_PANEL.get().defaultBlockState().setValue(facing, Direction.NORTH);
         var hubBlock = DISPLAY_HUB.get().defaultBlockState().setValue(facing, Direction.NORTH);
         level.setBlockAndUpdate(port, hubBlock);
-        level.setBlockAndUpdate(port.south(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        LoomGameFactory.battery(level,port.south());
         for (int i = 0; i < 3; i++) level.setBlockAndUpdate(screen.east(i), panel);
         level.setBlockAndUpdate(screen.west(), panel.setValue(facing, Direction.SOUTH));
         var hub = (DisplayHub) level.getBlockEntity(port);
@@ -48,7 +48,7 @@ final class DisplayChecks {
         for (int x = 0; x < 14; x++) for (int y = 0; y < 7; y++)
             level.setBlockAndUpdate(first.offset(x, y, 0), panel);
         level.setBlockAndUpdate(largePort.south(), FACTORY_CABLE.get().defaultBlockState());
-        level.setBlockAndUpdate(largePort.south(2), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        LoomGameFactory.battery(level,largePort.south(2));
         var large = (DisplayHub) level.getBlockEntity(largePort);
 
         test.runAtTickTime(60, () -> {
@@ -123,7 +123,7 @@ final class DisplayChecks {
             var grid = restored.getMainNode().getGrid();
             level.removeBlock(largePort, false);
             test.assertTrue(count(grid) == 0, "Display consumers leaked on removal");
-            level.setBlockAndUpdate(port.south(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+            LoomGameFactory.battery(level,port.south());
         });
         test.runAtTickTime(300, () -> {
             test.assertTrue(hub.online() && hub.frame().equals(DisplayFrame.EMPTY), "Clear a disconnected signal");
