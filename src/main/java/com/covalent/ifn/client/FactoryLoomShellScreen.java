@@ -5,7 +5,10 @@ import appeng.client.gui.style.BackgroundGenerator;
 import appeng.client.gui.style.ScreenStyle;
 import com.covalent.ifn.loom.EditorDeviceInfo;
 import com.covalent.ifn.loom.LoomBuiltins;
+import com.covalent.ifn.loom.LoomFileCommands;
+import com.covalent.ifn.loom.LoomTextCommands;
 import com.covalent.ifn.menu.FactoryLoomShellMenu;
+import com.covalent.ifn.builder.BuilderCommand;
 import com.covalent.ifn.terminal.FactoryTerminalMode;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -31,14 +34,48 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     private static final int GRAPHITE = 0xff24212a, HEADER = 0xff36303e, LIGHT = 0xfff1eaf5;
     private static final int MUTED = 0xffc6b8cc, ORANGE = 0xffff913b, PURPLE = 0xffb39cc6;
     private static final List<String> COMMAND_KEYS = List.of("devices", "compute", "orders", "dmesg", "ls /");
-    private static final List<String> SYSTEM_PATHS = List.of("/os","/os/bin","/os/lib/mpm","/os/etc/environment.json","/os/kernel","/os/etc/compute.json","/os/lib/hello.ls","/os/lib/stock-service.ls",
-            "/os/lib/stock-client.ls","/os/lib/glass.loom","/os/lib/sequence.loom","/os/rc.loom","/data","/jobs");
+    private static final List<String> SYSTEM_PATHS = systemPaths();
+
+    private static List<String> systemPaths() {
+        var paths = new ArrayList<>(List.of("/home","/bin","/os","/os/bin","/os/lib/std","/os/lib/mpm","/os/etc/environment.json",
+                "/os/kernel","/os/etc/compute.json","/os/lib/hello.ls","/os/lib/tools.sh","/os/lib/stock-service.ls","/os/src/loomutils",
+                "/os/lib/stock-client.ls","/os/lib/glass.loom","/os/lib/sequence.loom","/os/rc.loom","/data","/jobs"));
+        for (String name : LoomTextCommands.UTILITIES) {
+            paths.add("/os/bin/" + name);
+            paths.add("/os/src/loomutils/" + name.replace(".exl", ".ls"));
+        }
+        return List.copyOf(paths);
+    }
+
     private static final List<String> KEYWORDS=List.of("import","step","timeout","let","if","else","for",
             "return","print","io","supply","craft","wait","fn","class","constructor","function","new","this","const","while","break","continue","try","catch","finally","of","true","false","null","as","with","to","x");
     private static final Pattern TOKEN=Pattern.compile("//[^\n]*|\"(?:\\\\.|[^\"\\\\])*+(?:\"|$)|'(?:\\\\.|[^'\\\\])*+(?:'|$)|[a-zA-Z_][a-zA-Z_0-9.]*|[0-9]+|.",Pattern.DOTALL);
     private record Token(int begin, int end, int color) { }
 
-    private static final class TextBuffer extends MultilineTextField {
+    private static class LineBox extends EditBox {
+        LineBox(Font font, int x, int y, int width, int height, Component label) {
+            super(font, x, y, width, height, label);
+            setMaxLength(512);
+            setFilter(EditorText::valid);
+        }
+
+        @Override
+        public void setValue(String text) { super.setValue(EditorText.prefix(text, 512)); }
+
+        @Override
+        public void setCursorPosition(int offset) {
+            super.setCursorPosition(EditorText.boundary(getValue(), offset, false));
+        }
+
+        @Override
+        public void insertText(String text) {
+            String value = net.minecraft.util.StringUtil.filterText(text);
+            if ((!value.isEmpty() || text.isEmpty()) && EditorText.fits(getValue().length(), getHighlighted().length(), value, 512))
+                super.insertText(value);
+        }
+    }
+
+    private static final class TextBuffer extends MultilineTextField implements VimEditor.Buffer {
         private int[] lineStarts = {0};
         private final List<List<Token>> highlights = new ArrayList<>();
 
@@ -57,6 +94,44 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
             } else {
                 indexLines("");
             }
+        }
+
+        @Override
+        public void setValue(String text) {
+            if (text.length() <= characterLimit() && EditorText.valid(text)) super.setValue(text);
+        }
+
+        @Override
+        public void seekCursor(Whence whence, int offset) {
+            int position = switch (whence) {
+                case ABSOLUTE -> offset;
+                case RELATIVE -> cursor() + offset;
+                case END -> value().length() + offset;
+            };
+            super.seekCursor(Whence.ABSOLUTE, EditorText.boundary(value(), position, whence == Whence.RELATIVE && offset > 0));
+        }
+
+        @Override
+        public void deleteText(int length) {
+            if (!hasSelection()) selectRange(cursor(), EditorText.boundary(value(), cursor() + length, length > 0));
+            insertText("");
+        }
+
+        private boolean replacing;
+
+        @Override
+        public void insertText(String text) {
+            String value = displayText(text);
+            int from = selectionStart(), to = selectionEnd();
+            if (from == to && value.isEmpty() || !EditorText.fits(value().length(), to - from, value, characterLimit())) return;
+            if (value.chars().anyMatch(c -> c != '\n' && c != '\t' && Character.isISOControl(c))) return;
+            replacing = true;
+            try {
+                super.setValue(value().substring(0, from) + value + value().substring(to));
+            } finally {
+                replacing = false;
+            }
+            moveTo(from + value.length());
         }
 
         private void indexLines(String source) {
@@ -87,6 +162,12 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
             return found >= 0 ? found : -found - 2;
         }
 
+        @Override
+        public void moveTo(int offset) {
+            setSelecting(false);
+            seekCursor(Whence.ABSOLUTE, offset);
+        }
+
         void selectRange(int from, int to) {
             setSelecting(false);
             seekCursor(Whence.ABSOLUTE, from);
@@ -110,13 +191,17 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         if (value.equals(diskDisplayText)) return menu.fileText;
         String original = menu.fileText;
         String newline = original.contains("\r\n") ? "\r\n" : original.contains("\r") ? "\r" : "\n";
-        String encoded = value.replace("\n", newline);
-        return encoded.length() <= editor.characterLimit() ? encoded : value;
+        return value.replace("\n", newline);
     }
 
     private String diskText = "", diskDisplayText = "";
+    private final EditorText.Typed typed = new EditorText.Typed();
     private EditBox input;
     private TextBuffer editor;
+    private VimEditor vim;
+    private boolean writing, closing;
+    private int lastSaveRevision;
+    private String vimFeedback = "";
     private EditBox findBox, replaceBox;
     private enum Search { CLOSED, FIND, REPLACE }
     private Search search = Search.CLOSED;
@@ -124,7 +209,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     private int consoleMatch = -1, matchRow = -1;
     private record Candidate(String value, Component hint) {}
     private record CompletionContext(String text, int cursor, String file, String paths, String directory,
-                                     String hosts, String packages, boolean remote, boolean explicit) {}
+                                     String hosts, String packages, String hardware, boolean remote, boolean explicit) {}
     private CompletionContext lastContext;
     private List<Candidate> candidates = List.of();
     private int tokenStart, tokenEnd, selected;
@@ -189,19 +274,18 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         imageHeight = Math.clamp(height - 18, 84, 396);
         super.init();
         EditBox previousInput = input;
-        input = addRenderableWidget(new EditBox(font, leftPos + textX() + 10, topPos + promptY() + 6,
+        input = addRenderableWidget(new LineBox(font, leftPos + textX() + 10, topPos + promptY() + 6,
                 textWidth() - 10, 12, label("input")) {
             @Override
             protected MutableComponent createNarrationMessage() {
-                return menu.passwordPrompt ? label("password") : super.createNarrationMessage();
+                return menu.passwordPrompt || BuilderCommand.sensitive(getValue()) ? label("password") : super.createNarrationMessage();
             }
         });
-        input.setMaxLength(512);
         input.setBordered(false);
         input.setTextColor(LIGHT);
         input.setTextShadow(false);
         input.setFormatter((text, start) -> FormattedCharSequence.forward(
-                menu.passwordPrompt ? "*".repeat(text.length()) : text, Style.EMPTY));
+                menu.passwordPrompt ? "*".repeat(text.length()) : maskInline(input.getValue(), text, start), Style.EMPTY));
         if (previousInput != null) {
             input.setValue(previousInput.getValue());
             int cursor = previousInput.getCursorPosition();
@@ -210,6 +294,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
 
         editor = new TextBuffer(font, Math.max(1, textWidth() - GUTTER), editor);
         editor.setCursorListener(this::showCaret);
+        if (vim != null) vim.attach(editor);
         showCaret();
         input.visible = opened.isEmpty() && search != Search.FIND;
         setFocused(input.visible ? input : null);
@@ -252,8 +337,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     }
 
     private EditBox searchBox(String key, int x, int width) {
-        var box = addRenderableWidget(new EditBox(font, leftPos + x, topPos + 21, width, 13, label(key)));
-        box.setMaxLength(512);
+        var box = addRenderableWidget(new LineBox(font, leftPos + x, topPos + 21, width, 13, label(key)));
         box.setHint(label(key));
         return box;
     }
@@ -268,12 +352,14 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     @Override
     protected void updateBeforeRender() {
         super.updateBeforeRender();
-        modeButton.visible = !menu.domainTerminal() && (!menu.wireless() || menu.remoteConnected);
+        modeButton.visible = menu.domainTerminal() || (!menu.wireless() || menu.remoteConnected);
         if (!diskText.equals(menu.fileText)) {
             diskText = menu.fileText;
             diskDisplayText = displayText(diskText);
         }
-        if (!opened.equals(menu.fileName)) {
+        boolean newEditor = !opened.equals(menu.fileName) || (vim != null) != menu.vimEditor
+                || !opened.isEmpty() && !activePage.equals(menu.pageId);
+        if (newEditor) {
             resetPreview();
             opened = menu.fileName;
             search = Search.CLOSED;
@@ -302,6 +388,16 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
             } else input.moveCursorTo(Math.clamp(menu.restoredCaret, 0, input.getValue().length()), false);
             outputScroll = Math.max(0, menu.restoredScroll);
         }
+        if (newEditor) {
+            vim = menu.vimEditor && !opened.isEmpty() ? new VimEditor(editor) : null;
+            vimFeedback = "";
+            lastSaveRevision = menu.saveRevision;
+            writing = closing = false;
+        } else if (vim != null && lastSaveRevision != menu.saveRevision) {
+            lastSaveRevision = menu.saveRevision;
+            writing = closing = false;
+            vimFeedback = lastOutputLine();
+        }
         if (menu.passwordPrompt || !java.util.Objects.equals(authOutput, menu.output)) authOutput = null;
         if (menu.passwordPrompt && search != Search.CLOSED) closeSearch();
         refreshCandidates();
@@ -323,8 +419,24 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         }
     }
 
+    private static final Pattern PASSWORD_FLAG = Pattern.compile("(?iU)\\s-p\\s+");
+    private static final Pattern ADDRESS_TAIL = Pattern.compile("(?iU)(?:^|\\s)(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?:\\s+(?:true|ture|false|t|f)?)?\\s*$");
+
+    private static String maskInline(String full, String visible, int start) {
+        if (!BuilderCommand.sensitive(full)) return visible;
+        var flag = PASSWORD_FLAG.matcher(full);
+        if (!flag.find()) return visible;
+        int begin = flag.end();
+        var address = ADDRESS_TAIL.matcher(full).region(begin, full.length());
+        int end = address.find() && (address.start() > begin || full.substring(begin).strip().contains(" "))
+                ? address.start() : full.length();
+        int a = Math.max(0, begin - start), b = Math.min(visible.length(), end - start);
+        return a >= b ? visible : visible.substring(0, a) + "*".repeat(b-a) + visible.substring(b);
+    }
+
     private void sendView() {
         if (activePage.isEmpty() || !activePage.equals(menu.pageId) || menu.passwordPrompt || authOutput != null
+                || input != null && BuilderCommand.sensitive(input.getValue())
                 || !opened.equals(menu.fileName) || input == null || minecraft == null || minecraft.getConnection() == null) return;
         var view = new com.covalent.ifn.net.ShellViewPayload(menu.containerId, activePage, opened,
                 input.getValue(), opened.isEmpty() ? "" : editor.value(),
@@ -354,6 +466,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     }
 
     private void showCaret() {
+        if (editor.replacing) return;
         int line = editor.getLineAtCursor();
         topLine = Math.clamp(topLine, Math.max(0, line - rows() + 1), line);
     }
@@ -385,15 +498,17 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         boolean editing = !opened.isEmpty();
         String state = label(menu.passwordPrompt ? "password" : menu.wireless() ?
                 (menu.remoteConnected ? "remote" : "wireless") : "local").getString();
+        if (menu.restricted() && !menu.passwordPrompt) state = label(menu.offline() ? "off" : "maintenance").getString();
         int statusWidth = Math.min(imageWidth / 2, font.width(state));
         state = font.plainSubstrByWidth(state, statusWidth);
         g.fill(INSET + 1, 7, INSET + 4, 17, 0xff73482b);
         g.fill(INSET + 1, 7, INSET + 3, 16, ORANGE);
         g.drawString(font, "LoomShell", INSET + 8, 8, 0xff34303e, false);
-        g.drawString(font, state, imageWidth - INSET - font.width(state), 8, 0xff504659, false);
+        g.drawString(font, state, imageWidth - INSET - font.width(state), 8, menu.restricted() ? 0xff902e18 : 0xff504659, false);
 
-        String caption = editing ? opened : label("output").getString();
-        if (search == Search.CLOSED) g.drawString(font, font.plainSubstrByWidth(caption, textWidth()), textX(), 24, LIGHT, false);
+        String caption = menu.restricted() ? menu.hardwareCode + "   err " + menu.hardwareCode : editing ? opened : label("output").getString();
+        if (vim != null) caption = (modified() ? "Vim [+]  " : "Vim  ") + caption;
+        if (search == Search.CLOSED) g.drawString(font, font.plainSubstrByWidth(caption, textWidth()), textX(), 24, menu.restricted() ? ORANGE : LIGHT, false);
         if (editing) drawEditor(g);
         else {
             drawConsole(g);
@@ -431,7 +546,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
                 if (line.isEmpty()) {
                     outputLines.add(FormattedCharSequence.EMPTY);
                 } else {
-                    boolean warning = line.startsWith("E_") || line.startsWith("WAIT_") || line.startsWith("NO VOLUME");
+                    boolean warning = line.startsWith("IFN-") || line.startsWith("E_") || line.startsWith("WAIT_") || line.startsWith("NO VOLUME");
                     var text = Component.literal(line);
                     if (warning) text.withColor(ORANGE & 0xffffff);
                     outputLines.addAll(font.split(text, width));
@@ -462,6 +577,9 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     private void drawEditor(GuiGraphics g) {
         String source = editor.value();
         int cursorLine = editor.getLineAtCursor();
+        boolean visual = vim != null && vim.visual();
+        int selectionStart = visual ? vim.selectionStart() : editor.selectionStart();
+        int selectionEnd = visual ? vim.selectionEnd() : editor.selectionEnd();
         int x = textX() + GUTTER;
         topLine = Math.clamp(topLine, 0, Math.max(0, editor.getLineCount() - rows()));
         for (int line = topLine; line < Math.min(editor.getLineCount(), topLine + rows()); line++) {
@@ -473,8 +591,10 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
                 String number = Integer.toString(sourceLine + 1);
                 g.drawString(font, number, x - 4 - font.width(number), y, line == cursorLine ? ORANGE : MUTED, false);
             }
-            int selA = Math.max(begin, editor.selectionStart()), selB = Math.min(end, editor.selectionEnd());
-            if (selA < selB) g.fill(x + font.width(source.substring(begin, selA)), y,
+            int selA = Math.max(begin, selectionStart), selB = Math.min(end, selectionEnd);
+            if (visual && vim.visualLines() && selectionStart <= begin && selectionEnd >= end)
+                g.fill(x, y, panelRight() - 5, y + 9, 0xff5b4766);
+            else if (selA < selB) g.fill(x + font.width(source.substring(begin, selA)), y,
                     x + font.width(source.substring(begin, selB)), y + 9, 0xff5b4766);
             int dx = x;
             for (Token token : editor.highlights.get(sourceLine)) {
@@ -486,11 +606,20 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
             }
             if (line == cursorLine) {
                 int caret = x + font.width(source.substring(begin, Math.min(editor.cursor(), end)));
-                g.vLine(caret, y - 1, y + 8, ORANGE);
+                if (vim != null && !vim.inserting()) {
+                    int pos = editor.cursor();
+                    int width = pos < end ? font.width(source.substring(pos, source.offsetByCodePoints(pos, 1))) : 5;
+                    g.fill(caret, y + 7, caret + Math.max(width, 3), y + 9, ORANGE);
+                } else g.vLine(caret, y - 1, y + 8, ORANGE);
             }
         }
         drawScroll(g, topLine, editor.getLineCount());
-        String message = menu.output.substring(menu.output.lastIndexOf('\n') + 1);
+        if (vim != null) {
+            String status = vimStatus();
+            g.drawString(font, font.plainSubstrByWidth(status, textWidth(), vim.prompting()), textX(), promptY() + 6, ORANGE, false);
+            return;
+        }
+        String message = lastOutputLine();
         String shortcuts = font.plainSubstrByWidth(label("edit_keys").getString(), textWidth());
         int available = textWidth() - font.width(shortcuts) - 8;
         g.drawString(font, shortcuts, textX(), promptY() + 6, ORANGE, false);
@@ -500,9 +629,32 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         }
     }
 
+    private boolean modified() { return !editor.value().equals(diskDisplayText); }
+    private String lastOutputLine() { return menu.output.substring(menu.output.lastIndexOf('\n') + 1); }
+
+    private String vimStatus() {
+        if (writing) return label("vim.writing").getString();
+        if (vim.prompting()) return vim.prompt() + "_";
+        if (!vim.message().isEmpty()) return label(vim.message()).getString();
+        if (!vimFeedback.isEmpty()) return vimFeedback;
+        if (vim.visual()) return (vim.visualLines() ? "V-LINE  " : "VISUAL  ") + vim.pending() + label("vim.visual").getString();
+        if (!vim.pending().isEmpty()) return "NORMAL  " + vim.pending();
+        return label(vim.inserting() ? "vim.insert" : "vim.normal").getString();
+    }
+
     private void drawSidebar(GuiGraphics g) {
         int x = panelRight() + 9;
         boolean editing = !opened.isEmpty();
+        if (vim != null && !vim.inserting()) {
+            g.drawString(font, label("vim.keys"), x, 24, LIGHT, false);
+            int row = BODY;
+            for (var line : font.split(label("vim.help"), rightEdge() - x)) {
+                if (row + ROW > imageHeight - INSET) break;
+                g.drawString(font, line, x, row, MUTED, false);
+                row += ROW;
+            }
+            return;
+        }
         boolean quick = opened.isEmpty() && input.getValue().isBlank();
         String heading = menu.passwordPrompt ? "session" : search != Search.CLOSED ? "find" : quick ? "shortcuts" : "completions";
         g.drawString(font, label(heading), x, 24, LIGHT, false);
@@ -543,12 +695,9 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         }
     }
 
-    private static boolean tokenChar(char c) {
-        return Character.isLetterOrDigit(c) || "_./:-@".indexOf(c) >= 0;
-    }
-
     private void refreshCandidates() {
-        if (menu.passwordPrompt || search != Search.CLOSED) {
+        if (menu.passwordPrompt || search != Search.CLOSED || vim != null && !vim.inserting()
+                || opened.isEmpty() && BuilderCommand.sensitive(input.getValue()) && PASSWORD_FLAG.matcher(input.getValue()).find()) {
             query("");
             candidates = List.of();
             selected = 0;
@@ -561,7 +710,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         String text = editing ? editor.value() : input.getValue();
         int cursor = editing ? editor.cursor() : input.getCursorPosition();
         var context = new CompletionContext(text, cursor, opened, menu.paths, menu.directory, menu.knownHosts,
-                menu.mpmHelp, menu.remoteConnected, explicit);
+                menu.mpmHelp, menu.hardwareCode, menu.remoteConnected, explicit);
         if (editing) {
             refreshNano(context);
             return;
@@ -569,23 +718,37 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         if (context.equals(lastContext)) return;
         lastContext = context;
         selected = 0;
-        tokenStart = tokenEnd = cursor;
-        while (tokenStart > 0 && tokenChar(text.charAt(tokenStart - 1))) tokenStart--;
-        while (tokenEnd < text.length() && tokenChar(text.charAt(tokenEnd))) tokenEnd++;
-        String prefix = text.substring(tokenStart, cursor);
+        var word = EditorText.word(text, cursor);
+        tokenStart = word.start();
+        tokenEnd = word.end();
+        String prefix = word.prefix();
         String before = text.substring(0, tokenStart).strip();
         boolean local = !menu.wireless() || menu.remoteConnected;
         if (text.isBlank()) {
-            candidates = (local ? COMMAND_KEYS : List.of("ssh", "ping", "resolve")).stream()
+            candidates = (local ? menu.restricted() ? menu.commands() : COMMAND_KEYS : List.of("ssh", "ping", "resolve", "err")).stream()
                     .map(v -> new Candidate(v, label("cmd." + v.split(" ")[0]))).toList();
             return;
         }
         var choices = new ArrayList<String>();
-        boolean command = before.isEmpty();
+        String verb = before.split("\\s+", 2)[0].toLowerCase(java.util.Locale.ROOT);
+        char operator = 0;
+        if (local && !menu.restricted() && (LoomTextCommands.supports(verb) || LoomTextCommands.program(verb))) {
+            var completion = LoomTextCommands.completion(before);
+            operator = completion.operator();
+            before = completion.stage();
+            verb = before.split("\\s+", 2)[0].toLowerCase(java.util.Locale.ROOT);
+        }
+        boolean command = before.isEmpty() || operator == '|' || before.equalsIgnoreCase("which");
         String category = "symbol";
-        if (command) {
+        if (operator == '|') {
+            choices.addAll(LoomTextCommands.FILTERS);
+            choices.addAll(LoomTextCommands.UTILITIES);
+            choices.add("run");
+        } else if (command) {
             if (local) {
-                choices.addAll(FactoryLoomShellMenu.COMMANDS);
+                choices.addAll(menu.commands());
+                if (!menu.restricted()) choices.addAll(LoomTextCommands.UTILITIES);
+                if (menu.domainTerminal() && menu.restricted()) choices.add("cd");
                 choices.addAll(menu.mpmTools.lines().toList());
                 if (prefix.startsWith("@")) {
                     var packages = new ArrayList<>(mpmHelp.keySet());
@@ -596,11 +759,22 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
                     });
                 }
             }
-            if (menu.wireless()) choices.addAll(List.of("ssh", "ping", "resolve"));
+            if (menu.wireless() && !menu.remoteConnected) choices.addAll(List.of("ssh", "ping", "resolve", "err"));
             if (menu.remoteConnected) choices.add("exit");
         } else {
-            String verb = before.split("\\s+", 2)[0].toLowerCase(java.util.Locale.ROOT);
-            if (List.of("cd","ls","cat","nano","run","deps","unpublish").contains(verb) && local) {
+            if (verb.equals("err")) {
+                category = "fault";
+                for (var fault : com.covalent.ifn.loom.LoomFault.values()) choices.add(fault.code);
+            } else if (verb.equals("service") && local && menu.commands().contains(verb)
+                    && before.split("\\s+").length < 3) {
+                if (before.equalsIgnoreCase(verb)) choices.addAll(List.of("list","start","stop","restart","enable","disable","remove"));
+                else if (!before.equalsIgnoreCase("service list") && !before.equalsIgnoreCase("service remove")) choices.addAll(List.of("network","storage","sshd","httpd","gitd","dfsd"));
+            } else if (verb.equals("lsc") && local && menu.commands().contains(verb) && before.split("\\s+").length == 2) {
+                choices.add("-o");
+            } else if ((operator == '>' || LoomTextCommands.FILTERS.contains(verb) || LoomTextCommands.UTILITIES.contains(verb)
+                    || LoomFileCommands.READ.contains(verb) || LoomFileCommands.WRITE.contains(verb)
+                    || List.of("cd","cat","nano","vim","run","deps","unpublish","lsc","legacy","check","js","sfm","sh").contains(verb)
+                    || before.startsWith("service enable ") || before.startsWith("display load ")) && local && (menu.commands().contains(verb) || !menu.restricted() && LoomTextCommands.program(verb))) {
                 category = "path";
                 choices.addAll(SYSTEM_PATHS);
                 String base = menu.directory.equals("/") ? "/" : menu.directory + "/";
@@ -608,10 +782,24 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
                     choices.add(path);
                     if (path.startsWith(base)) choices.add(path.substring(base.length()));
                 }
-                if (verb.equals("run") && before.contains(" ")) { choices.clear(); choices.add("publish"); category = "symbol"; }
+                if (operator == 0 && before.equalsIgnoreCase("sh")) choices.removeIf(path -> !path.endsWith(".sh"));
+                if (operator == 0 && before.equalsIgnoreCase("run")) {
+                    category = "program";
+                    for (String name : LoomTextCommands.UTILITIES) {
+                        choices.add(name);
+                        choices.add(name.substring(0, name.length() - 4));
+                    }
+                } else if (operator == 0 && verb.equals("run") && LoomTextCommands.suggestPublish(text.substring(0, tokenStart))) {
+                    choices.add("publish");
+                    category = "runarg";
+                }
             } else if (before.equalsIgnoreCase(verb) && List.of("firewall", "route", "tunnel").contains(verb)) {
                 choices.addAll(verb.equals("firewall") ? List.of("list","allow","deny") : List.of("list","add","del"));
-            } else if (verb.equals("mpm") && local) {
+            } else if (verb.equals("display") && local && !menu.restricted() && before.equalsIgnoreCase(verb)) {
+                choices.addAll(List.of("list","info","select","write","load","clear","help"));
+            } else if (verb.equals("io/auto") && local && !menu.restricted() && before.equalsIgnoreCase(verb)) {
+                choices.add("-u root -p");
+            } else if (verb.equals("mpm") && local && !menu.restricted()) {
                 if (before.equalsIgnoreCase(verb)) choices.addAll(List.of("index","list","info","import","tools"));
                 else if (before.equalsIgnoreCase("mpm info") || before.equalsIgnoreCase("mpm import")) {
                     choices.addAll(mpmHelp.keySet());
@@ -632,12 +820,17 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
                         ? v.regionMatches(true, 0, prefix, 0, prefix.length()) : v.startsWith(prefix)))
                 .distinct().sorted().limit(128).map(v -> {
                     Component detail;
-                    if (command && v.contains(".")) {
+                    if ((command || hint.equals("program")) && LoomTextCommands.UTILITIES.contains(v)) detail = label("cmd." + v);
+                    else if (hint.equals("program") && LoomTextCommands.UTILITIES.contains(v + ".exl")) detail = label("cmd." + v + ".exl");
+                    else if (hint.equals("runarg") && v.equals("publish")) detail = help("shell.publish");
+                    else if (hint.equals("runarg") || hint.equals("program")) detail = label("path");
+                    else if (command && v.contains(".")) {
                         int dot = v.indexOf('.');
                         String pkg = v.substring(0, dot);
                         if (pkg.startsWith("@")) pkg = new ArrayList<>(mpmHelp.keySet()).get(Integer.parseInt(pkg.substring(1))-1);
                         detail = Component.literal(mpmHelp.getOrDefault(pkg, Map.of()).getOrDefault(v.substring(dot+1), v));
                     } else if (LoomBuiltins.NAMES.contains(v)) detail = help(v);
+                    else if (hint.equals("fault")) detail = Component.translatable("shell.ifn.fault." + v.substring(4));
                     else if (!command && hint.equals("symbol")) detail = help("shell." + v);
                     else detail = label(command ? "cmd." + v : hint);
                     return new Candidate(v, detail);
@@ -708,7 +901,11 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     }
 
     private void insertCompletion(String value) {
+        if (vim != null && !vim.inserting()) return;
         if (opened.isEmpty()) {
+            if (!input.getValue().substring(0, tokenStart).isBlank()) value = EditorText.shellPath(value);
+            if (!EditorText.fits(input.getValue().length(), tokenEnd - tokenStart, value, 512)
+                    || !net.minecraft.util.StringUtil.filterText(value).equals(value)) return;
             input.moveCursorTo(tokenStart, false);
             input.moveCursorTo(tokenEnd, true);
             input.insertText(value);
@@ -716,14 +913,16 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         } else {
             boolean quotedArgument = nano != null && (nano.context.mode() == NanoCompletion.Mode.DEVICE
                     || nano.context.mode() == NanoCompletion.Mode.FACE);
-            if (quotedArgument && (tokenStart == 0 || "\"'".indexOf(editor.value().charAt(tokenStart - 1)) < 0)) {
-                editor.selectRange(tokenStart, tokenEnd);
-                editor.insertText("\"" + value + "\"");
-                editor.seekCursor(Whence.RELATIVE, -1);
-            } else {
-                editor.selectRange(tokenStart, tokenEnd);
-                editor.insertText(value);
-            }
+            char preceding = tokenStart == 0 ? 0 : editor.value().charAt(tokenStart - 1);
+            boolean quoted = preceding == '"' || preceding == '\'';
+            boolean enclose = quotedArgument && !quoted;
+            if (enclose) value = "\"" + EditorText.literal(value, '"') + "\"";
+            else if (quoted && (quotedArgument || nano != null && nano.context.mode() == NanoCompletion.Mode.PATH))
+                value = EditorText.literal(value, preceding);
+            if (!EditorText.fits(editor.value().length(), tokenEnd - tokenStart, value, editor.characterLimit())) return;
+            editor.selectRange(tokenStart, tokenEnd);
+            editor.insertText(value);
+            if (enclose) editor.seekCursor(Whence.RELATIVE, -1);
             setFocused(null);
         }
         explicit = false;
@@ -806,10 +1005,62 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         else searchMessage = label("replaced_last").getString();
     }
 
+    private void perform(VimEditor.Action action) {
+        if (action == VimEditor.Action.NONE || writing || closing) return;
+        if (action == VimEditor.Action.QUIT) {
+            closing = true;
+            menu.leaveEditor();
+            return;
+        }
+        sendView();
+        boolean quit = action == VimEditor.Action.WRITE_QUIT;
+        writing = menu.saveText(textToSave(), quit);
+        closing = writing && quit;
+        if (!writing) vimFeedback = lastOutputLine();
+    }
+
+    private boolean vimKey(int key, boolean ctrl, boolean enter) {
+        if (closing) return true;
+        if (key == GLFW.GLFW_KEY_ESCAPE || ctrl && key == GLFW.GLFW_KEY_LEFT_BRACKET) {
+            explicit = false;
+            vimFeedback = "";
+            vim.escape();
+            return true;
+        }
+        if (ctrl && key == GLFW.GLFW_KEY_S && !vim.prompting()) {
+            perform(VimEditor.Action.WRITE);
+            return true;
+        }
+        if (vim.inserting()) return false;
+        vimFeedback = "";
+        if (enter) perform(vim.enter(modified()));
+        else if (key == GLFW.GLFW_KEY_BACKSPACE) vim.backspace();
+        else if (ctrl && key == GLFW.GLFW_KEY_R) vim.redo();
+        else if (!vim.prompting()) {
+            switch (key) {
+                case GLFW.GLFW_KEY_LEFT -> vim.type('h');
+                case GLFW.GLFW_KEY_RIGHT -> vim.type('l');
+                case GLFW.GLFW_KEY_DOWN -> vim.type('j');
+                case GLFW.GLFW_KEY_UP -> vim.type('k');
+                case GLFW.GLFW_KEY_HOME -> vim.type('0');
+                case GLFW.GLFW_KEY_END -> vim.type('$');
+                case GLFW.GLFW_KEY_DELETE -> vim.type('x');
+            }
+        }
+        return true;
+    }
+
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
+        typed.clear();
         boolean ctrl = hasControlDown() || (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
         boolean enter = key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER;
+        if (menu.passwordPrompt && ctrl && key == GLFW.GLFW_KEY_C) {
+            input.setValue("");
+            menu.cancelPassword();
+            return true;
+        }
+        if (vim != null && search == Search.CLOSED && vimKey(key, ctrl, enter)) return true;
         if (!menu.passwordPrompt && ctrl && (key == GLFW.GLFW_KEY_F || key == GLFW.GLFW_KEY_H)) {
             openSearch(key == GLFW.GLFW_KEY_F ? Search.FIND : Search.REPLACE);
             return true;
@@ -854,7 +1105,10 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         }
         if (!opened.isEmpty()) {
             if (ctrl && key == GLFW.GLFW_KEY_S) { menu.saveText(textToSave()); return true; }
-            if (ctrl && key == GLFW.GLFW_KEY_X && editor.selectionStart() == editor.selectionEnd()) { menu.leaveEditor(); return true; }
+            if (ctrl && key == GLFW.GLFW_KEY_X && editor.selectionStart() == editor.selectionEnd()) {
+                if (vim == null) menu.leaveEditor();
+                return true;
+            }
             boolean handled = editor.keyPressed(key);
             if (handled) showCaret();
             return true;
@@ -862,10 +1116,10 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
             String line = input.getValue();
             if (!line.isBlank()) {
-                history = menu.passwordPrompt ? "" : line;
+                history = menu.passwordPrompt || BuilderCommand.sensitive(line) ? "" : line;
                 if (!menu.passwordPrompt) {
                     var verb = line.strip().split("\\s+", 2)[0];
-                    authOutput = verb.equalsIgnoreCase("passwd") || verb.equalsIgnoreCase("ssh") ? menu.output : null;
+                    authOutput = verb.equalsIgnoreCase("passwd") || verb.equalsIgnoreCase("ssh") || BuilderCommand.sensitive(line) ? menu.output : null;
                 }
                 menu.submit(line);
                 input.setValue("");
@@ -877,7 +1131,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
             if (!menu.passwordPrompt) input.setValue(history);
             return true;
         }
-        if (menu.passwordPrompt && (isCopy(key) || isCut(key))) return true;
+        if ((menu.passwordPrompt || BuilderCommand.sensitive(input.getValue())) && (isCopy(key) || isCut(key))) return true;
         if (!menu.passwordPrompt && ctrl && key == GLFW.GLFW_KEY_C && input.getHighlighted().isEmpty()) {
             menu.submit("cancel");
             return true;
@@ -888,11 +1142,20 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     @Override
     public boolean charTyped(char c, int modifiers) {
         if ((modifiers & GLFW.GLFW_MOD_ALT) != 0 && c >= '1' && c <= '9') return true;
-        if (search != Search.CLOSED) return getFocused() instanceof EditBox box && box != input && box.charTyped(c, modifiers);
-        if (!opened.isEmpty()) {
-            if (net.minecraft.util.StringUtil.isAllowedChatCharacter(c)) editor.insertText(String.valueOf(c));
+        String text = typed.accept(c);
+        if (text.isEmpty()) return true;
+        if (search == Search.CLOSED && !opened.isEmpty()) {
+            if (closing || !net.minecraft.util.StringUtil.isAllowedChatCharacter(c)) return true;
+            vimFeedback = "";
+            if (vim != null && !vim.inserting()) text.chars().forEach(unit -> vim.type((char) unit));
+            else editor.insertText(text);
             return true;
         }
+        if (text.length() == 2 && getFocused() instanceof EditBox box && box.canConsumeInput()) {
+            box.insertText(text);
+            return true;
+        }
+        if (search != Search.CLOSED) return getFocused() instanceof EditBox box && box != input && box.charTyped(c, modifiers);
         return super.charTyped(c, modifiers);
     }
 
@@ -909,7 +1172,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
     }
 
     private boolean overPreview(double mx, double my) {
-        return search == Search.CLOSED && wide() && !opened.isEmpty() && nano != null
+        return search == Search.CLOSED && wide() && !opened.isEmpty() && nano != null && (vim == null || vim.inserting())
                 && mx >= leftPos + panelRight() + 9 && mx < leftPos + rightEdge()
                 && my >= topPos + detailTop() && my < topPos + imageHeight - INSET;
     }
@@ -937,6 +1200,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         }
         if (search == Search.CLOSED && button == 0 && !opened.isEmpty() && overText(mx, my)) {
             pointCaret(mx, my, hasShiftDown());
+            if (vim != null && !vim.inserting()) vim.escape();
             return true;
         }
         boolean handled = super.mouseClicked(mx, my, button);
@@ -950,6 +1214,7 @@ public class FactoryLoomShellScreen extends AEBaseScreen<FactoryLoomShellMenu> {
         if (button == 0 && overPreview(mx, my)) { preview.rotate(dx, dy); return true; }
         if (search == Search.CLOSED && button == 0 && !opened.isEmpty() && overText(mx, my)) {
             pointCaret(mx, my, true);
+            if (vim != null && !vim.inserting()) vim.escape();
             return true;
         }
         return super.mouseDragged(mx, my, button, dx, dy);

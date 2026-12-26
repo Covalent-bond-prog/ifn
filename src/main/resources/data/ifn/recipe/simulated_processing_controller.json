@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ACA",
+    "MCM",
+    "ACA"
+  ],
+  "key": {
+    "A": {
+      "item": "ifn:factory_disk_component_256k"
+    },
+    "M": {
+      "item": "ifn:sequence_fluix"
+    },
+    "C": {
+      "item": "ifn:simulated_crafting_controller"
+    }
+  },
+  "result": {
+    "id": "ifn:simulated_processing_controller"
+  }
+}

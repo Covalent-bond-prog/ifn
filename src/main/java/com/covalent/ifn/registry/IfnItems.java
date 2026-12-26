@@ -1,6 +1,7 @@
 package com.covalent.ifn.registry;
 
 import com.covalent.ifn.IfnMod;
+import com.covalent.ifn.workshop.RackSwitchItem;
 import com.covalent.ifn.item.ComputerNetworksItem;
 import com.covalent.ifn.item.NetworkGogglesItem;
 import com.covalent.ifn.item.NetworkToolItem;
@@ -44,6 +45,64 @@ public final class IfnItems {
     public static final Supplier<Item> MEMORY_SLOT = blockItem("memory_slot", IfnBlocks.MEMORY_SLOT);
     public static final Supplier<Item> FACTORY_CONTROLLER_PANEL = blockItem("factory_controller_panel", IfnBlocks.FACTORY_CONTROLLER_PANEL);
     public static final Supplier<Item> FACTORY_FLOOR = blockItem("factory_floor", IfnBlocks.FACTORY_FLOOR);
+    public static final Supplier<Item> WORKSHOP_FLOOR = blockItem("workshop_floor", IfnBlocks.WORKSHOP_FLOOR);
+    public static final Supplier<Item> SOUNDPROOF_WALL = blockItem("soundproof_wall", IfnBlocks.SOUNDPROOF_WALL);
+    public static final Supplier<Item> REINFORCED_WALL = blockItem("reinforced_wall", IfnBlocks.REINFORCED_WALL);
+    public static final Supplier<Item> CLEANROOM_WALL = blockItem("cleanroom_wall", IfnBlocks.CLEANROOM_WALL);
+    public static final Supplier<Item> PRESSURE_WALL = blockItem("pressure_wall", IfnBlocks.PRESSURE_WALL);
+    public static final Supplier<Item> SEALED_PRESSURE_WALL = blockItem("sealed_pressure_wall", IfnBlocks.SEALED_PRESSURE_WALL);
+    public static final Supplier<Item> HEATPROOF_WALL = blockItem("heatproof_wall", IfnBlocks.HEATPROOF_WALL);
+    public static final Supplier<Item> SHIELDED_WALL = blockItem("shielded_wall", IfnBlocks.SHIELDED_WALL);
+    public static final Supplier<Item> WORKSHOP_BUILDER = blockItem("workshop_builder", IfnBlocks.WORKSHOP_BUILDER);
+    public static final Supplier<Item> DISPLAY_PANEL = blockItem("display_panel", IfnBlocks.DISPLAY_PANEL);
+    public static final Supplier<Item> DISPLAY_HUB = blockItem("display_hub", IfnBlocks.DISPLAY_HUB);
+    public static final Supplier<Item> PROJECTOR = blockItem("projector", IfnBlocks.PROJECTOR);
+    public static final Supplier<Item> COMPUTE_COLUMN = blockItem("compute_column", IfnBlocks.COMPUTE_COLUMN);
+    public static final Supplier<Item> PROJECTOR_FRAME = blockItem("projector_frame", IfnBlocks.PROJECTOR_FRAME);
+    public static final Supplier<Item> EQUIPMENT_CONTROLLER = blockItem("equipment_controller", IfnBlocks.EQUIPMENT_CONTROLLER);
+    public static final Supplier<Item> DATA_COLLECTOR = blockItem("data_collector", IfnBlocks.DATA_COLLECTOR);
+    public static final Supplier<Item> SERVICE_LIFT = blockItem("service_lift", IfnBlocks.SERVICE_LIFT);
+    public static final Supplier<Item> PARALLEL_MODULE = blockItem("parallel_module", IfnBlocks.PARALLEL_MODULE);
+    public static final Supplier<Item> PARCEL=track(ITEMS.register("stock_parcel",com.covalent.ifn.workshop.StockParcel::new));
+    public static final Supplier<Item> STRANGE_CRAFT = track(ITEMS.register("strange_craft", () -> new Item(new Item.Properties())));
+    public static final Supplier<Item> STRANGE_PROCESS = track(ITEMS.register("strange_process", () -> new Item(new Item.Properties())));
+    public static final Supplier<Item> FAILURE_DATA = track(ITEMS.register("failure_data", () -> new Item(new Item.Properties())));
+    public static final java.util.Map<String, Supplier<Item>> IGK = new java.util.LinkedHashMap<>();
+    static {
+        int index = 0;
+        for (String name : List.of("1000","2000","3000","4000","5000","6000","h100","h100plus")) {
+            int rate = 1 << index++;
+            IGK.put(name, track(ITEMS.register("igk_"+name, () -> new com.covalent.ifn.workshop.Platform(rate))));
+        }
+    }
+    public static final Supplier<Item> RACK = blockItem("rack", IfnBlocks.RACK);
+    public static final Supplier<Item> WORKSHOP_LIGHT = blockItem("workshop_light", IfnBlocks.WORKSHOP_LIGHT);
+    public static final Supplier<Item> WORKSHOP_STRIP_LIGHT = blockItem("workshop_strip_light", IfnBlocks.WORKSHOP_STRIP_LIGHT);
+    public static final Supplier<Item> WORKSHOP_GRID_LIGHT = blockItem("workshop_grid_light", IfnBlocks.WORKSHOP_GRID_LIGHT);
+    public static final Supplier<Item> WORKSHOP_RING_LIGHT = blockItem("workshop_ring_light", IfnBlocks.WORKSHOP_RING_LIGHT);
+    public static final Supplier<Item> WORKSHOP_RAY_LIGHT = blockItem("workshop_ray_light", IfnBlocks.WORKSHOP_RAY_LIGHT);
+    public static final Supplier<Item> RADIATOR = blockItem("radiator", IfnBlocks.RADIATOR);
+    public static final Supplier<Item> SHIELDED_DOOR = door("shielded_door", IfnBlocks.SHIELDED_DOOR);
+    public static final Supplier<Item> GLASS_DOOR = door("glass_door", IfnBlocks.GLASS_DOOR);
+    public static final Supplier<Item> SEALED_DOOR = door("sealed_door", IfnBlocks.SEALED_DOOR);
+    private static Supplier<Item> door(String name, Supplier<Block> block) {
+        return track(ITEMS.register(name, () -> new net.minecraft.world.item.DoubleHighBlockItem(block.get(), new Item.Properties())));
+    }
+    public static final java.util.Map<RackSwitchItem.Model, Supplier<Item>> RACK_SWITCHES = new java.util.EnumMap<>(RackSwitchItem.Model.class);
+    static {
+        for (var model : RackSwitchItem.Model.values())
+            RACK_SWITCHES.put(model, track(ITEMS.register(model.id(), () -> new RackSwitchItem(model))));
+    }
+    public static final Supplier<Item> NETWORK_ROOM_CONTROLLER = blockItem("network_room_controller", IfnBlocks.NETWORK_ROOM_CONTROLLER);
+    public static final Supplier<Item> CRAFTING_WORKSHOP_CONTROLLER = blockItem("crafting_workshop_controller", IfnBlocks.CRAFTING_WORKSHOP_CONTROLLER);
+    public static final Supplier<Item> SIMULATED_CRAFTING_CONTROLLER = blockItem("simulated_crafting_controller", IfnBlocks.SIMULATED_CRAFTING_CONTROLLER);
+    public static final Supplier<Item> SIMULATED_PROCESSING_CONTROLLER = blockItem("simulated_processing_controller", IfnBlocks.SIMULATED_PROCESSING_CONTROLLER);
+    public static final Supplier<Item> PETROCHEMICAL_CONTROLLER = IfnBlocks.PETROCHEMICAL_CONTROLLER == null
+            ? null : blockItem("petrochemical_controller", IfnBlocks.PETROCHEMICAL_CONTROLLER);
+    public static final Supplier<Item> PANDORA_CONTROLLER = IfnBlocks.PANDORA_CONTROLLER == null
+            ? null : blockItem("pandora_controller", IfnBlocks.PANDORA_CONTROLLER);
+    public static final Supplier<Item> LIGHTNING_PROCESSING_CONTROLLER = IfnBlocks.LIGHTNING
+            ? blockItem("lightning_processing_controller", IfnBlocks.LIGHTNING_PROCESSING_CONTROLLER) : null;
     public static final Supplier<Item> FACTORY_CABLE = blockItem("factory_cable", IfnBlocks.FACTORY_CABLE);
     public static final Supplier<Item> FACTORY_CABLE_ORANGE = blockItem("factory_cable_orange", IfnBlocks.FACTORY_CABLE_ORANGE);
     public static final Supplier<Item> FACTORY_CABLE_MAGENTA = blockItem("factory_cable_magenta", IfnBlocks.FACTORY_CABLE_MAGENTA);
@@ -83,6 +142,7 @@ public final class IfnItems {
     public static final Supplier<Item> WIRELESS_CARD = track(ITEMS.register("wireless_network_card", com.covalent.ifn.item.WirelessCard::new));
     public static final Supplier<Item> NETWORK_SWITCH = blockItem("network_switch", IfnBlocks.NETWORK_SWITCH);
     public static final Supplier<Item> NETWORK_DNS = blockItem("network_dns", IfnBlocks.NETWORK_DNS);
+    public static final Supplier<Item> DFS_CONTROLLER = blockItem("dfs_controller", IfnBlocks.DFS_CONTROLLER);
     public static final Supplier<Item> NETWORK_DHCP = blockItem("network_dhcp", IfnBlocks.NETWORK_DHCP);
 
     public static final Supplier<Item> FACTORY_DISK_HOUSING = simple("factory_disk_housing");

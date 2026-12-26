@@ -115,6 +115,7 @@ final class ScriptRpc {
     private Object serve(Job job, Key key) {
         job.world(
                 m -> {
+                    m.router().services().require("network");
                     if (servers.putIfAbsent(key, job) != null)
                         throw new IOException("E_SERVICE_IN_USE");
                     return null;

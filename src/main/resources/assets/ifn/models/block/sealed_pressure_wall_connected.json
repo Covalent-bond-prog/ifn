@@ -1,0 +1,7 @@
+{
+  "loader": "ifn:workshop_wall",
+  "parent": "ifn:block/sealed_pressure_wall",
+  "textures": {
+    "edges": "ifn:block/workshop/sealed_pressure_wall_edges"
+  }
+}

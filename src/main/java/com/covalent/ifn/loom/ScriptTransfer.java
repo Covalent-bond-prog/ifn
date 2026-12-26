@@ -44,40 +44,45 @@ final class ScriptTransfer implements Obj {
             check(id != null && limit > 0, "E_RANGE");
             Object from = args.get(0), to = args.get(1);
             check(!Objects.equals(from, to), "E_SAME_PORT");
-            return job.world(m -> {
-                var key = key(m, kind, id);
-                var source = storage(m, from, key);
-                var dest = storage(m, to, key);
-                var actor = IActionSource.ofMachine(m.router());
-                var memory = m.memorySlot();
-                if (memory == null) throw new IOException("E_NO_MEMORY");
-                boolean items = key instanceof AEItemKey;
-                long allowance = memory.transferAllowance(limit, items);
-                if (allowance == 0) return 0L;
-                long available = source.extract(key, allowance, Actionable.SIMULATE, actor);
-                if (available == 0) return 0L;
-                long fit = dest.insert(key, available, Actionable.SIMULATE, actor);
-                if (fit == 0) return 0L;
-                long taken = source.extract(key, fit, Actionable.MODULATE, actor);
-                if (taken == 0) return 0L;
-                long accepted = dest.insert(key, taken, Actionable.MODULATE, actor);
-                memory.recordTransfer(accepted, items);
-                if (accepted < taken) {
-                    long left = taken - accepted;
-                    left -= source.insert(key, left, Actionable.MODULATE, actor);
-                    var grid = m.mainGrid();
-                    if (left > 0 && grid != null)
-                        left -= grid.getStorageService().getInventory().insert(key, left, Actionable.MODULATE, actor);
-                    if (left > 0) {
-                        var stack = key instanceof AEItemKey item && left <= item.getMaxStackSize()
-                                ? item.toStack((int) left) : GenericStack.wrapInItemStack(key, left);
-                        net.minecraft.world.level.block.Block.popResource(
-                                m.router().getLevel(), m.router().getBlockPos().above(), stack);
-                    }
-                }
-                return accepted;
-            });
+            return job.world(m -> transfer(m, kind, from, to, id, limit));
         });
+    }
+
+    long transfer(LoomMachine m, String kind, Object from, Object to, ResourceLocation id, long limit) throws IOException {
+        if (!job.privileged) throw new IOException("E_PERM");
+        if (limit < 1 || id == null) throw new IOException("E_RANGE");
+        if (Objects.equals(from, to)) throw new IOException("E_SAME_PORT");
+        var key = key(m, kind, id);
+        var source = storage(m, from, key);
+        var dest = storage(m, to, key);
+        var actor = IActionSource.ofMachine(m.router());
+        var memory = m.memorySlot();
+        if (memory == null) throw new IOException("E_NO_MEMORY");
+        boolean items = key instanceof AEItemKey;
+        long allowance = memory.transferAllowance(limit, items);
+        if (allowance == 0) return 0L;
+        long available = source.extract(key, allowance, Actionable.SIMULATE, actor);
+        if (available == 0) return 0L;
+        long fit = dest.insert(key, available, Actionable.SIMULATE, actor);
+        if (fit == 0) return 0L;
+        long taken = source.extract(key, fit, Actionable.MODULATE, actor);
+        if (taken == 0) return 0L;
+        long accepted = dest.insert(key, taken, Actionable.MODULATE, actor);
+        memory.recordTransfer(accepted, items);
+        if (accepted < taken) {
+            long left = taken - accepted;
+            left -= source.insert(key, left, Actionable.MODULATE, actor);
+            var grid = m.mainGrid();
+            if (left > 0 && grid != null)
+                left -= grid.getStorageService().getInventory().insert(key, left, Actionable.MODULATE, actor);
+            if (left > 0) {
+                var stack = key instanceof AEItemKey item && left <= item.getMaxStackSize()
+                        ? item.toStack((int) left) : GenericStack.wrapInItemStack(key, left);
+                net.minecraft.world.level.block.Block.popResource(
+                        m.router().getLevel(), m.router().getBlockPos().above(), stack);
+            }
+        }
+        return accepted;
     }
 
     private AEKey key(LoomMachine m, String kind, ResourceLocation id) throws IOException {

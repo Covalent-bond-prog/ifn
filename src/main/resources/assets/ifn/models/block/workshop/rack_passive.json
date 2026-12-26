@@ -1,0 +1,82 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "cutout",
+  "textures": {
+    "particle": "#shell",
+    "shell": "ifn:block/workshop/shell",
+    "steel": "ifn:block/workshop/steel",
+    "dark": "ifn:block/workshop/dark",
+    "trim": "ifn:block/workshop/trim",
+    "black": "ifn:block/workshop/black",
+    "lit": "ifn:block/workshop/lit",
+    "white": "ifn:block/workshop/white",
+    "amber": "ifn:block/workshop/amber",
+    "rubber": "ifn:block/workshop/rubber"
+  },
+  "elements": [
+    {
+      "from": [
+        1.85,
+        0.42,
+        0.9
+      ],
+      "to": [
+        14.15,
+        1.58,
+        5.91
+      ],
+      "faces": {
+        "up": {
+          "texture": "#dark"
+        },
+        "down": {
+          "texture": "#dark"
+        },
+        "east": {
+          "texture": "#dark"
+        },
+        "west": {
+          "texture": "#dark"
+        },
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#dark"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        0.77,
+        0.78
+      ],
+      "to": [
+        13,
+        1.21,
+        0.92
+      ],
+      "faces": {
+        "up": {
+          "texture": "#black"
+        },
+        "down": {
+          "texture": "#black"
+        },
+        "east": {
+          "texture": "#black"
+        },
+        "west": {
+          "texture": "#black"
+        },
+        "north": {
+          "texture": "#black"
+        },
+        "south": {
+          "texture": "#black"
+        }
+      }
+    }
+  ]
+}

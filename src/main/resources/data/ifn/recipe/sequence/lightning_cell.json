@@ -1,0 +1,30 @@
+{
+  "type": "ifn:sequence",
+  "tier": "lightning",
+  "steps": [
+    {
+      "face": 3,
+      "item": "ae2lt:overload_processor"
+    },
+    {
+      "face": 11,
+      "item": "ae2lt:overload_crystal",
+      "count": 2
+    },
+    {
+      "face": 19,
+      "item": "minecraft:redstone",
+      "count": 2
+    }
+  ],
+  "output": {
+    "face": 36,
+    "item": "ae2lt:lightning_cell_component_i"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2lt"
+    }
+  ]
+}

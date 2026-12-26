@@ -17,9 +17,13 @@ public final class FactoryNumbers {
     public static final int POOL_START = SUBNET | 7;
     public static final int POOL_END = SUBNET | 254;
 
-    public static final long MEMORY_KERNEL_BYTES = 384L;
-    public static final long MEMORY_SERVICES_BYTES = 256L;
-    public static final long MEMORY_BASE_USED = MEMORY_KERNEL_BYTES + MEMORY_SERVICES_BYTES;
+    public static final int MEMORY_KERNEL_BYTES = 384;
+    public static final int MEMORY_SERVICES_BYTES = 256;
+    public static final int MEMORY_BASE_USED = MEMORY_KERNEL_BYTES + MEMORY_SERVICES_BYTES;
+    public static final int ONBOARD_BYTES = 1024;
+    public static final int BOOT_BYTES = 2048;
+    public static final int ONBOARD_CU = 2;
+    public static final String BOARD_CPU = "Loom L100";
 
     public static String subnetText() {
         return DeviceAddress.text(SUBNET) + "/" + PREFIX;

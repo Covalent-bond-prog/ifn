@@ -50,6 +50,40 @@ public final class ExampleTools {
 | Function | `motor.speed("192.168.0.20", 300);` |
 | Session shorthand | `mpm index`, then e.g. `mpm info @1`, `@1.speed ...`, `import "@1" as motor;` |
 
-MPM builds its catalog from installed server mods. It mounts tool and library descriptors read-only on every boot volume, including existing volumes. Removing an addon and restarting removes its exports. Custom environment values stay on the boot disk. Index numbers follow sorted package IDs for the current mod set. Use `mpm import @1` to generate a stable declaration for a saved script. The standalone `run` interpreter executes these libraries. ME pattern-provider recipes use their own order callback instruction set.
+MPM builds its catalog from installed server mods. It mounts tool and library descriptors read-only on every boot volume, including existing volumes. Removing an addon and restarting removes its exports. Custom environment values stay on the boot disk. Index numbers follow sorted package IDs for the current mod set. Use `mpm import @1` to generate a stable declaration for a saved script. LoomOS exposes these libraries to native LS, EXL, JS and the compatibility interpreter. ME pattern-provider recipes use their own order callback instruction set.
 
 `context.device(ip)` resolves an addressed, loaded endpoint on the invoking factory's local bus at execution time. The addon validates its block entity type, machine state, valid parameter range and any additional machine-specific permissions. The first bundled example, `mek_fission`, adapts Mekanism Generators when present.
+
+## Bundled libraries
+
+Use `mpm index` to discover packages and `mpm info <name>` for arguments. Device queries cost 4 CU. Addresses come from `devices` on the same factory bus. Inventory and tank indices start at zero.
+
+| Package | Availability | Functions |
+| --- | --- | --- |
+| `html` | Built in | `escape`, `heading`, `paragraph`, `header`, `cell`, `row`, `table`, `page`. Escaped text and restricted HTML fragments up to 8192 UTF-8 bytes, 4 CU per call. No browser or network access. |
+| `git` | Built in | `init`, `commit`, `restore` require root and 64 CU. `status`, `log`, `show`, `export` cost 16 CU. |
+| `dfs` | Factory | `id`, `status`, `capacity`, `used` cost 4 CU. `list` and `read` cost 8 CU. `write` and `remove` require root and 16 CU. Each local node stores 32 flat files, 4096 bytes per file and 16384 bytes total. |
+| `modular_routers` | Modular Routers | `item`, `count`, `full`, `modules`, `interval`, `batch`, `eco`, `redstone`, `energy`, `capacity` |
+| `apoth_spawner` | Apothic Spawners | `entity`, `delay`, `stat`. Try `apoth_spawner.stat 192.168.0.9 spawn_count`. Initial health is an integer percentage. |
+| `hostile_neural` | Hostile Neural Networks | `kind`, `slots`, `item`, `count`, `energy`, `capacity`, `runtime`, `redstone`. `failure` and `mode` require a simulation chamber. |
+| `thermal` | Experimental Thermal Expansion adapter | `type`, `active`, plus side-specific `energy`, `capacity`, `slots`, `item`, `count`, `tanks`, `fluid`, `amount`, `tank_capacity`. Tested with a NeoForge capability fixture only. |
+| `immersive_engineering` | Immersive Engineering | `type`, sided resource queries, `side(ip, face)` and `set_side(ip, face, mode)` for LV/MV/HV capacitors and wooden or metal barrels. |
+| `oritech` | Oritech | `type`, sided resource queries, `active`, `progress`, `inputs`, `input`, `set_input(ip, mode)` on processing machines. |
+
+### Machine controls
+
+The two machine control packages use the same sided queries as Thermal. Pass an IP and a world face (`up`, `down`, `north`, `south`, `east`, `west`). Add a slot index for `item` or `count`, or a tank index for `fluid`, `amount` or `tank_capacity`. Each query reads the NeoForge capability exposed on that face. A missing capability returns `E_NO_PORT`. For IE multiblocks, address the individual block carrying the desired port.
+
+Both setters cost 16 CU and require root. They return the selected mode, including when it was already set. `immersive_engineering.set_side 192.168.0.12 east output` uses the capacitor's own selector. Valid modes are `input`, `output` and `none`. Barrels accept only `up` or `down`. `oritech.set_input 192.168.0.14 fill_evenly` distributes items among input slots. Alternatives are `fill_left_to_right` and `sided`. `inputs` returns the number of input slots. Machines with fewer than two return `E_SINGLE_INPUT` on changes. `progress` uses basis points from 0 to 10000. `active` uses Oritech's recent work signal.
+
+两个库只随对应模组加载。先用 `devices` 查本厂 IP，查询消耗 4 CU。两项设置都需要 root 权限并消耗 16 CU。重复设置会保持目标模式。沉浸工程的电容器可切换六个面，储液桶只允许上下两面。奥瑞科技多输入槽设备支持顺序、均分和分面进料。进度以万分比返回。错误方向、模式和槽位分别返回 `E_SIDE`、`E_MODE` 和 `E_SLOT`。
+
+For real-device regression tests, place NeoForge 1.21.1 versions of Immersive Engineering, Oritech and Oritech's dependencies in a separate directory. Run `gradlew -PloomGameTest -PloomMpmMods=path/to/mods runLoomServer` and check for `IFN_MPM_PORTS_OK immersiveengineering=true oritech=true`. Running without the mod directory exercises absence checks.
+
+A repository is a virtual directory. Run `git.init /jobs` once and `git.commit /jobs/demo.ls "First run"` after saving a file. Each commit snapshots one file and retains previous versions of the others. Use `HEAD`, `HEAD~1` or a unique 7–40 digit hexadecimal ID with `show` or `restore`. Restore rejects unsaved changes. The `.loomgit` history uses the volume's ordinary space, with limits of 32 commits and 16 KiB. `export` returns a Git fast-import stream for `refs/heads/main`, also limited to 16 KiB. Use the script result for long exports because the production terminal clips long messages. There is no host process or remote repository access.
+
+## LoomOS K0
+
+[The K0 terminal](loomvm/guest.md) ships with `git` on the per-session `/home` overlay and `html`. In the game bridge, `MpmRegistry.guest(factory, playerId)` also binds the registered packages and the factory volumes. The server checks the machine, boot disk, registry and required permissions when payment completes. A compiler worker receives only a copy of the index and generated sources. Live handlers stay on the server thread. The [game terminal](loomvm/production.md) uses K0 with a per-process disk binding. JS passes text and scalar arguments to `mpm.call`. Factory services use reserved `std/` names and keep package indices stable.
+
+K0 mounts read-only LS wrappers under `/os/lib/mpm`. Imports bind to full package names during compilation. `mpm.call("package.function", ...)` accepts zero to four text arguments and returns text. Use `text.decimal(n)` for numbers passed into K0 calls and `text.number(s)` to parse numeric results. Shell tools can accept more arguments. For native calls, keep mutation receipts at or below 40 UTF-8 bytes so that the preflight reservation covers the complete result. A missing package, denied call or handler error raises `E_MPM` in LS. The shell displays the specific diagnostic.

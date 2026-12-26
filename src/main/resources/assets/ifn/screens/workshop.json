@@ -1,0 +1,47 @@
+{
+  "generatedBackground": {
+    "width": 248,
+    "height": 214
+  },
+  "palette": {
+    "DEFAULT_TEXT_COLOR": "#413F54",
+    "MUTED_TEXT_COLOR": "#878FA5",
+    "SELECTION_COLOR": "#4A7FB5",
+    "TEXTFIELD_PLACEHOLDER": "#233651",
+    "TEXTFIELD_SELECTION": "#FF4A7FB5",
+    "TEXTFIELD_ERROR": "#FFB84A3A",
+    "TEXTFIELD_TEXT": "#142941",
+    "ERROR": "#FFB84A3A"
+  },
+  "text": {
+    "dialog_title": {
+      "position": {
+        "left": 8,
+        "top": 6
+      }
+    }
+  },
+  "slots": {
+    "STORAGE_CELL": {
+      "left": 10,
+      "top": 22,
+      "grid": "HORIZONTAL"
+    },
+    "PLAYER_INVENTORY": {
+      "left": 44,
+      "bottom": 84,
+      "grid": "BREAK_AFTER_9COLS"
+    },
+    "PLAYER_HOTBAR": {
+      "left": 44,
+      "bottom": 26,
+      "grid": "HORIZONTAL"
+    }
+  },
+  "widgets": {
+    "verticalToolbar": {
+      "left": 3,
+      "top": 1
+    }
+  }
+}

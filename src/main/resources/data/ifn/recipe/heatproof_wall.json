@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AMA",
+    "MCM",
+    "AMA"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:blaze_powder"
+    },
+    "M": {
+      "item": "minecraft:magma_block"
+    },
+    "C": {
+      "item": "ifn:factory_casing"
+    }
+  },
+  "result": {
+    "id": "ifn:heatproof_wall",
+    "count": 4
+  }
+}

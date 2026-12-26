@@ -53,7 +53,11 @@ public class FactoryRouterBlock extends AEBaseEntityBlock<FactoryRouterBlockEnti
     }
 
     public void bindBlockEntity() {
-        setBlockEntity(FactoryRouterBlockEntity.class, IfnBlockEntities.FACTORY_ROUTER.get(), null, (level,pos,state,router) -> router.loom().tick());
+        setBlockEntity(FactoryRouterBlockEntity.class, IfnBlockEntities.FACTORY_ROUTER.get(), null, (level,pos,state,router) -> {
+            router.loom().tick();
+            if (state.getValue(FactoryPartBlock.FORMED)) router.kernel().schedule();
+            else if (router.kernel().identity() != null) router.kernel().shutdown();
+        });
     }
 
     @Override

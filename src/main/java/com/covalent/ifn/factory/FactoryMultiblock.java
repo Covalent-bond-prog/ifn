@@ -27,6 +27,19 @@ public final class FactoryMultiblock {
             return;
         }
 
+        var known = panel.lastFootprint();
+        if (known != null && known.floorMin() != null && known.floorSide() <= FactoryFloorScan.MAX_SIDE) {
+            var min = known.floorMin();
+            for (int x = min.getX() >> 4; x <= (min.getX()+known.floorSide()-1) >> 4; x++)
+                for (int z = min.getZ() >> 4; z <= (min.getZ()+known.floorSide()-1) >> 4; z++)
+                    if (!level.hasChunk(x,z)) {
+                        if (panel.formed()) {
+                            panel.suspendFloor();
+                            unform(level,known);
+                        }
+                        return;
+                    }
+        }
         FactoryPattern.Result result = FactoryPattern.validate(level, panelPos);
         if (result.formed()) {
             LAST_PROBLEMS.remove(panelPos);
@@ -35,8 +48,9 @@ public final class FactoryMultiblock {
                 if (previous != null) unform(level, previous);
                 form(level, panel, result);
             } else {
-                if (previous.floorSide() != result.floor().side() || !previous.floorMin().equals(result.floor().min())) {
-                    previous = new FactoryShape(result.origin(), result.rotation(), result.floor().side(), result.floor().min());
+                if (previous.floorSide() != result.floor().side() || !previous.floorMin().equals(result.floor().min())
+                        || !previous.layout().equals(result.floor().layout())) {
+                    previous = new FactoryShape(result.origin(), result.rotation(), result.floor().side(), result.floor().min(), result.floor().layout());
                     panel.markFormed(previous);
                     requestRouterUpdate(level, previous);
                 }
@@ -58,7 +72,7 @@ public final class FactoryMultiblock {
 
     private static boolean promoteIfAlone(Level level, FactoryControllerPanelBlockEntity panel) {
         for (Direction dir : Direction.Plane.HORIZONTAL) {
-            if (level.getBlockEntity(panel.getBlockPos().relative(dir)) instanceof FactoryControllerPanelBlockEntity other
+            if (level.isLoaded(panel.getBlockPos().relative(dir)) && level.getBlockEntity(panel.getBlockPos().relative(dir)) instanceof FactoryControllerPanelBlockEntity other
                     && other.master()) {
                 return false;
             }
@@ -69,7 +83,7 @@ public final class FactoryMultiblock {
 
     private static void form(Level level, FactoryControllerPanelBlockEntity panel, FactoryPattern.Result result) {
         var floor = result.floor();
-        FactoryShape shape = new FactoryShape(result.origin(), result.rotation(), floor.side(), floor.min());
+        FactoryShape shape = new FactoryShape(result.origin(), result.rotation(), floor.side(), floor.min(), floor.layout());
         if (panel.machine() == null) {
             panel.adopt(UUID.randomUUID(), true);
         }
@@ -87,12 +101,12 @@ public final class FactoryMultiblock {
         }
     }
 
-    private static void requestRouterUpdate(Level level, FactoryShape shape) {
+    public static void requestRouterUpdate(Level level, FactoryShape shape) {
         if (shape == null) {
             return;
         }
         for (BlockPos part : FactoryPattern.parts(shape.origin(), shape.rotation())) {
-            if (level.getBlockEntity(part) instanceof FactoryRouterBlockEntity router) {
+            if (level.isLoaded(part) && level.getBlockEntity(part) instanceof FactoryRouterBlockEntity router) {
                 IStorageProvider.requestUpdate(router.getMainNode());
                 return;
             }
@@ -104,6 +118,7 @@ public final class FactoryMultiblock {
         Direction front = FactoryPattern.front(shape.rotation());
         for (int slot = 0; slot < parts.size(); slot++) {
             var part = parts.get(slot);
+            if (!level.isLoaded(part)) continue;
             var state = level.getBlockState(part);
             if (!state.hasProperty(FactoryPartBlock.FORMED)) continue;
             var updated = state.setValue(FactoryPartBlock.FORMED, formed);
@@ -124,15 +139,8 @@ public final class FactoryMultiblock {
     }
 
     public static FactoryControllerPanelBlockEntity masterPanel(Level level, BlockPos pos) {
-        if (level.getBlockEntity(pos) instanceof FactoryControllerPanelBlockEntity panel && panel.master()) {
-            return panel;
-        }
-        for (BlockPos p : BlockPos.betweenClosed(pos.offset(-3, -1, -3), pos.offset(3, 1, 3))) {
-            if (level.getBlockEntity(p) instanceof FactoryControllerPanelBlockEntity panel && panel.master()) {
-                return panel;
-            }
-        }
-        return null;
+        if (level.getBlockEntity(pos) instanceof FactoryControllerPanelBlockEntity panel && panel.master()) return panel;
+        return findPanelNear(level, pos);
     }
 
     public static void dissolveAround(Level level, BlockPos pos) {
@@ -155,7 +163,7 @@ public final class FactoryMultiblock {
 
     private static FactoryControllerPanelBlockEntity findPanelNear(Level level, BlockPos pos) {
         for (BlockPos p : BlockPos.betweenClosed(pos.offset(-3, -1, -3), pos.offset(3, 1, 3))) {
-            if (level.getBlockEntity(p) instanceof FactoryControllerPanelBlockEntity panel && panel.master() && panel.shape() != null
+            if (level.isLoaded(p) && level.getBlockEntity(p) instanceof FactoryControllerPanelBlockEntity panel && panel.master() && panel.shape() != null
                     && FactoryPattern.parts(panel.shape().origin(), panel.shape().rotation()).contains(pos)) {
                 return panel;
             }

@@ -13,7 +13,7 @@ public final class FactoryEnergy {
     private List<EnergyHatchBlockEntity> inputs=List.of(), outputs=List.of();
     private FactoryShape shape;
     private long stored, capacity, tick=Long.MIN_VALUE;
-    private int idle, dry;
+    private int idle, dry, idlePaid;
     private long fresh, pushed, lastPush=Long.MIN_VALUE, externalDelivered, inputRate;
     private boolean external, reserveFirst, enabled, servicing;
     public FactoryEnergy(FactoryControllerPanelBlockEntity panel) { this.panel=panel; }
@@ -22,7 +22,7 @@ public final class FactoryEnergy {
         var current=panel.shape();
         if(current==null || !panel.master()) { shape=null; inputs=outputs=List.of(); capacity=0; return; }
         long now=panel.getLevel().getGameTime();
-        if(current.equals(shape) && tick!=Long.MIN_VALUE && now%20!=0) return;
+        if(current.equals(shape) && tick!=Long.MIN_VALUE && Math.floorMod(now + panel.getBlockPos().hashCode(), 20)!=0) return;
         shape=current;
         var in=new ArrayList<EnergyHatchBlockEntity>(); var out=new ArrayList<EnergyHatchBlockEntity>();
         long cap=0; int load=2;
@@ -50,7 +50,8 @@ public final class FactoryEnergy {
             layout(); tick=now; fresh=0;externalDelivered=0;
             if(lastPush==Long.MIN_VALUE || now-lastPush>1)pushed=0;
             long before=stored;
-            stored-=Math.min(idle,stored);pushed=Math.min(stored,pushed);
+            idlePaid=(int)Math.min(idle,stored);
+            stored-=idlePaid;pushed=Math.min(stored,pushed);
             boolean live=false;
             for(var h:inputs) {
                 int available=h.external(h.limit(),true);
@@ -59,17 +60,32 @@ public final class FactoryEnergy {
                 int pulled=h.external(Math.min(available,room),false);
                 fresh+=pulled; stored+=pulled;
             }
+            payIdle();
             boolean previous=external;int prevDry=dry;
             if(live) {external=true;dry=0;}
             else if(external && ++dry>=100) {external=false;dry=0;}
             if(before!=stored || previous!=external || dry!=prevDry) panel.setChanged();
         } finally {servicing=false;}
     }
+    private void payIdle() {
+        int extra=(int)Math.min(stored, idle-idlePaid);
+        idlePaid+=extra;
+        stored-=extra;
+        pushed=Math.min(stored,pushed);
+        fresh=Math.min(stored,fresh);
+    }
+
+    public boolean powered() {
+        if (!panel.master() || !panel.formed()) return false;
+        update();
+        return idle>0 && idlePaid==idle;
+    }
+
     public int receive(EnergyHatchBlockEntity h,int amount,boolean simulate) {
         if(!simulate)update();
         if(servicing || !inputs.contains(h)) return 0;
         int moved=(int)Math.max(0,Math.min(capacity-stored,Math.min(amount,h.remaining())));
-        if(!simulate && moved>0) {h.use(moved);stored+=moved;pushed=Math.min(inputRate,pushed+moved);lastPush=tick;external=true;dry=0;panel.setChanged();}
+        if(!simulate && moved>0) {h.use(moved);stored+=moved;pushed=Math.min(inputRate,pushed+moved);payIdle();lastPush=tick;external=true;dry=0;panel.setChanged();}
         return moved;
     }
     public int extract(EnergyHatchBlockEntity h,int amount,boolean simulate) {
@@ -100,6 +116,7 @@ public final class FactoryEnergy {
         }
         return moved;
     }
+
     public long send(Direction side,long amount) {
         update();
         if(!enabled || servicing || amount<=0)return 0;
@@ -121,6 +138,14 @@ public final class FactoryEnergy {
             }finally{servicing=false;panel.setChanged();}
         }
         return delivered;
+    }
+    public boolean consume(long fe) {
+        if (fe <= 0 || servicing || !powered() || stored < fe) return false;
+        stored -= fe;
+        pushed = Math.min(pushed, stored);
+        fresh = Math.min(fresh, stored);
+        panel.setChanged();
+        return true;
     }
     public long stored() {return stored;}
     public long capacity() {return capacity;}

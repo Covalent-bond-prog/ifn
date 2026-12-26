@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "FVF",
+    "EWE",
+    "ACA"
+  ],
+  "key": {
+    "F": {
+      "item": "ae2:fluix_crystal"
+    },
+    "V": {
+      "item": "ae2:fluix_glass_cable"
+    },
+    "E": {
+      "item": "ae2:engineering_processor"
+    },
+    "W": {
+      "item": "ifn:network_switch"
+    },
+    "A": {
+      "item": "ae2:calculation_processor"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
+    }
+  },
+  "result": {
+    "id": "ifn:rack_switch_h900p",
+    "count": 1
+  }
+}

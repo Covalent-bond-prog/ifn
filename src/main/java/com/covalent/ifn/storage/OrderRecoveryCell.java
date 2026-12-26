@@ -22,7 +22,7 @@ public final class OrderRecoveryCell implements StorageCell {
         this.host = host;
     }
 
-    public static ItemStack pack(AEItemKey item, long count) {
+    public static ItemStack pack(AEKey item, long count) {
         var stack = new ItemStack(IfnItems.PROGRAM_DATA.get());
         stack.set(DataComponents.MAX_STACK_SIZE, 1);
         stack.set(DataComponents.ITEM_NAME, Component.translatable("item.ifn.order_recovery"));

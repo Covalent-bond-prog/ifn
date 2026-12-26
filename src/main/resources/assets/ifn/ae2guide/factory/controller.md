@@ -78,6 +78,8 @@ The primary panel stores the machine ID. When moving the controller, keep the nu
 
 Once the top panels join, fit a boot disk in drive slot A and a memory card in the memory slot. Connect power to the input hatch, then have the owner set a password at a panel. Put a data disk in B to store your scripts. See [storage and memory](storage.md) and [LoomOS](../loom/os.md).
 
+The panels share one Loom L100. Each panel takes one AE2 1K Crafting Storage. Building the memory slot consumes one 1K factory memory card for onboard RAM. Insert an additional card to boot. Existing controllers gain the onboard hardware without recrafting.
+
 ## Recipes
 
 <RecipesFor id="ifn:factory_casing" />

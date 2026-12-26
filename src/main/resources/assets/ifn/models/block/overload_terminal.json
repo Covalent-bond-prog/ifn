@@ -1,10 +1,160 @@
 {
-  "parent": "ifn:block/network_shell/cabinet",
+  "parent": "minecraft:block/block",
   "textures": {
     "front": "ifn:block/overload_terminal",
     "back": "ifn:block/network_shell/back",
     "flank": "ifn:block/network_shell/side",
     "top": "ifn:block/network_shell/top",
-    "bottom": "ifn:block/network_shell/base"
-  }
+    "bottom": "ifn:block/network_shell/base",
+    "monitor_base": "ae2:part/monitor_front",
+    "monitor_sides": "ae2:part/monitor_sides",
+    "monitor_back": "ae2:part/monitor_back",
+    "terminal_bright": "ae2:part/terminal_bright",
+    "terminal_medium": "ae2:part/terminal_medium",
+    "terminal_dark": "ae2:part/terminal_dark"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#front",
+          "cullface": "north",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#back",
+          "cullface": "south",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#flank",
+          "cullface": "east",
+          "uv": [
+            16,
+            0,
+            0,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#flank",
+          "cullface": "west",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#top",
+          "cullface": "up",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#bottom",
+          "cullface": "down",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        1.5,
+        1.5,
+        -1.0
+      ],
+      "to": [
+        14.5,
+        14.5,
+        0.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": "#front"
+        },
+        "east": {
+          "uv": [
+            14,
+            1,
+            16,
+            15
+          ],
+          "texture": "#monitor_sides"
+        },
+        "south": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": "#monitor_back"
+        },
+        "west": {
+          "uv": [
+            0,
+            1,
+            2,
+            15
+          ],
+          "texture": "#monitor_sides"
+        },
+        "up": {
+          "uv": [
+            1,
+            0,
+            15,
+            2
+          ],
+          "texture": "#monitor_sides"
+        },
+        "down": {
+          "uv": [
+            1,
+            14,
+            15,
+            16
+          ],
+          "texture": "#monitor_sides"
+        }
+      }
+    }
+  ]
 }

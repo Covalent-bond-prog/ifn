@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ACA",
+    "MCM",
+    "ACA"
+  ],
+  "key": {
+    "A": {
+      "item": "ae2:engineering_processor"
+    },
+    "M": {
+      "item": "ae2:molecular_assembler"
+    },
+    "C": {
+      "item": "ifn:soundproof_wall"
+    }
+  },
+  "result": {
+    "id": "ifn:crafting_workshop_controller"
+  }
+}

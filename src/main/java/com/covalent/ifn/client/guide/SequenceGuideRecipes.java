@@ -29,6 +29,11 @@ public final class SequenceGuideRecipes implements RecipeTypeMappingSupplier {
             return LytParagraph.of(Component.translatable("guide.ifn.sequence.unavailable", holder.id()).getString());
         }
         var steps = new LytVBox();
+        if (recipe.tier().lightning()) {
+            int pulses = recipe.steps().size() + 3;
+            steps.append(LytParagraph.of(Component.translatable(recipe.tier() == com.covalent.ifn.sequence.SequenceBlock.Kind.LIGHTNING
+                    ? "jei.ifn.sequence.dual" : "jei.ifn.sequence.single", pulses, pulses * 2).getString()));
+        }
         for (int i = 0; i < recipe.steps().size(); i++) {
             var step = recipe.steps().get(i);
             steps.append(row(new ItemStack(step.item(), step.count()), Component.translatable("guide.ifn.sequence.step", i + 1,

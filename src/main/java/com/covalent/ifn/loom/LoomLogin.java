@@ -44,13 +44,21 @@ public final class LoomLogin {
         sessions.values().removeIf(s->s.machine.equals(m.panel().machine()));
     }
     public static void login(LoomMachine m,ServerPlayer p,long terminal,int ip,String password)throws IOException{
+        m.router().services().require("sshd");
+        verifyPassword(m,p,password);
+        nextAttempt.put(p.getUUID(), (long) p.server.getTickCount() + 40);
+        sessions.put(p.getUUID(),new Session(m.panel().machine(),terminal,ip,"/", new net.minecraft.nbt.CompoundTag()));
+    }
+
+    public static void verifyPassword(LoomMachine m, ServerPlayer p, String password) throws IOException {
+        m.status().requireReady();
         long now=p.server.getTickCount();
         if(now<nextAttempt.getOrDefault(p.getUUID(),0L))throw new IOException("E_AUTH_WAIT");
         nextAttempt.put(p.getUUID(),now+40);
         if(password.length()>128 || !configured(m))throw new IOException("E_LOGIN");
         byte[] saved=Files.readAllBytes(file(m));
         if(saved.length!=48 || !MessageDigest.isEqual(hash(password,Arrays.copyOf(saved,16)),Arrays.copyOfRange(saved,16,48)))throw new IOException("E_LOGIN");
-        sessions.put(p.getUUID(),new Session(m.panel().machine(),terminal,ip,"/", new net.minecraft.nbt.CompoundTag()));
+        nextAttempt.remove(p.getUUID());
     }
     public static Map<FactoryRouterBlockEntity,IGrid> factories(IGrid grid) {
         var result = new LinkedHashMap<FactoryRouterBlockEntity,IGrid>();
@@ -86,6 +94,7 @@ public final class LoomLogin {
     public static void changeDirectory(UUID player,String directory){
         sessions.computeIfPresent(player,(id,s)->new Session(s.machine(),s.terminal(),s.address(),directory,s.page()));
     }
+    public static void disconnect(UUID machine) { sessions.values().removeIf(s -> s.machine.equals(machine)); }
     public static void exit(UUID id){sessions.remove(id);}
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){exit(e.getEntity().getUUID());nextAttempt.remove(e.getEntity().getUUID());}
     @SubscribeEvent public static void stop(ServerStoppedEvent e){sessions.clear();nextAttempt.clear();}

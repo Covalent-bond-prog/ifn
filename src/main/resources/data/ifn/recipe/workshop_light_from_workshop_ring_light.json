@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "ifn:workshop_ring_light"
+  },
+  "result": {
+    "id": "ifn:workshop_light",
+    "count": 1
+  }
+}

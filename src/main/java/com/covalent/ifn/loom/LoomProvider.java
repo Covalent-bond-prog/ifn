@@ -23,12 +23,17 @@ public final class LoomProvider implements ICraftingProvider {
     private LoomOrder job;
     private CompoundTag unreadable;
     private String last="";
-    private LoomCompute.Policy policy;
-    private long refreshAt, computeRetry;
-    public LoomProvider(FactoryRouterBlockEntity router) { this.router=router; }
+    private long refreshAt;
+    private final com.covalent.ifn.workshop.WorkshopBridge workshops;
+    public com.covalent.ifn.workshop.WorkshopBridge workshops() { return workshops; }
+    public LoomProvider(FactoryRouterBlockEntity router) {
+        this.router=router;
+        workshops = new com.covalent.ifn.workshop.WorkshopBridge(router);
+    }
 
     public void publish(LoomMachine host,String path,Player player) throws IOException {
         owner(host,player);
+        host.status().requireReady();
         var file=host.mount(path);
         String source=file.volume().read(file.name());
         if(source==null) throw new IOException("E_NOENT "+path);
@@ -63,7 +68,7 @@ public final class LoomProvider implements ICraftingProvider {
     }
     public String status() {
         var lines=new ArrayList<String>();
-        if(unreadable!=null) lines.add("E_LOOM_DATA");
+        if(unreadable!=null) lines.add(LoomFault.tagged("E_LOOM_DATA"));
         for(var m:modules.values()) for(var e:m.entries())
             lines.add((visible.contains(e.pattern())?"online ":"offline ")+e.pattern().target().getId()+" · "+m.path()+"#"+e.export().handler());
         if(job!=null) lines.addFirst(job.id+" "+job.state+" "+job.detail+" · pc "+job.pc+" · input "+job.input+" · transit "+job.transit+" · output "+job.output+" "+job.message);
@@ -90,6 +95,11 @@ public final class LoomProvider implements ICraftingProvider {
     public List<IPatternDetails> getAvailablePatterns() { return pool==null?visible:List.of(); }
     public List<IPatternDetails> forPool(PoolControllerBlockEntity head) { return head==pool?visible:List.of(); }
     public boolean isBusy() { return job!=null || unreadable!=null; }
+    public int reservedBytes(LoomMachine host) {
+        if (job == null || !job.state.equals("RUN") || !job.module.mounted(host)
+                || job.entry.requiredBytes() > host.memory()) return 0;
+        return job.entry.requiredBytes() - com.covalent.ifn.factory.FactoryNumbers.MEMORY_BASE_USED;
+    }
     public boolean pushPattern(IPatternDetails pattern,KeyCounter[] inputs) {
         return accept(pattern,inputs,null);
     }
@@ -98,11 +108,11 @@ public final class LoomProvider implements ICraftingProvider {
         try {
             var host=LoomMachine.at(router);
             var grid=host.mainGrid();
-            if(grid==null || host.memory()<2048 || PoolIp.findPoolController(router)!=from) return false;
+            if(grid==null || !host.status().ready() || PoolIp.findPoolController(router)!=from) return false;
             var anchor=LoomOrder.anchor(grid);
             if(anchor==null) return false;
             for(var module:modules.values()) if(module.mounted(host)) for(var entry:module.entries()) {
-                if(!entry.pattern().equals(pattern) || host.memory()<entry.requiredBytes()) continue;
+                if(!entry.pattern().equals(pattern) || host.memory()-ScriptJobs.reservedBytes(host)-router.hardware().shellBytes()<entry.requiredBytes()) continue;
                 var offered=new KeyCounter();
                 for(var item:inputs) offered.addAll(item);
                 offered.removeZeros();
@@ -114,7 +124,7 @@ public final class LoomProvider implements ICraftingProvider {
                 job.anchorId=anchor.getData(com.covalent.ifn.registry.IfnAttachments.LOOM_NETWORK_ANCHOR);
                 anchor.setChanged();
                 job.input.putAll(entry.pattern().materials());
-                computeRetry=0;router.setChanged();return true;
+                router.setChanged();return true;
             }
         } catch(IOException offline) { return false; }
         return false;
@@ -122,10 +132,12 @@ public final class LoomProvider implements ICraftingProvider {
     private void update(LoomMachine host) {
         var next=new ArrayList<IPatternDetails>();
         var nextPool=host==null?null:PoolIp.findPoolController(router);
-        if(host!=null && router.getMainNode().isActive() && host.memory()>=2048)
+        if(host!=null && router.getMainNode().isActive() && host.status().ready())
             for(var module:modules.values()) if(module.mounted(host)) for(var e:module.entries())
                 if(host.memory()>=e.requiredBytes()) next.add(e.pattern());
-        if(next.equals(visible) && nextPool==pool) return;
+        boolean changed = workshops.refresh(host != null && router.getMainNode().isActive() && host.status().ready() ? host : null);
+        next.addAll(workshops.patterns());
+        if(!changed && next.equals(visible) && nextPool==pool) return;
         var oldPool=pool;
         pool=nextPool; visible=List.copyOf(next);
         if(oldPool!=null && oldPool!=pool) oldPool.loomPrograms().remove(this);
@@ -134,26 +146,36 @@ public final class LoomProvider implements ICraftingProvider {
     }
     public void detach() { update(null); }
     public void tick() {
-        if(unreadable!=null || modules.isEmpty() && job==null && visible.isEmpty()) return;
+        workshops.flush();
+        if(unreadable!=null) return;
+        if (modules.isEmpty() && job == null && visible.isEmpty() && !workshops.active()
+                && !router.getBlockState().getValue(com.covalent.ifn.factory.FactoryPartBlock.FORMED)) return;
         long now=router.getLevel().getGameTime();
         boolean refresh=now>=refreshAt;
         if(!refresh && (job==null || job.state.equals("FAILED") || job.state.equals("DONE"))) return;
         LoomMachine host;
         try { host=LoomMachine.at(router); }
-        catch(IOException offline) { if(refresh) { update(null);refreshAt=now+20; } return; }
-        if(refresh) { update(host);refreshAt=now+20;policy=null; }
+        catch(IOException offline) {
+            if(refresh) { update(null);refreshAt=now+20; }
+            if(job!=null && (job.state.equals("RUN") || job.state.equals("DELIVER")))
+                job.detail="WAIT_HARDWARE " + LoomFault.OFFLINE.code;
+            return;
+        }
+        if(refresh) { update(host);refreshAt=now+20; }
         if(job==null || job.state.equals("FAILED") || job.state.equals("DONE")) return;
         try {
-            if(!job.module.mounted(host) || host.memory()<Math.max(2048,job.entry.requiredBytes())) { job.detail="WAIT_HARDWARE"; return; }
+            var hardware = host.status();
+            var fault = hardware.fault();
+            if (fault == null && !job.module.mounted(host)) fault = LoomFault.CHANGED;
+            if (fault == null && hardware.memory() - router.hardware().shellBytes() < job.entry.requiredBytes())
+                fault = LoomFault.ALLOCATION;
+            if (fault != null) {
+                job.detail = "WAIT_HARDWARE " + fault.code;
+                return;
+            }
             IGrid grid=host.mainGrid();
             if(grid==null || !job.onOriginalGrid(grid)) { job.detail="WAIT_NETWORK";return; }
-            List<LoomCompute.Source> sources=List.of();
-            if(job.state.equals("RUN")) {
-                if(now<computeRetry) return;
-                if(policy==null) policy=host.computePolicy();
-                sources=LoomCompute.discover(grid).select(policy);
-                if(sources.isEmpty()) { job.detail="WAIT_COMPUTE";computeRetry=now+20;return; }
-            }
+            List<LoomCompute.Source> sources=job.state.equals("RUN") ? host.compute().selected() : List.of();
             job.sessionId=LoomSession.enter(router.getLevel().getServer(),job.sessionId);
             job.step(host,grid,sources);
             if(job.state.equals("DONE") && job.input.isEmpty() && job.transit.isEmpty() && job.output.isEmpty()) {
@@ -161,7 +183,7 @@ public final class LoomProvider implements ICraftingProvider {
             }
             router.setChanged();
         } catch(IOException | RuntimeException ex) {
-            job.state="FAILED"; job.detail=ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage();
+            job.state="FAILED"; job.detail=LoomFault.tagged(ex.getMessage());
             router.setChanged();
         }
     }
@@ -188,5 +210,5 @@ public final class LoomProvider implements ICraftingProvider {
         }
     }
     public void drops(List<ItemStack> drops) { if(job!=null) job.drops(drops); }
-    public void clear() { modules.clear();job=null;last="";policy=null;computeRetry=0;detach(); }
+    public void clear() { modules.clear();job=null;last="";router.hardware().invalidate();detach(); }
 }

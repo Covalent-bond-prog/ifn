@@ -8,6 +8,10 @@
     },
     {
       "face": 2,
+      "item": "ifn:memory_card_1k"
+    },
+    {
+      "face": 2,
       "item": "ae2:quartz_fiber"
     },
     {

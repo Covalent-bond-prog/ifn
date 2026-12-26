@@ -4,6 +4,7 @@ import com.covalent.ifn.block.DhcpBlock;
 import com.covalent.ifn.block.NetworkRouterBlock;
 import com.covalent.ifn.block.NetworkSwitchBlock;
 import com.covalent.ifn.block.RootControllerUnitBlock;
+import com.covalent.ifn.item.NetworkGogglesItem;
 import com.covalent.ifn.item.NetworkToolItem;
 import com.covalent.ifn.block.DhcpService;
 import com.covalent.ifn.block.NetworkRouterBlockEntity;
@@ -101,6 +102,15 @@ public final class IfnMod {
             appeng.api.upgrades.Upgrades.add(IfnItems.INSTANT_CARD.get(), holder.get(), 1);
             if (IfnBlocks.LIGHTNING) appeng.api.upgrades.Upgrades.add(IfnItems.LIGHTNING_CARD.get(), holder.get(), 1);
         }
+        event.enqueueWork(com.covalent.ifn.workshop.WorkshopLayout::register);
+        event.enqueueWork(com.covalent.ifn.api.network.NetworkRegistry::initialize);
+        ((com.covalent.ifn.builder.WorkshopBuilderBlock) IfnBlocks.WORKSHOP_BUILDER.get()).bind();
+        ((com.covalent.ifn.display.DisplayPanelBlock) IfnBlocks.DISPLAY_PANEL.get()).bind();
+        ((com.covalent.ifn.display.DisplayHubBlock) IfnBlocks.DISPLAY_HUB.get()).bind();
+        ((com.covalent.ifn.workshop.CollectorBlock) IfnBlocks.DATA_COLLECTOR.get()).bind();
+        ((com.covalent.ifn.workshop.RackBlock) IfnBlocks.RACK.get()).bind();
+        for (var holder : IfnBlocks.WORKSHOPS) ((com.covalent.ifn.workshop.WorkshopBlock) holder.get()).bind();
+        appeng.api.upgrades.Upgrades.add(IfnItems.RANGE_CARD.get(), IfnBlocks.NETWORK_ROOM_CONTROLLER.get(), 3);
         bindRouter(IfnBlocks.NETWORK_ROUTER_L3);
         bindRouter(IfnBlocks.NETWORK_ROUTER_L6);
         bindRouter(IfnBlocks.NETWORK_ROUTER_L9);
@@ -116,7 +126,7 @@ public final class IfnMod {
         appeng.api.features.GridLinkables.register(IfnItems.WIRELESS_TERMINAL.get(),com.covalent.ifn.item.FactoryWirelessTerminal.LINK);
         for(var holder:IfnBlocks.SEQUENCE.values()) {
             var block=(com.covalent.ifn.sequence.SequenceBlock)holder.get();block.bind();
-            if(block.kind.faces>0) appeng.api.upgrades.Upgrades.add(appeng.core.definitions.AEItems.SPEED_CARD,block,4);
+            if(block.kind.faces>0 && !block.kind.lightning()) appeng.api.upgrades.Upgrades.add(appeng.core.definitions.AEItems.SPEED_CARD,block,4);
         }
         bindFactoryRouter(IfnBlocks.FACTORY_ROUTER_L3);
         bindFactoryRouter(IfnBlocks.FACTORY_ROUTER_L6);
@@ -128,6 +138,7 @@ public final class IfnMod {
         if (IfnBlocks.FACTORY_DHCP.get() instanceof com.covalent.ifn.block.FactoryDhcpBlock factoryDhcp) {
             factoryDhcp.bindBlockEntity();
         }
+
         for (var holder : IfnBlocks.FACTORY_CABLES) {
             if (holder.get() instanceof com.covalent.ifn.block.FactoryCableBlock cable) {
                 cable.setBlockEntity(com.covalent.ifn.block.FactoryCableBlockEntity.class,
@@ -135,9 +146,11 @@ public final class IfnMod {
             }
         }
         LOGGER.info("[IFN] factory cable bound to its AE grid block entity type");
+
         appeng.api.crafting.PatternDetailsHelper.registerDecoder(com.covalent.ifn.loom.LoomPattern.DECODER);
         appeng.api.storage.StorageCells.addCellHandler(new com.covalent.ifn.storage.FactoryDiskCellHandler());
         LOGGER.info("[IFN] factory disk cell handler registered");
+
         appeng.api.networking.GridServices.register(
                 com.covalent.ifn.factory.IIfnChannelService.class,
                 com.covalent.ifn.factory.IfnChannelService.class);
@@ -148,11 +161,13 @@ public final class IfnMod {
                     if (boot.isBooting()) ((com.covalent.ifn.factory.IfnChannelService) service).onReboot();
                 });
         LOGGER.info("[IFN] IFN channel budget service registered");
+
         if (IfnBlocks.POOL_CONTROLLER.get() instanceof com.covalent.ifn.pool.PoolControllerBlock poolCtrl) {
             poolCtrl.setBlockEntity(com.covalent.ifn.pool.PoolControllerBlockEntity.class,
                     IfnBlockEntities.POOL_CONTROLLER.get(), null, null);
             LOGGER.info("[IFN] pool controller bound to its block entity type");
         }
+
         for (var holder : IfnBlocks.POOL_CONNECTORS) {
             if (holder.get() instanceof com.covalent.ifn.pool.PoolConnectorBlock poolConn) {
                 poolConn.setBlockEntity(com.covalent.ifn.pool.PoolConnectorBlockEntity.class,
@@ -351,9 +366,7 @@ public final class IfnMod {
 
     private static void handleAsk(AskNetInfoPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer player)) {
-                return;
-            }
+            if (!(context.player() instanceof ServerPlayer player) || !NetworkGogglesItem.isWorn(player)) return;
             var data = NetInfoBuilder.build(player.serverLevel(), payload.pos(), payload.part());
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
                     player, new NetInfoPayload(payload.pos(), data));

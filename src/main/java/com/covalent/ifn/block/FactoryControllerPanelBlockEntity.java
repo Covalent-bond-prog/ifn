@@ -31,8 +31,19 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
     private int rotation;
     private int floorSide;
     private BlockPos floorMin;
+    private com.covalent.ifn.workshop.WorkshopLayout layout = com.covalent.ifn.workshop.WorkshopLayout.EMPTY;
     private int cooldown;
+    private boolean rackPower;
+    public boolean rackPower() { return rackPower; }
+    private void switchRackPower(boolean on) {
+        if (rackPower == on) return;
+        rackPower = on;
+        layout.powerRacks(level, on);
+        if (layout.mounted() != 0) invalidateBus();
+    }
+
     private transient FactoryBus cachedBus;
+    private java.util.List<appeng.api.implementations.blockentities.IChestOrDrive> mounted = java.util.List.of();
     private transient long cachedBusTick = Long.MIN_VALUE;
 
     public FactoryControllerPanelBlockEntity(BlockPos pos, BlockState state) {
@@ -52,7 +63,7 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
     }
 
     public FactoryShape shape() {
-        return formed && origin != null ? new FactoryShape(origin, rotation, floorSide, floorMin) : null;
+        return formed && origin != null ? new FactoryShape(origin, rotation, floorSide, floorMin, layout) : null;
     }
 
     public void adopt(UUID id, boolean isMaster) {
@@ -74,20 +85,46 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
         this.rotation = shape.rotation();
         this.floorSide = shape.floorSide();
         this.floorMin = shape.floorMin();
-        this.cachedBus = null;
+        if (rackPower) layout.disconnectRemovedRacks(level, shape.layout());
+        this.layout = shape.layout();
+        if (rackPower) layout.powerRacks(level, true);
+        bindWorkshops();
+        invalidateBus();
         setChanged();
         sync();
     }
 
+    public FactoryShape lastFootprint() {
+        return origin == null ? null : new FactoryShape(origin,rotation,floorSide,floorMin,layout);
+    }
     public void clearFormed() {
-        this.formed = false;
         this.origin = null;
-        this.cachedBus = null;
+        suspendFloor();
+    }
+    public void suspendFloor() {
+        switchRackPower(false);
+        this.formed = false;
+        mounted = java.util.List.of();
+        this.layout = com.covalent.ifn.workshop.WorkshopLayout.EMPTY;
+        invalidateBus();
         setChanged();
         sync();
     }
 
-    public void invalidateBus() { cachedBus = null; }
+    public void invalidateBus() {
+        if (cachedBus != null) cachedBus.unbindNetwork(level, worldPosition);
+        cachedBus = null;
+    }
+    @Override public void setRemoved() {
+        switchRackPower(false);
+        invalidateBus();
+        super.setRemoved();
+    }
+    @Override public void onChunkUnloaded() {
+        switchRackPower(false);
+        invalidateBus();
+        super.onChunkUnloaded();
+    }
 
     public FactoryBus bus() {
         if (this.level == null || !this.formed || this.origin == null || this.floorMin == null) {
@@ -95,7 +132,9 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
         }
         long now = this.level.getGameTime();
         if (this.cachedBus == null || now < this.cachedBusTick || now - this.cachedBusTick >= 20L) {
+            invalidateBus();
             this.cachedBus = FactoryBus.of(this.level, shape());
+            this.cachedBus.bindNetwork(level, worldPosition);
             this.cachedBusTick = now;
         }
         return this.cachedBus;
@@ -105,13 +144,40 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
         if (level == null || level.isClientSide) {
             return;
         }
-        if(master && formed) power.update();
+        switchRackPower(master && formed && power.powered());
         if (--cooldown > 0) {
             return;
         }
-        cooldown = FactoryMultiblock.REFRESH_INTERVAL;
+        int interval = FactoryMultiblock.REFRESH_INTERVAL;
+        cooldown = interval - Math.floorMod(level.getGameTime() + worldPosition.hashCode(), interval);
+        var oldLayout = layout;
         FactoryMultiblock.refresh(level, worldPosition);
-        if (master && formed) bus();
+        if (master && formed) {
+
+            if (oldLayout == layout) {
+                bindWorkshops();
+                if (rackPower) layout.powerRacks(level, true);
+            }
+            var drives = bus().mountedDrives();
+            if (!drives.equals(mounted)) {
+                mounted = drives;
+                FactoryMultiblock.requestRouterUpdate(level, shape());
+            }
+        }
+    }
+
+    private void bindWorkshops() {
+        for (var room : layout.rooms()) for (var pos : room.controllers()) {
+            if (!level.isLoaded(pos)) continue;
+            var be = level.getBlockEntity(pos);
+            if (be instanceof com.covalent.ifn.workshop.WorkshopController c) {
+                c.bind(this);
+                if ((c.kind().simulated() || c.kind()==com.covalent.ifn.workshop.WorkshopBlock.Kind.EQUIPMENT)) for (var device : room.devices()) {
+                    if (level.isLoaded(device)) com.covalent.ifn.display.DisplayLink.bind(level.getBlockEntity(device), pos);
+                }
+            }
+            else if (be instanceof com.covalent.ifn.api.workshop.WorkshopControllerHost host) host.bindWorkshop(worldPosition);
+        }
     }
 
     private void sync() {
@@ -165,6 +231,6 @@ public class FactoryControllerPanelBlockEntity extends BlockEntity {
         rotation = tag.getInt(TAG_ROTATION);
         floorSide = tag.getInt(TAG_FLOOR_SIDE);
         floorMin = tag.contains(TAG_FLOOR_MIN) ? BlockPos.of(tag.getLong(TAG_FLOOR_MIN)) : null;
-        this.cachedBus = null;
+        invalidateBus();
     }
 }

@@ -139,13 +139,13 @@ public class FactoryControllerPanelBlock extends FactoryCoverBlock implements En
                         appeng.menu.locator.MenuLocators.forBlockEntity(terminalHost));
                 return ItemInteractionResult.SUCCESS;
             }
-            serverPlayer.sendSystemMessage(Component.literal(com.covalent.ifn.IfnText.text(serverPlayer, "factory.ifn.missing_router"))
+            serverPlayer.sendSystemMessage(Component.literal(com.covalent.ifn.loom.LoomFault.OFFLINE.code + "  " + com.covalent.ifn.IfnText.text(serverPlayer, "factory.ifn.missing_router"))
                     .withStyle(ChatFormatting.RED));
             return ItemInteractionResult.SUCCESS;
         }
 
         FactoryPattern.Result result = FactoryPattern.validate(level, pos, serverPlayer);
-        serverPlayer.sendSystemMessage(Component.literal(com.covalent.ifn.IfnText.text(serverPlayer, "factory.ifn.ifn_factory_incomplete"))
+        serverPlayer.sendSystemMessage(Component.literal(com.covalent.ifn.loom.LoomFault.OFFLINE.code + "  " + com.covalent.ifn.IfnText.text(serverPlayer, "factory.ifn.ifn_factory_incomplete"))
                 .withStyle(ChatFormatting.RED));
         if (result.problems().isEmpty()) {
             serverPlayer.sendSystemMessage(Component.literal(com.covalent.ifn.IfnText.text(serverPlayer, "factory.ifn.checking_structure")).withStyle(ChatFormatting.GRAY));

@@ -8,6 +8,8 @@ An Applied Energistics 2 add-on for Minecraft 1.21.1 on NeoForge. Assign IPv4 ad
 
 [MPM addon registration API](docs/mpm-api.md)
 
+[LoomVM hardware draft 0.1 / L100 虚拟硬件规范草案](docs/loomvm/README.md)
+
 ## Play
 
 Install on the client and server. Use Minecraft 1.21.1, NeoForge 21.1.250 or newer for that Minecraft version, and Applied Energistics 2 19.2.18 or newer with its required GuideME dependency.

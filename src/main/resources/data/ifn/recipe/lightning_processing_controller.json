@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ABA",
+    "ECE",
+    "ABA"
+  ],
+  "key": {
+    "A": {
+      "item": "ifn:reinforced_wall"
+    },
+    "B": {
+      "item": "ae2lt:overload_circuit_board"
+    },
+    "E": {
+      "item": "ae2:engineering_processor"
+    },
+    "C": {
+      "item": "ifn:crafting_workshop_controller"
+    }
+  },
+  "result": {
+    "id": "ifn:lightning_processing_controller",
+    "count": 1
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2lt"
+    }
+  ]
+}

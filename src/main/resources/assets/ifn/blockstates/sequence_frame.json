@@ -1,206 +1,76 @@
 {
   "multipart": [
     {
-      "when": {
-        "formed": "false",
-        "facing": "north"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_frame"
-      }
+      "when": {"facing": "north", "formed": "false"},
+      "apply": {"model": "ifn:block/sequence_frame"}
     },
     {
-      "when": {
-        "formed": "false",
-        "facing": "east"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_frame",
-        "y": 90
-      }
+      "when": {"facing": "east", "formed": "false"},
+      "apply": {"model": "ifn:block/sequence_frame", "y": 90}
     },
     {
-      "when": {
-        "formed": "false",
-        "facing": "south"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_frame",
-        "y": 180
-      }
+      "when": {"facing": "south", "formed": "false"},
+      "apply": {"model": "ifn:block/sequence_frame", "y": 180}
     },
     {
-      "when": {
-        "formed": "false",
-        "facing": "west"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_frame",
-        "y": 270
-      }
+      "when": {"facing": "west", "formed": "false"},
+      "apply": {"model": "ifn:block/sequence_frame", "y": 270}
     },
     {
-      "when": {
-        "formed": "true",
-        "facing": "north"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/frame"
-      }
+      "when": {"formed": "true", "north": "false", "east": "true", "south": "true", "west": "false", "up": "false", "down": "true"},
+      "apply": {"model": "ifn:block/sequence_shell/frame"}
     },
     {
-      "when": {
-        "formed": "true",
-        "facing": "east"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/frame",
-        "y": 90
-      }
+      "when": {"formed": "true", "north": "false", "east": "false", "south": "true", "west": "true", "up": "false", "down": "true"},
+      "apply": {"model": "ifn:block/sequence_shell/frame", "y": 90}
     },
     {
-      "when": {
-        "formed": "true",
-        "facing": "south"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/frame",
-        "y": 180
-      }
+      "when": {"formed": "true", "north": "true", "east": "false", "south": "false", "west": "true", "up": "false", "down": "true"},
+      "apply": {"model": "ifn:block/sequence_shell/frame", "y": 180}
     },
     {
-      "when": {
-        "formed": "true",
-        "facing": "west"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/frame",
-        "y": 270
-      }
+      "when": {"formed": "true", "north": "true", "east": "true", "south": "false", "west": "false", "up": "false", "down": "true"},
+      "apply": {"model": "ifn:block/sequence_shell/frame", "y": 270}
     },
     {
-      "when": {
-        "formed": "true",
-        "up": "false"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/edge"
-      }
+      "when": {"formed": "true", "north": "true", "east": "true", "south": "false", "west": "false", "up": "true", "down": "false"},
+      "apply": {"model": "ifn:block/sequence_shell/frame", "x": 180}
     },
     {
-      "when": {
-        "formed": "true",
-        "up": "true"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/joint"
-      }
+      "when": {"formed": "true", "north": "false", "east": "true", "south": "true", "west": "false", "up": "true", "down": "false"},
+      "apply": {"model": "ifn:block/sequence_shell/frame", "x": 180, "y": 90}
     },
     {
-      "when": {
-        "formed": "true",
-        "down": "false"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/edge",
-        "x": 180
-      }
+      "when": {"formed": "true", "north": "false", "east": "false", "south": "true", "west": "true", "up": "true", "down": "false"},
+      "apply": {"model": "ifn:block/sequence_shell/frame", "x": 180, "y": 180}
     },
     {
-      "when": {
-        "formed": "true",
-        "down": "true"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/joint",
-        "x": 180
-      }
+      "when": {"formed": "true", "north": "true", "east": "false", "south": "false", "west": "true", "up": "true", "down": "false"},
+      "apply": {"model": "ifn:block/sequence_shell/frame", "x": 180, "y": 270}
     },
     {
-      "when": {
-        "formed": "true",
-        "north": "false"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/edge",
-        "x": 90
-      }
+      "when": {"formed": "true", "north": "false", "east": "true", "south": "true", "west": "true", "up": "true", "down": "true"},
+      "apply": {"model": "ifn:block/sequence_shell/overload"}
     },
     {
-      "when": {
-        "formed": "true",
-        "north": "true"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/joint",
-        "x": 90
-      }
+      "when": {"formed": "true", "north": "true", "east": "false", "south": "true", "west": "true", "up": "true", "down": "true"},
+      "apply": {"model": "ifn:block/sequence_shell/overload", "y": 90}
     },
     {
-      "when": {
-        "formed": "true",
-        "east": "false"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/edge",
-        "x": 90,
-        "y": 90
-      }
+      "when": {"formed": "true", "north": "true", "east": "true", "south": "false", "west": "true", "up": "true", "down": "true"},
+      "apply": {"model": "ifn:block/sequence_shell/overload", "y": 180}
     },
     {
-      "when": {
-        "formed": "true",
-        "east": "true"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/joint",
-        "x": 90,
-        "y": 90
-      }
+      "when": {"formed": "true", "north": "true", "east": "true", "south": "true", "west": "false", "up": "true", "down": "true"},
+      "apply": {"model": "ifn:block/sequence_shell/overload", "y": 270}
     },
     {
-      "when": {
-        "formed": "true",
-        "south": "false"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/edge",
-        "x": 90,
-        "y": 180
-      }
+      "when": {"formed": "true", "north": "true", "east": "true", "south": "true", "west": "true", "up": "true", "down": "false"},
+      "apply": {"model": "ifn:block/sequence_shell/overload", "x": 90}
     },
     {
-      "when": {
-        "formed": "true",
-        "south": "true"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/joint",
-        "x": 90,
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "west": "false"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/edge",
-        "x": 90,
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "west": "true"
-      },
-      "apply": {
-        "model": "ifn:block/sequence_shell/joint",
-        "x": 90,
-        "y": 270
-      }
+      "when": {"formed": "true", "north": "true", "east": "true", "south": "true", "west": "true", "up": "false", "down": "true"},
+      "apply": {"model": "ifn:block/sequence_shell/overload", "x": 270}
     }
   ]
 }

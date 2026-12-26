@@ -5,6 +5,7 @@ import appeng.api.networking.IGridNode;
 import appeng.me.cluster.IAEMultiBlock;
 import appeng.me.cluster.IAECluster;
 import appeng.me.cluster.implementations.CraftingCPUCluster;
+import com.covalent.ifn.api.compute.ComputeProvider;
 import com.covalent.ifn.pool.PoolControllerBlockEntity;
 import com.google.gson.JsonParser;
 
@@ -34,12 +35,13 @@ public final class LoomCompute {
         }
     }
 
-    public record Source(Object hardware, String route, String kind, long bytes, long totalBytes, int parallel) {
-        public long cuPerTick() {
-            return capacity(bytes);
+    public record Source(Object hardware, String route, String kind, long bytes, long totalBytes, int parallel,
+                         long cuPerTick, long totalCuPerTick) {
+        public Source(Object hardware, String route, String kind, long bytes, long totalBytes, int parallel) {
+            this(hardware, route, kind, bytes, totalBytes, parallel, capacity(bytes, parallel), capacity(totalBytes, parallel));
         }
 
-        long capacity(long storage) {
+        private static long capacity(long storage, int parallel) {
             if (storage <= 0) return 0;
             long kib = Math.min(65536, 1 + (storage - 1) / 1024);
             return Math.min(65536, kib * Math.min(64L, 1L + parallel));
@@ -63,7 +65,7 @@ public final class LoomCompute {
     public static Meter meter(net.minecraft.server.MinecraftServer server, List<Source> sources) {
         long capacity = 0, available = 0;
         for (var source : sources) {
-            capacity += source.capacity(source.totalBytes());
+            capacity += source.totalCuPerTick();
             available += source.cuPerTick();
         }
         return new Meter(capacity, capacity - available, LoomBudget.peak(server, sources));
@@ -102,6 +104,13 @@ public final class LoomCompute {
                              Set<Object> seen, List<Source> sources, Set<String> issues) {
         var checked = Collections.newSetFromMap(new IdentityHashMap<IAECluster,Boolean>());
         for (var n : grid.getNodes()) {
+            if (remote != null) {
+                var provider = n.getService(ComputeProvider.class);
+                if (provider != null && allowed(n, grid, remote)) {
+                    addExternal(provider, seen, sources, issues);
+                    continue;
+                }
+            }
             if (!(n.getOwner() instanceof IAEMultiBlock<?> part)) continue;
             var cluster = part.getCluster();
             if (cluster == null || cluster.isDestroyed() || !checked.add(cluster)) continue;
@@ -139,6 +148,17 @@ public final class LoomCompute {
             } catch (ReflectiveOperationException | ClassCastException | LinkageError ex) {
                 issues.add(type + " " + ex.getClass().getSimpleName());
             }
+        }
+    }
+
+    static void addExternal(ComputeProvider provider, Set<Object> seen, List<Source> sources, Set<String> issues) {
+        if (!seen.add(provider)) return;
+        try {
+            int cu = provider.offeredCuPerTick();
+            if (cu > 0) sources.add(new Source(provider, "pool", "external", 0, 0, 0, cu, cu));
+            if (cu < 0) issues.add(provider.getClass().getName() + " negative CU/t");
+        } catch (RuntimeException | LinkageError ex) {
+            issues.add(provider.getClass().getName() + " " + ex.getClass().getSimpleName());
         }
     }
 

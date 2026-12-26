@@ -13,6 +13,12 @@ public final class IfnCapabilities {
     @SubscribeEvent
     public static void register(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
+                IfnBlockEntities.WORKSHOP_BUILDER.get(), (host, context) -> host);
+        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
+                IfnBlockEntities.DISPLAY_HUB.get(), (host, context) -> host);
+        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
+                IfnBlockEntities.FACTORY_CABLE.get(), (host, context) -> host);
+        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
                 IfnBlockEntities.NETWORK_ROUTER.get(), (host, context) -> (IInWorldGridNodeHost) host);
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,IfnBlockEntities.NETWORK_DNS.get(),(host,side)->host);
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
@@ -29,7 +35,7 @@ public final class IfnCapabilities {
                 IfnBlockEntities.FACTORY_DRIVE.get(), (host, context) -> (IInWorldGridNodeHost) host);
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,IfnBlockEntities.SEQUENCE.get(),(host,side)->host);
         event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,IfnBlockEntities.SEQUENCE.get(),(host,side)->host.port(side));
-        event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK,IfnBlockEntities.SEQUENCE.get(),(host,side)->host);
+        event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK,IfnBlockEntities.SEQUENCE.get(),(host,side)->host.canReceive() ? host : null);
         event.registerItem(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM,(stack,ctx)->
             new appeng.items.tools.powered.powersink.PoweredItemCapabilities(stack,(com.covalent.ifn.item.FactoryWirelessTerminal)stack.getItem()),com.covalent.ifn.registry.IfnItems.WIRELESS_TERMINAL.get());
         event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK,

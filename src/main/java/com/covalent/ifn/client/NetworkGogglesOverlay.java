@@ -16,7 +16,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -31,6 +30,8 @@ public final class NetworkGogglesOverlay {
     private static BlockPos lastPos;
     private static int lastPart;
     private static long lastRequest;
+    private static int equipmentTick = -1;
+    private static boolean equipped;
     private static CompoundTag data;
 
     private record Display(BlockPos pos, int part, ItemStack icon, Panel panel) {}
@@ -55,6 +56,7 @@ public final class NetworkGogglesOverlay {
 
     private static void reset() {
         world = null;
+        equipmentTick = -1;
         shown = candidate = null;
         cachedState = null;
         data = cachedData = null;
@@ -64,8 +66,11 @@ public final class NetworkGogglesOverlay {
     }
 
     private static Display target(Minecraft mc, long now) {
-        if (!(mc.player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof NetworkGogglesItem)
-                || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+        if (equipmentTick != mc.player.tickCount) {
+            equipmentTick = mc.player.tickCount;
+            equipped = NetworkGogglesItem.isWorn(mc.player);
+        }
+        if (!equipped || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
             lastPos = null;
             data = cachedData = null;
             candidate = null;
@@ -170,7 +175,7 @@ public final class NetworkGogglesOverlay {
         if (data.getBoolean("factoryStats")) {
             if (data.getBoolean("factoryRouter")) {
                 rows.add(Row.text("WAN IP", data.contains("ip") ? data.getString("ip") : label("unassigned")));
-                rows.add(Row.text(label("uplink_slots"), data.getInt("fbusSlotsUsed") + " / " + data.getInt("fbusRouterSlots")));
+                rows.add(Row.text(label("uplink_slots"), data.getInt("fbusSlotsUsed") + " / " + data.getLong("fbusRouterSlots")));
                 if (data.contains("deny")) rows.add(Row.text(label("uplink_issue"), denyText(data.getString("deny"))));
             } else {
                 factoryRows(data, rows, mc.player.isShiftKeyDown());
@@ -199,7 +204,7 @@ public final class NetworkGogglesOverlay {
                 if (data.getBoolean("factoryFormed") && data.contains("factorySide")) {
                     int side = data.getInt("factorySide");
                     rows.add(Row.muted(label("structure"), label("4_2_2_floor") + side + "×" + side
-                            + label("volume") + side + "×8×" + side));
+                            + label("volume") + side + "×" + data.getInt("factoryHeight") + "×" + side));
                 }
                 return new Panel(title, rows);
             }
@@ -261,6 +266,11 @@ public final class NetworkGogglesOverlay {
     }
 
     private static void factoryRows(CompoundTag data, List<Row> rows, boolean details) {
+        String code = data.getString("fcode");
+        if (!code.isEmpty()) rows.add(Row.text(label(data.getBoolean("foff") ? "loom_off" : "maintenance"), code));
+        long cpu = data.getLong("fcpu"), external = data.getLong("fexternal");
+        rows.add(Row.text(com.covalent.ifn.factory.FactoryNumbers.BOARD_CPU, (cpu - external) + " + " + external + " = " + cpu + " CU/t"));
+        if (data.contains("fcpuIssue")) rows.add(Row.text("CPU", data.getString("fcpuIssue")));
         long memoryTotal = data.getLong("fmemTotal");
         long memoryUsed = data.getLong("fmemUsed");
         if (memoryTotal > 0L) {
@@ -286,6 +296,7 @@ public final class NetworkGogglesOverlay {
         String lan = data.getString("flan");
         if (details) {
             rows.add(Row.text("LAN", lan.isEmpty() ? label("unset") : lan));
+            rows.add(Row.text(label("ram_parts"), "1 KiB + " + GogglesPanel.bytes(Math.max(0, memoryTotal - com.covalent.ifn.factory.FactoryNumbers.ONBOARD_BYTES))));
             rows.add(Row.text("IO", data.getInt("fio") + " /tick"));
         }
 
@@ -307,7 +318,7 @@ public final class NetworkGogglesOverlay {
         int busChannelsUsed = data.getInt("fbusChannelsUsed");
         int busChannels = data.getInt("fbusChannels");
         int busSlotsUsed = data.getInt("fbusSlotsUsed");
-        int busRouterSlots = data.getInt("fbusRouterSlots");
+        long busRouterSlots = data.getLong("fbusRouterSlots");
         String bus = label("channels") + busChannelsUsed + "/" + busChannels + label("uplink")
                 + busSlotsUsed + "/" + busRouterSlots;
         if (data.getBoolean("fbusOverflow")) {
@@ -317,7 +328,7 @@ public final class NetworkGogglesOverlay {
 
         int side = data.getInt("fside");
         if (side > 0 && details) {
-            rows.add(Row.muted(label("structure"), label("4_2_2_floor") + side + "×" + side + label("volume") + side + "×8×" + side));
+            rows.add(Row.muted(label("structure"), label("4_2_2_floor") + side + "×" + side + label("volume") + side + "×" + data.getInt("factoryHeight") + "×" + side));
         }
     }
 
@@ -382,7 +393,7 @@ public final class NetworkGogglesOverlay {
         }
         int side = data.getInt("factorySide");
         rows.add(Row.text(label("factory_floor"), side + "×" + side + " @ " + data.getString("factoryMin")));
-        rows.add(Row.text(label("work_area"), side + "×8×" + side + "（" + (side * 8 * side) + label("blocks")));
+        rows.add(Row.text(label("work_area"), side + "×" + data.getInt("factoryHeight") + "×" + side + "（" + (side * data.getInt("factoryHeight") * side) + label("blocks")));
     }
 
     private static void genericRows(Minecraft mc, BlockPos pos, CompoundTag data, List<Row> rows) {

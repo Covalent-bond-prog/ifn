@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "ifn:block/crafting_workshop_controller",
+    "end": "ifn:block/factory_lid"
+  }
+}

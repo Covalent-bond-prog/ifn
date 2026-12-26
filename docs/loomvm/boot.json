@@ -1,0 +1,13 @@
+{
+  "kernel": "TFZNMQEBAAAkAAAAAAAAADQAAQABIQAAAQIIADIAAAABMQAANAAEADMAAAA0AAMAIgD9/w==",
+  "user": "TFZNMQEAAAAUAAAAAAAAAAEBBgABAgcABBECABcBgAIwAAAA",
+  "initial": {"ramBytes": 2048, "terminalBytes": 640, "userPartitionBytes": 384, "userSp": 896},
+  "ticks": [
+    {"cu": 2, "mode": "K", "pc": 8,  "r1": 1, "r2": 1},
+    {"cu": 2, "mode": "U", "pc": 0,  "quantum": 8},
+    {"cu": 2, "mode": "U", "pc": 8,  "quantum": 6, "r1": 6, "r2": 7},
+    {"cu": 2, "mode": "U", "pc": 16, "quantum": 4, "r1": 42, "ram640": "2a00000000000000"},
+    {"cu": 2, "mode": "K", "pc": 20, "r1": 1, "r2": 0, "r3": 1, "r4": 20, "r5": 42},
+    {"cu": 2, "mode": "K", "pc": 28, "r1": 0, "r5": 42, "sleep": true, "tasks": 0}
+  ]
+}

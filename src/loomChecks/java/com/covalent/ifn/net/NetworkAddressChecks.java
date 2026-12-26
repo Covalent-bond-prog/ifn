@@ -12,6 +12,7 @@ public final class NetworkAddressChecks {
         }
         checkConflictingClaims();
         checkDhcpPolicy();
+        checkSubnetPools();
         var main=Ipv4Subnet.parse("10.0.0.0/16",16);
         expect(main.assignable(ip("10.0.1.0")) && main.assignable(ip("10.0.1.255")));
         expect(!main.assignable(ip("10.0.0.0")) && !main.assignable(ip("10.0.255.255")) && !main.assignable(ip("10.0.0.1")));
@@ -72,6 +73,24 @@ public final class NetworkAddressChecks {
         expect(!restored.isConflicted(a) && restored.ipOf(1) == a);
         restored.release(1);
         expect(!restored.occupiedByOther(3, a) && restored.size() == 1);
+    }
+
+    private static void checkSubnetPools() {
+        for (int bits = 1; bits <= 30; bits++) {
+            int expected = (int) (0xffff_ffffL - ((1L << (32 - bits)) - 1));
+            expect(Ipv4Subnet.mask(bits) == expected);
+            int base = ip("128.16.42.253") & expected;
+            var subnet = Ipv4Subnet.parse(DeviceAddress.text(base) + "/" + DeviceAddress.text(expected), 16);
+            expect(subnet.prefix() == bits);
+            var pool = DhcpPool.suggested(subnet);
+            expect(pool.size() > 0 && subnet.assignable(pool.start()) && subnet.assignable(pool.end()));
+        }
+        expect(DhcpPool.suggested(Ipv4Subnet.parse("10.0.0.0/16", 16))
+                .equals(new DhcpPool(ip("10.0.0.100"), ip("10.0.0.254"))));
+        expect(DhcpPool.suggested(Ipv4Subnet.parse("203.0.113.16/28", 16))
+                .equals(new DhcpPool(ip("203.0.113.18"), ip("203.0.113.30"))));
+        expect(DhcpPool.suggested(Ipv4Subnet.parse("192.168.1.252/30", 16))
+                .equals(new DhcpPool(ip("192.168.1.254"), ip("192.168.1.254"))));
     }
 
     private static void checkDhcpPolicy() {

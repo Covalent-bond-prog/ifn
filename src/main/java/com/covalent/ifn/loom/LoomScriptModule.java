@@ -11,7 +11,7 @@ import java.util.*;
 record LoomScriptModule(String path,String source,UUID machine,UUID boot,UUID disk,UUID revision,UUID publisher,ItemStack sample,
                         LoomProgram program,List<Entry> entries) {
     record Entry(LoomProgram.Export export,LoomPattern pattern,List<LoomProgram.Op> ops) {
-        int requiredBytes() { return 640+128+32*ops.size()+32*export.inputs().size(); }
+        int requiredBytes() { return com.covalent.ifn.factory.FactoryNumbers.MEMORY_BASE_USED+128+32*ops.size()+32*export.inputs().size(); }
     }
     static LoomScriptModule build(String path,String source,UUID machine,UUID boot,UUID disk,UUID revision,
                                   UUID publisher,ItemStack sample,HolderLookup.Provider registry) throws IOException {

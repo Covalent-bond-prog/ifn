@@ -1,0 +1,33 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "translucent",
+  "textures": {
+    "particle": "#glass",
+    "glass": "ifn:block/workshop/glass"
+  },
+  "elements": [
+    {
+      "from": [
+        0.62,
+        0.62,
+        0.25
+      ],
+      "to": [
+        15.38,
+        15.38,
+        0.52
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}

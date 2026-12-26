@@ -19,7 +19,8 @@ public class SequenceBlock extends AEBaseEntityBlock<SequenceMachine> {
         BASIC(2, 20, 60, 32, 2),
         CERTUS(4, 20, 60, 64, 4),
         FLUIX(6, 20, 100, 128, 8),
-        OVERLOAD(36, 20, 100, 256, 16),
+        OVERLOAD(36, 0, 0, 0, 16),
+        LIGHTNING(36, 0, 0, 0, 16),
         FRAME(0, 0, 0, 0, 0),
         SUPPLY(0, 0, 0, 0, 0),
         PIGMEE(1, 0, 0, 512, 64),
@@ -36,7 +37,11 @@ public class SequenceBlock extends AEBaseEntityBlock<SequenceMachine> {
         }
 
         public boolean matrix(){return this==OVERLOAD || this==FRAME || this==SUPPLY;}
-        public boolean logical(){return matrix() || this==UNIVERSAL;}
+        public int lightningCost(boolean assembly) {
+            return (this == LIGHTNING ? 2 : 1) * (assembly ? 3 : 1);
+        }
+        public boolean lightning(){return this==OVERLOAD || this==LIGHTNING;}
+        public boolean logical(){return matrix() || this==LIGHTNING || this==UNIVERSAL;}
     }
     public final Kind kind;
     public SequenceBlock(Kind kind) {super(Properties.of().strength(4).sound(SoundType.METAL));this.kind=kind;}

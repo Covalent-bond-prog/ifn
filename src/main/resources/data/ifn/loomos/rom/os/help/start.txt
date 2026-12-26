@@ -1,9 +1,52 @@
 help
+cpuinfo
+meminfo
+err IFN-1101
+reboot (retry boot checks)
 mpm index
 mpm list
 mpm tools
 env
+kernel
+check /os/lib/hello.ls
 run /os/lib/hello.ls
+lsc /os/lib/hello.ls -o /bin/hello.exl
+hello
+run /bin/hello
+run <script> [--] [args...]
+std/process   argc() includes argv(0), argv(1) is the first argument, cwd() is the launch directory
+std/process   stdin() reads the full pipe, write(text) preserves line endings, resolve(path) uses cwd()
+ls /os/src/loomutils
+which head.exl
+cat /os/help/start.txt | head.exl -n 5 | wc.exl -l
+tree.exl -L 1 /os/src/loomutils
+ls /os/src/loomutils | grep.exl -F .ls | sort.exl -r | uniq.exl -c
+cat.exl -n /os/lib/tools.sh
+check /os/lib/tools.sh
+sh /os/lib/tools.sh
+run /os/lib/tools.sh grep
+sh <file.sh> [args...]   one PID for the entire script, view output with ps <job-id>
+Shell scripts   $0 $1..$9 $# $? $NAME   && ||   if test -f path; then ... else ... fi   exit 0..255
+cp /os/src/loomutils/head.ls /home/myhead.ls
+vim /home/myhead.ls
+lsc /home/myhead.ls -o /bin/myhead.exl
+ps <job-id>   wait for DONE K0 before running myhead
+cat /os/help/start.txt | myhead
+legacy /home/old.ls
+js /home/report.js
+sfm /home/line.sfm
+ls /os/lib/std
+pause <job-id>
+resume <job-id>
+send <job-id> <text>
+service list
+service enable line /home/line.sfm
+service start line
+service restart line
+service stop line
+service disable line
+service start httpd
+request localhost httpd get /
 ps
 ps <job-id>
 kill <job-id>
@@ -14,6 +57,27 @@ firewall list
 route list
 tunnel list
 pwd
+tree -L 2 /
+tree -adfh /home
+ls -lah /os
+find /os -type f -name "*.ls"
+df -h
+du -h /home
+mkdir -p /home/demo/src
+cp /os/lib/hello.ls /home/demo/src/main.ls
+stat /home/demo/src/main.ls
+file /home/demo/src/main.ls
+touch /home/demo/notes.txt
+mv /home/demo/notes.txt /home/demo/readme.txt
+which tree
+find /home -name '*.ls' -type f | wc -l
+cat /os/lib/hello.ls | grep -n print
+head -n 5 /os/help/start.txt
+echo 'Line ready' > /home/demo/shift.log
+echo 'Line stopped' >> /home/demo/shift.log
+tail -n 2 /home/demo/shift.log | sort | uniq -c
+more  (next page of long output)
+clear
 cd /os
 ls
 cat kernel
@@ -29,6 +93,8 @@ inspect <ip> <side>
 resources [filter]
 nano /data/refill.loom
 Tab: complete   Ctrl+S: save   Ctrl+X: exit editor
+vim /data/refill.loom
+Vim keys   i insert   Esc normal   :w save   :wq save and quit   :q! discard and quit
 dmesg
 cancel
 devices
@@ -47,6 +113,6 @@ power reserve-first off
 devices
 nano /os/lib/sequence.loom  (replace the sample IP with your machine’s LAN address)
 run /os/lib/sequence.loom publish
-std/sequence: faces(device), physical(device,"north"), put(device,face,item), take(device,face,item)
+std/sequence: faces(device), physical(device,"north"), available(device,face), put(device,face,item,n), take(device,face,item,n)
 
 factory-reset (local owner only; review scope, then factory-reset --confirm to reset A and credentials; B is preserved)

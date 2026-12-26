@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "down=false,up=false": {
+      "model": "ifn:block/compute_column"
+    },
+    "down=true,up=false": {
+      "model": "ifn:block/compute_column_head"
+    },
+    "down=false,up=true": {
+      "model": "ifn:block/compute_column_base"
+    },
+    "down=true,up=true": {
+      "model": "ifn:block/compute_column_shaft"
+    }
+  }
+}

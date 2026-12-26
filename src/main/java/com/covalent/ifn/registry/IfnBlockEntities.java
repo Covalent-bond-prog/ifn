@@ -1,6 +1,7 @@
 package com.covalent.ifn.registry;
 
 import com.covalent.ifn.IfnMod;
+import com.covalent.ifn.block.DfsControllerBlockEntity;
 import com.covalent.ifn.block.FactoryCableBlockEntity;
 import com.covalent.ifn.block.DhcpBlockEntity;
 import com.covalent.ifn.block.FactoryControllerPanelBlockEntity;
@@ -36,6 +37,40 @@ public final class IfnBlockEntities {
 
     public static final Supplier<BlockEntityType<com.covalent.ifn.block.DnsServerBlockEntity>> NETWORK_DNS =
             BLOCK_ENTITIES.register("network_dns", () -> BlockEntityType.Builder.of(com.covalent.ifn.block.DnsServerBlockEntity::new,IfnBlocks.NETWORK_DNS.get()).build(null));
+
+    public static final Supplier<BlockEntityType<com.covalent.ifn.builder.WorkshopBuilder>> WORKSHOP_BUILDER =
+            BLOCK_ENTITIES.register("workshop_builder", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.builder.WorkshopBuilder::new, IfnBlocks.WORKSHOP_BUILDER.get()).build(null));
+    public static final Supplier<BlockEntityType<com.covalent.ifn.display.DisplayPanel>> DISPLAY_PANEL =
+            BLOCK_ENTITIES.register("display_panel", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.display.DisplayPanel::new, IfnBlocks.DISPLAY_PANEL.get()).build(null));
+    public static final Supplier<BlockEntityType<com.covalent.ifn.display.DisplayHub>> DISPLAY_HUB =
+            BLOCK_ENTITIES.register("display_hub", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.display.DisplayHub::new, IfnBlocks.DISPLAY_HUB.get()).build(null));
+    public static final Supplier<BlockEntityType<com.covalent.ifn.display.Projector>> PROJECTOR =
+            BLOCK_ENTITIES.register("projector", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.display.Projector::new, IfnBlocks.PROJECTOR.get()).build(null));
+    public static final Supplier<BlockEntityType<com.covalent.ifn.workshop.CollectorBlock.Device>> COLLECTOR =
+            BLOCK_ENTITIES.register("data_collector", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.workshop.CollectorBlock.Device::new, IfnBlocks.DATA_COLLECTOR.get()).build(null));
+    public static final Supplier<BlockEntityType<com.covalent.ifn.workshop.RackBlockEntity>> RACK =
+            BLOCK_ENTITIES.register("rack", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.workshop.RackBlockEntity::new, IfnBlocks.RACK.get()).build(null));
+    public static final Supplier<BlockEntityType<com.covalent.ifn.workshop.WorkshopRayLight.Emitter>> WORKSHOP_RAY_LIGHT =
+            BLOCK_ENTITIES.register("workshop_ray_light", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.workshop.WorkshopRayLight.Emitter::new, IfnBlocks.WORKSHOP_RAY_LIGHT.get()).build(null));
+    public static final Supplier<BlockEntityType<com.covalent.ifn.workshop.DoorMotion>> WORKSHOP_DOOR =
+            BLOCK_ENTITIES.register("workshop_door", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.workshop.DoorMotion::new, IfnBlocks.SHIELDED_DOOR.get(),
+                    IfnBlocks.GLASS_DOOR.get(), IfnBlocks.SEALED_DOOR.get()).build(null));
+    public static final Supplier<BlockEntityType<com.covalent.ifn.workshop.WorkshopController>> WORKSHOP =
+            BLOCK_ENTITIES.register("workshop", () -> BlockEntityType.Builder.of(
+                    com.covalent.ifn.workshop.WorkshopController::new,
+                    IfnBlocks.WORKSHOPS.stream().map(Supplier::get).toArray(Block[]::new)).build(null));
+
+    public static final Supplier<BlockEntityType<DfsControllerBlockEntity>> DFS_CONTROLLER =
+            BLOCK_ENTITIES.register("dfs_controller", () -> BlockEntityType.Builder
+                    .of(DfsControllerBlockEntity::new, IfnBlocks.DFS_CONTROLLER.get()).build(null));
 
     public static final Supplier<BlockEntityType<DhcpBlockEntity>> NETWORK_DHCP =
             BLOCK_ENTITIES.register("network_dhcp", () -> BlockEntityType.Builder

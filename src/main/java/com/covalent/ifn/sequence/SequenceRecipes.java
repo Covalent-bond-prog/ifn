@@ -31,12 +31,13 @@ public final class SequenceRecipes {
         return face >= 1 && face <= FACE_LABELS.size() ? FACE_LABELS.get(face - 1) : Integer.toString(face);
     }
     public static int face(String name){
+        if ("α".equals(name)) return 1;
         int i=NAMES.indexOf(name);
         if(i>=0)return i+1;
         try{return Integer.parseInt(name);}catch(NumberFormatException ex){return 0;}
     }
     private static final Codec<Integer> FACE=Codec.either(Codec.INT,Codec.STRING).comapFlatMap(
-            e->{int n=e.map(i->i,SequenceRecipes::face);return n>=1 && n<=36?DataResult.success(n):DataResult.error(()->"Expected face 1..36 or alpha..omega");},Either::left);
+            e->{int n=e.map(i->i,SequenceRecipes::face);return n>=1 && n<=128?DataResult.success(n):DataResult.error(()->"Expected face 1..128 or alpha..omega");},Either::left);
     private static final Codec<SequenceBlock.Kind> TIER=Codec.STRING.comapFlatMap(s->{
         try{var k=SequenceBlock.Kind.valueOf(s.toUpperCase(Locale.ROOT));if(k.faces>0)return DataResult.success(k);}catch(IllegalArgumentException ignored){}
         return DataResult.error(()->"Unknown assembler tier "+s);
@@ -49,6 +50,10 @@ public final class SequenceRecipes {
     }
     public record Assembly(SequenceBlock.Kind tier,List<Step> steps,Step output) implements Recipe<RecipeInput>{
         public Assembly {steps=List.copyOf(steps);}
+        public boolean supports(SequenceBlock.Kind machine) {
+            if (output.item() instanceof com.covalent.ifn.workshop.Platform) return false;
+            return machine == tier || machine == SequenceBlock.Kind.OVERLOAD && tier == SequenceBlock.Kind.LIGHTNING;
+        }
         public boolean matches(RecipeInput input,Level level){return false;}
         public boolean canCraftInDimensions(int width,int height){return false;}
         public boolean isSpecial(){return true;}
@@ -64,8 +69,8 @@ public final class SequenceRecipes {
         private static final MapCodec<Assembly> CODEC=RecordCodecBuilder.<Assembly>mapCodec(b->b.group(
                 TIER.fieldOf("tier").forGetter(Assembly::tier),Step.CODEC.listOf(1,128).fieldOf("steps").forGetter(Assembly::steps),
                 Step.CODEC.fieldOf("output").forGetter(Assembly::output)).apply(b,Assembly::new)).validate(r->
-                r.output.item()!=Items.AIR && r.output.count()<=r.output.item().getDefaultMaxStackSize() && r.output.face()<=r.tier.faces &&
-                r.steps.stream().allMatch(s->s.face()<=r.tier.faces && s.item()!=Items.AIR)
+                r.output.item()!=Items.AIR && r.output.count()<=r.output.item().getDefaultMaxStackSize() && r.output.face()<=(r.output.item() instanceof com.covalent.ifn.workshop.Platform ? 128 : r.tier.faces) &&
+                r.steps.stream().allMatch(s->s.face()<=(r.output.item() instanceof com.covalent.ifn.workshop.Platform ? 128 : r.tier.faces) && s.item()!=Items.AIR)
                 ?DataResult.success(r):DataResult.error(()->"Invalid sequence item, output count, or face for tier "+r.tier));
         public MapCodec<Assembly> codec(){return CODEC;}
         public StreamCodec<RegistryFriendlyByteBuf,Assembly> streamCodec(){return ByteBufCodecs.fromCodecWithRegistries(CODEC.codec());}
@@ -88,8 +93,9 @@ public final class SequenceRecipes {
         var valid=all.stream().filter(h->!invalid.contains(h)).toList();
         indexes.put(manager,new Index(generation,valid));return valid;
     }
+
     public static boolean conflict(Assembly a,Assembly b){
-        if(a.tier()!=b.tier())return false;
+        if ((a.tier().lightning() || b.tier().lightning()) && !a.supports(b.tier()) && !b.supports(a.tier())) return false;
         for(int i=0;i<Math.min(a.steps.size(),b.steps.size());i++){
             var x=a.steps.get(i);var y=b.steps.get(i);
             if(x.face()!=y.face() || x.item()!=y.item())return false;

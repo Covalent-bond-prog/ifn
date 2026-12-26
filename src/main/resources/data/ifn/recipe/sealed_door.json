@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DD",
+    "II",
+    "DD"
+  ],
+  "key": {
+    "D": {
+      "item": "ifn:sealed_pressure_wall"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "id": "ifn:sealed_door",
+    "count": 2
+  }
+}

@@ -33,7 +33,7 @@ public final class FloorExpansionPreview {
                 || hit.getType() != HitResult.Type.BLOCK) return;
         var item = IfnBlocks.FACTORY_FLOOR.get().asItem();
         var hand = player.getMainHandItem().is(item) ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
-        if (!player.getItemInHand(hand).is(item) || !level.getBlockState(hit.getBlockPos()).is(IfnBlocks.FACTORY_FLOOR.get())) return;
+        if (!player.getItemInHand(hand).is(item) || !FactoryFloorScan.floor(level, hit.getBlockPos())) return;
         if (lastLevel != level || !hit.getBlockPos().equals(lastPos) || lastTick != level.getGameTime()) {
             lastLevel = level;
             lastPos = hit.getBlockPos();

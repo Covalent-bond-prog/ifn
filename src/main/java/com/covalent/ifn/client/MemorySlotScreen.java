@@ -120,8 +120,9 @@ public class MemorySlotScreen extends AEBaseScreen<MemorySlotMenu> {
         graphics.drawString(this.font, stats.cards + " / " + MemorySlotBlockEntity.SLOT_COUNT,
                 dx + 82, dy + 65, TEXT, false);
 
+        graphics.drawString(this.font, Component.translatable("gui.ifn.memory.board"), dx + 5, dy + 76, PURPLE, false);
         graphics.drawString(this.font, Component.translatable("gui.ifn.memory.free", GogglesPanel.bytes(stats.free)),
-                dx + 5, dy + 82, MUTED, false);
+                dx + 5, dy + 87, MUTED, false);
     }
 
     private static void drawBar(GuiGraphics graphics, int x, int y, int width, int height,
@@ -147,7 +148,7 @@ public class MemorySlotScreen extends AEBaseScreen<MemorySlotMenu> {
     }
 
     private Stats stats() {
-        long total = 0L;
+        long total = com.covalent.ifn.factory.FactoryNumbers.ONBOARD_BYTES;
         int io = 0;
         int cards = 0;
         for (int slot = 0; slot < MemorySlotBlockEntity.SLOT_COUNT; slot++) {
@@ -158,7 +159,7 @@ public class MemorySlotScreen extends AEBaseScreen<MemorySlotMenu> {
                 cards++;
             }
         }
-        long used = total <= 0 ? 0L : Math.min(640L, total);
+        long used = Math.min(getMenu().usedBytes, total);
         return new Stats(total, used, io, cards, Math.max(0L, total - used));
     }
 }

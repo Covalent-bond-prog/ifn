@@ -9,6 +9,7 @@ import com.covalent.ifn.net.NetworkTopology;
 import com.covalent.ifn.net.DeviceAddress;
 import com.covalent.ifn.block.FactoryRouterBlockEntity;
 import com.covalent.ifn.block.DhcpBlockEntity;
+import com.covalent.ifn.display.DisplayHub;
 import com.covalent.ifn.pool.PoolConnectorBlockEntity;
 import com.covalent.ifn.item.FactoryWirelessTerminal;
 import com.covalent.ifn.pool.PoolControllerBlockEntity;
@@ -54,6 +55,7 @@ public final class ChannelGate {
     public static boolean addressEndpoint(IGridNode node) {
         Object owner = node.getOwner();
         return !NetworkTopology.localPort(node) && !(owner instanceof appeng.api.implementations.parts.ICablePart)
+                && !(owner instanceof DisplayHub)
                 && !(owner instanceof com.covalent.ifn.block.FactoryCableBlockEntity)
                 && blockEntityOf(owner) != null;
     }
@@ -109,6 +111,7 @@ public final class ChannelGate {
     }
 
     public static Deny reason(GridNode node, AddressAuthority authority) {
+        if (node.getOwner() instanceof DisplayHub) return Deny.NONE;
         IGrid grid = node.getInternalGrid();
         if (node.getOwner() instanceof FactoryRouterBlockEntity) {
             for (var connector : grid.getMachines(PoolConnectorBlockEntity.class)) {

@@ -1,10 +1,148 @@
 {
-  "parent": "ifn:block/sequence_shell/center",
+  "parent": "minecraft:block/block",
   "textures": {
-    "panel": "ifn:block/sequence_shell/supply",
-    "top": "ifn:block/sequence_shell/supply_top",
-    "back": "ifn:block/sequence_shell/supply_back",
-    "bottom": "ifn:block/sequence_shell/supply_bottom",
-    "flank": "ifn:block/sequence_shell/supply_flank"
-  }
+    "particle": "#plate",
+    "plate": "ifn:block/sequence_shell/supply",
+    "inside": "ifn:block/sequence_supply"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "south": {"texture": "#inside", "cullface": "south"},
+        "west": {"texture": "#inside", "cullface": "west"},
+        "up": {"texture": "#inside", "cullface": "up"},
+        "down": {"texture": "#inside", "cullface": "down"}
+      }
+    },
+    {
+      "from": [14, 0, 0],
+      "to": [16, 16, 0],
+      "faces": {
+        "north": {"texture": "#plate", "cullface": "north", "rotation": 270, "uv": [0, 0, 16, 2]}
+      }
+    },
+    {
+      "from": [0, 0, 0],
+      "to": [1, 16, 0],
+      "faces": {
+        "north": {"texture": "#plate", "cullface": "north", "rotation": 270, "uv": [0, 15, 16, 16]}
+      }
+    },
+    {
+      "from": [1, 0, 0],
+      "to": [14, 5, 0],
+      "faces": {
+        "north": {"texture": "#plate", "cullface": "north", "rotation": 270, "uv": [0, 2, 5, 15]}
+      }
+    },
+    {
+      "from": [1, 11, 0],
+      "to": [14, 16, 0],
+      "faces": {
+        "north": {"texture": "#plate", "cullface": "north", "rotation": 270, "uv": [11, 2, 16, 15]}
+      }
+    },
+    {
+      "from": [1, 5, 0.75],
+      "to": [14, 11, 0.75],
+      "shade": false,
+      "faces": {
+        "north": {"texture": "#plate", "cullface": "north", "rotation": 270, "uv": [5, 2, 11, 15], "neoforge_data": {"block_light": 14}}
+      }
+    },
+    {
+      "from": [1, 5, 0],
+      "to": [14, 5, 0.75],
+      "faces": {
+        "up": {"texture": "#plate", "cullface": "north", "uv": [3, 9, 4, 10], "neoforge_data": {"block_light": 9}}
+      }
+    },
+    {
+      "from": [14, 5, 0],
+      "to": [14, 11, 0.75],
+      "faces": {
+        "west": {"texture": "#plate", "cullface": "north", "uv": [3, 9, 4, 10], "neoforge_data": {"block_light": 9}}
+      }
+    },
+    {
+      "from": [1, 11, 0],
+      "to": [14, 11, 0.75],
+      "faces": {
+        "down": {"texture": "#plate", "cullface": "north", "uv": [3, 9, 4, 10], "neoforge_data": {"block_light": 9}}
+      }
+    },
+    {
+      "from": [1, 5, 0],
+      "to": [1, 11, 0.75],
+      "faces": {
+        "east": {"texture": "#plate", "cullface": "north", "uv": [3, 9, 4, 10], "neoforge_data": {"block_light": 9}}
+      }
+    },
+    {
+      "from": [16, 0, 0],
+      "to": [16, 16, 2],
+      "faces": {
+        "east": {"texture": "#plate", "cullface": "east", "rotation": 90, "uv": [0, 0, 16, 2]}
+      }
+    },
+    {
+      "from": [16, 0, 15],
+      "to": [16, 16, 16],
+      "faces": {
+        "east": {"texture": "#plate", "cullface": "east", "rotation": 90, "uv": [0, 15, 16, 16]}
+      }
+    },
+    {
+      "from": [16, 11, 2],
+      "to": [16, 16, 15],
+      "faces": {
+        "east": {"texture": "#plate", "cullface": "east", "rotation": 90, "uv": [0, 2, 5, 15]}
+      }
+    },
+    {
+      "from": [16, 0, 2],
+      "to": [16, 5, 15],
+      "faces": {
+        "east": {"texture": "#plate", "cullface": "east", "rotation": 90, "uv": [11, 2, 16, 15]}
+      }
+    },
+    {
+      "from": [15.25, 5, 2],
+      "to": [15.25, 11, 15],
+      "shade": false,
+      "faces": {
+        "east": {"texture": "#plate", "cullface": "east", "rotation": 90, "uv": [5, 2, 11, 15], "neoforge_data": {"block_light": 14}}
+      }
+    },
+    {
+      "from": [15.25, 11, 2],
+      "to": [16, 11, 15],
+      "faces": {
+        "down": {"texture": "#plate", "cullface": "east", "uv": [3, 9, 4, 10], "neoforge_data": {"block_light": 9}}
+      }
+    },
+    {
+      "from": [15.25, 5, 2],
+      "to": [16, 11, 2],
+      "faces": {
+        "south": {"texture": "#plate", "cullface": "east", "uv": [3, 9, 4, 10], "neoforge_data": {"block_light": 9}}
+      }
+    },
+    {
+      "from": [15.25, 5, 2],
+      "to": [16, 5, 15],
+      "faces": {
+        "up": {"texture": "#plate", "cullface": "east", "uv": [3, 9, 4, 10], "neoforge_data": {"block_light": 9}}
+      }
+    },
+    {
+      "from": [15.25, 5, 15],
+      "to": [16, 11, 15],
+      "faces": {
+        "north": {"texture": "#plate", "cullface": "east", "uv": [3, 9, 4, 10], "neoforge_data": {"block_light": 9}}
+      }
+    }
+  ]
 }

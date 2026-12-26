@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ABA",
+    "ECE",
+    "ABA"
+  ],
+  "key": {
+    "A": {
+      "item": "ifn:shielded_wall"
+    },
+    "B": {
+      "item": "oritech:processing_unit"
+    },
+    "E": {
+      "item": "oritech:machine_core_6"
+    },
+    "C": {
+      "item": "ifn:simulated_processing_controller"
+    }
+  },
+  "result": {
+    "id": "ifn:pandora_controller",
+    "count": 1
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "oritech"
+    }
+  ]
+}

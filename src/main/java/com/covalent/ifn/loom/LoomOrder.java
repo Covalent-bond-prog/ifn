@@ -91,8 +91,7 @@ final class LoomOrder {
             case SEQUENCE_FACES,SEQUENCE_PHYSICAL,SEQUENCE_PUT,SEQUENCE_TAKE -> {
                 var pos=devices.get(op.variable());
                 if(pos==null || !host.router().getLevel().isLoaded(pos) || !host.panel().bus().locallyAddressable(pos)) {detail="WAIT_DEVICE";return;}
-                if(!(host.router().getLevel().getBlockEntity(pos) instanceof com.covalent.ifn.sequence.SequenceMachine machine) || !machine.ready())
-                    throw new IOException("E_SEQUENCE_CONFIG");
+                var machine = LogicalDevice.at(host, pos);
                 int face=op.selector().startsWith("$")?numbers.getOrDefault(op.selector().substring(1),0):com.covalent.ifn.sequence.SequenceRecipes.face(op.selector());
                 switch(op.code()) {
                     case SEQUENCE_FACES -> { if(op.result().isEmpty()) message="1.."+machine.faces();else numbers.put(op.result(),machine.faces()); }
@@ -122,11 +121,11 @@ final class LoomOrder {
                                 moved += accepted;
                             }
                         } else {
-                            var sample=machine.extract(face,batch,true);
+                            var sample=machine.extract(face,op.item(),batch,true);
                             if(!sample.isEmpty() && sample.is(op.item()) && (!entry.export().exact() || entry.export().item()!=op.item() || AEItemKey.of(sample).equals(entry.pattern().target()))) {
                                 int room=(int)Math.min(batch,Long.MAX_VALUE-output.getOrDefault(AEItemKey.of(sample),0L));
                                 if(room == 0) throw new IOException("E_OUTPUT_FULL");
-                                var actual=machine.extract(face,room,false);
+                                var actual=machine.extract(face,op.item(),room,false);
                                 if(!actual.isEmpty()){
                                     output.merge(AEItemKey.of(actual),(long)actual.getCount(),Math::addExact);
                                     memory.recordTransfer(actual.getCount(),true);

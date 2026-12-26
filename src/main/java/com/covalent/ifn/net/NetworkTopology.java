@@ -4,6 +4,7 @@ import appeng.api.networking.IGrid;
 import appeng.api.networking.GridFlags;
 import appeng.me.GridNode;
 import com.covalent.ifn.factory.ChannelGate;
+import com.covalent.ifn.display.DisplayHub;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import appeng.api.networking.IGridNode;
 import com.covalent.ifn.block.NetworkRouterBlockEntity;
@@ -163,11 +164,12 @@ public final class NetworkTopology {
                 if (sw.uplinkReady()) collect(sw, target, budget, visited, result);
                 continue;
             }
+            int cost = be instanceof DisplayHub display ? display.factoryChannels() : 1;
             boolean wifi = WirelessLinks.connected(be);
-            if (budget.wireless && !wifi && budget.wired > 0) budget.wired--;
-            else if (budget.available > 0 && (!budget.wireless || wifi)) budget.available--;
+            if (budget.wireless && !wifi && budget.wired >= cost) budget.wired -= cost;
+            else if (budget.available >= cost && (!budget.wireless || wifi)) budget.available -= cost;
             else continue;
-            budget.used++;
+            budget.used += cost;
             if (owner == target) result.addAll(devices.get(be));
         }
         if (owner == target && owner.switching()) owner.setDownstreamChannels(result.size());

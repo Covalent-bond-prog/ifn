@@ -1,5 +1,7 @@
 package com.covalent.ifn.loom;
 
+import com.covalent.ifn.loom.k0.WideInteger;
+import java.math.BigInteger;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -16,6 +18,11 @@ public final class LoomScript {
 
         Object io(
                 String op, Object source, Object target, String item, long quantity, long timeout);
+
+        default Object wideIo(String op, Object source, Object target, String item, BigInteger count, long timeout) {
+            if (count.signum() <= 0 || count.bitLength() > 63) throw fault("E_RANGE");
+            return io(op,source,target,item,count.longValueExact(),timeout);
+        }
 
         long tick();
     }
@@ -42,7 +49,21 @@ public final class LoomScript {
         if (!test) throw fault(error);
     }
 
+    private record Wide(String type, String value) {}
+
+    static BigInteger quantity(Object v) {
+        return v instanceof BigInteger big ? big : v instanceof Wide w ? new BigInteger(w.value) : BigInteger.valueOf(integer(v));
+    }
+
     public static long integer(Object v) {
+        if (v instanceof Wide w) {
+            try { return Long.parseLong(w.value); }
+            catch (NumberFormatException overflow) { throw fault("E_RANGE"); }
+        }
+        if (v instanceof BigInteger big) {
+            try { return big.longValueExact(); }
+            catch (ArithmeticException overflow) { throw fault("E_RANGE"); }
+        }
         if (v instanceof Number n) return n.longValue();
         throw fault("E_INTEGER");
     }
@@ -65,6 +86,7 @@ public final class LoomScript {
     }
 
     public static String display(Object v) {
+        if (v instanceof Wide w) return w.value;
         if (v instanceof String || v instanceof Number || v instanceof Boolean || v == null)
             return String.valueOf(v);
         if (v instanceof Map) return "[object]";
@@ -73,6 +95,7 @@ public final class LoomScript {
     }
 
     private static boolean truth(Object v) {
+        if (v instanceof Wide w) return !w.value.equals("0");
         return v != null
                 && !Boolean.FALSE.equals(v)
                 && !(v instanceof Number n && n.longValue() == 0)
@@ -82,8 +105,8 @@ public final class LoomScript {
     private static final class Env {
         final Env parent;
         final Runtime rt;
-        final Map<String, Object> vars = new HashMap<>();
-        final Set<String> fixed = new HashSet<>();
+        Map<String, Object> vars = Collections.emptyMap();
+        Set<String> fixed = Collections.emptySet();
 
         Env(Env parent, Runtime rt) {
             this.parent = parent;
@@ -106,9 +129,13 @@ public final class LoomScript {
         }
 
         void declare(String key, Object value, boolean constant) {
-            check(!vars.containsKey(key), "E_DUP_NAME " + key);
+            if (vars.isEmpty()) vars = new HashMap<>();
+            else if (vars.containsKey(key)) throw fault("E_DUP_NAME " + key);
             vars.put(key, value);
-            if (constant) fixed.add(key);
+            if (constant) {
+                if (fixed.isEmpty()) fixed = new HashSet<>();
+                fixed.add(key);
+            }
         }
     }
 
@@ -124,6 +151,40 @@ public final class LoomScript {
         }
     }
 
+    interface Numeric extends Expr {
+        long number(Env e);
+        default Object eval(Env e) { return number(e); }
+    }
+
+    private record Arithmetic(Expr left, char op, Expr right) implements Numeric {
+        public long number(Env e) {
+            e.rt.step();
+            long x, y;
+            if (left instanceof Numeric a) {
+                x = a.number(e);
+                y = right instanceof Numeric b ? b.number(e) : integer(right.eval(e));
+            } else {
+                Object first = left.eval(e);
+                Object second = right.eval(e);
+                x = integer(first);
+                y = integer(second);
+            }
+            return calculate(op,x,y);
+        }
+    }
+
+    private static long calculate(char op, long x, long y) {
+        if ((op=='/' || op=='%') && y==0) throw fault("E_DIV_ZERO");
+        return switch (op) {
+            case '+' -> x+y;
+            case '-' -> x-y;
+            case '*' -> x*y;
+            case '/' -> x/y;
+            case '%' -> x%y;
+            default -> throw fault("E_OPERATOR");
+        };
+    }
+
     record Name(String key) implements Expr {
         public Expr reference(Env e) {
             return this;
@@ -135,7 +196,7 @@ public final class LoomScript {
 
         public void set(Env e, Object v) {
             Env s = e.scope(key);
-            check(!s.fixed.contains(key), "E_CONST " + key);
+            if (s.fixed.contains(key)) throw fault("E_CONST " + key);
             s.vars.put(key, v);
         }
     }
@@ -326,6 +387,14 @@ public final class LoomScript {
         return List.copyOf(names);
     }
 
+    private static Wide wide(String kind, String op, List<String> args, Env e) {
+        try {
+            String result = WideInteger.evaluate(kind,op,args);
+            e.rt.allocate(16 + result.length());
+            return new Wide(kind,result);
+        } catch (java.io.IOException failure) { throw fault(failure.getMessage()); }
+    }
+
     private static Object binary(String op, Object a, Object b, Env e) {
         if (op.equals("+") && (a instanceof String || b instanceof String)) {
             String x = display(a), y = display(b);
@@ -333,7 +402,24 @@ public final class LoomScript {
             e.rt.allocate(x.length() + y.length());
             return x + y;
         }
-        if (Set.of("==", "!=", "===", "!==").contains(op)) {
+        if (a instanceof Wide || b instanceof Wide) {
+            String kind = a instanceof Wide w ? w.type : ((Wide)b).type;
+            if (!(a instanceof Wide || a instanceof Long) || !(b instanceof Wide || b instanceof Long)
+                    || b instanceof Wide w && !w.type.equals(kind)) throw fault("E_INTEGER");
+            var operands = List.of(display(a),display(b));
+            if (op.length()==1 && "+-*/%".contains(op)) return wide(kind,op,operands,e);
+            int cmp = Integer.parseInt(wide(kind,"cmp",operands,e).value);
+            return switch (op) {
+                case "==", "===" -> cmp == 0;
+                case "!=", "!==" -> cmp != 0;
+                case "<" -> cmp < 0;
+                case ">" -> cmp > 0;
+                case "<=" -> cmp <= 0;
+                case ">=" -> cmp >= 0;
+                default -> throw fault("E_OPERATOR");
+            };
+        }
+        if (op.equals("==") || op.equals("!=") || op.equals("===") || op.equals("!==")) {
             boolean equal =
                     a == b
                             || (a instanceof String || a instanceof Number || a instanceof Boolean)
@@ -341,13 +427,8 @@ public final class LoomScript {
             return op.startsWith("!") ? !equal : equal;
         }
         long x = integer(a), y = integer(b);
-        if ((op.equals("/") || op.equals("%")) && y == 0) throw fault("E_DIV_ZERO");
         return switch (op) {
-            case "+" -> x + y;
-            case "-" -> x - y;
-            case "*" -> x * y;
-            case "/" -> x / y;
-            case "%" -> x % y;
+            case "+", "-", "*", "/", "%" -> calculate(op.charAt(0),x,y);
             case "<" -> x < y;
             case ">" -> x > y;
             case "<=" -> x <= y;
@@ -368,7 +449,7 @@ public final class LoomScript {
         int p;
 
         Parser(String src) {
-            Matcher m = TOKEN.matcher(src);
+            Matcher m = TOKEN.matcher(LoomEncoding.source(src));
             int line = 1;
             while (m.find()) {
                 String s = m.group();
@@ -499,7 +580,7 @@ public final class LoomScript {
                     }
                 };
             }
-            if (Set.of("io", "supply", "craft").contains(cur())) {
+            if (Set.of("io", "supply", "craft").contains(cur()) && !tokens.get(p+1).equals(".")) {
                 String operation = pop();
                 Expr first = expr(), dest = null;
                 if (operation.equals("io")) {
@@ -517,14 +598,14 @@ public final class LoomScript {
                 take(";");
                 Expr target = dest, material = item;
                 return e ->
-                        e.rt.io(
+                        e.rt.wideIo(
                                 operation,
                                 operation.equals("io") ? first.eval(e) : null,
                                 operation.equals("supply")
                                         ? first.eval(e)
                                         : target == null ? null : target.eval(e),
                                 string(material.eval(e)),
-                                integer(count.eval(e)),
+                                quantity(count.eval(e)),
                                 integer(timeout.eval(e)));
             }
             if (take("try")) {
@@ -576,7 +657,10 @@ public final class LoomScript {
             if (cur().equals("let") || cur().equals("const")) {
                 boolean fixed = pop().equals("const");
                 String id = name();
-                Expr v = take("=") ? expr() : e -> null;
+                String kind = take(":") ? name() : null;
+                Expr v;
+                if (kind != null) { need("="); v = wideValue(kind); }
+                else v = take("=") ? expr() : e -> null;
                 take(";");
                 return e -> e.declare(id, v.eval(e), fixed);
             }
@@ -645,12 +729,13 @@ public final class LoomScript {
             Expr left = op(0);
             if (cur().equals("=") || cur().equals("+=") || cur().equals("-=")) {
                 String o = pop();
+                String compound = o.length()==2 ? o.substring(0,1) : null;
                 Expr r = expr();
                 return e -> {
                     Expr ref = left.reference(e);
-                    Object before = o.length() == 2 ? ref.eval(e) : null;
+                    Object before = compound == null ? null : ref.eval(e);
                     Object v = r.eval(e);
-                    if (o.length() == 2) v = binary(o.substring(0, 1), before, v, e);
+                    if (compound != null) v = binary(compound, before, v, e);
                     ref.set(e, v);
                     return v;
                 };
@@ -674,6 +759,10 @@ public final class LoomScript {
                 Expr a = left;
                 String o = pop();
                 Expr b = op(level + 1);
+                if (a instanceof Numeric && b instanceof Numeric && "+-*/%".contains(o)) {
+                    left = new Arithmetic(a,o.charAt(0),b);
+                    continue;
+                }
                 left =
                         e -> {
                             e.rt.step();
@@ -763,7 +852,27 @@ public final class LoomScript {
             }
         }
 
+        Expr wideValue(String kind) {
+            if (!WideInteger.type(kind)) throw bad("unknown integer type");
+            int saved = p;
+            boolean negative = take("-");
+            Expr value;
+            if (cur().matches("[0-9]{19,}") && Set.of(")",";","}","").contains(tokens.get(p+1))) {
+                String raw = (negative ? "-" : "") + pop();
+                value = e -> raw;
+            } else { p = saved; value = expr(); }
+            return e -> wide(kind,"cast",List.of(display(value.eval(e))),e);
+        }
+
         Expr atom() {
+            if (cur().equals("io") && tokens.get(p+1).equals(".") && WideInteger.type(tokens.get(p+2))) {
+                p += 2;
+                String kind = name();
+                need("(");
+                Expr value = wideValue(kind);
+                need(")");
+                return value;
+            }
             if (cur().equals("(")) {
                 int saved = p;
                 List<String> args = null;
@@ -809,7 +918,7 @@ public final class LoomScript {
             if (cur().matches("[0-9]+")) {
                 try {
                     long v = Long.parseLong(pop());
-                    return e -> v;
+                    return (Numeric) e -> v;
                 } catch (NumberFormatException ex) {
                     throw bad("integer range");
                 }

@@ -1,0 +1,7 @@
+{
+  "loader": "ifn:workshop_wall",
+  "parent": "ifn:block/heatproof_wall",
+  "textures": {
+    "edges": "ifn:block/workshop/heatproof_wall_edges"
+  }
+}

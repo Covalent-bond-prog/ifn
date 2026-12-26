@@ -75,13 +75,14 @@ public final class NetInfoBuilder {
         CompoundTag data = new CompoundTag();
         data.putInt("targetPart", part);
         net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
-        if (state.getBlock() instanceof com.covalent.ifn.block.FactoryFloorBlock) {
+        if (com.covalent.ifn.api.workshop.WorkshopRegistry.factoryFloor(state.getBlock())) {
             com.covalent.ifn.factory.FactoryFloorScan.Result scan =
                     com.covalent.ifn.factory.FactoryFloorScan.scan(level, pos);
             data.putBoolean("factory", true);
             data.putBoolean("factoryFloor", true);
             if (scan.ok()) {
                 data.putInt("factorySide", scan.side());
+                data.putInt("factoryHeight", scan.layout().height());
                 data.putString("factoryMin", scan.min().toShortString());
             } else {
                 data.putString("factoryProblem", scan.problem());
@@ -95,26 +96,19 @@ public final class NetInfoBuilder {
                     com.covalent.ifn.factory.FactoryMultiblock.masterPanel(level, pos);
             if (panel != null && panel.shape() != null) {
                 data.putInt("factorySide", panel.shape().floorSide());
+                data.putInt("factoryHeight", panel.shape().height());
             }
         }
-        if (state.getBlock() instanceof com.covalent.ifn.block.FactoryCableBlock) {
+        if (com.covalent.ifn.api.network.NetworkRegistry.registered(state.getBlock())) {
             data.putBoolean("factoryCable", true);
             data.putInt("cableChannels", FactoryBus.CHANNELS);
-            if (level.getBlockEntity(pos) instanceof com.covalent.ifn.block.FactoryCableBlockEntity cable) {
-                BlockPos controller = cable.controllerPos();
-                if (controller != null && (!(level.getBlockEntity(controller) instanceof
-                        com.covalent.ifn.block.FactoryControllerPanelBlockEntity owner) || !owner.formed())) controller = null;
-                data.putString("cableController", controller == null ? "" : controller.toShortString());
-                if (controller != null
-                        && level.getBlockEntity(controller)
-                        instanceof com.covalent.ifn.block.FactoryControllerPanelBlockEntity panel) {
-                    FactoryBus bus = panel.bus();
-                    if (bus != null) {
-                        data.putInt("cableChannelsUsed", bus.channelsUsed());
-                        data.putInt("cableRemaining",
-                                Math.max(0, FactoryBus.CHANNELS - bus.channelsUsed()));
-                    }
-                }
+            var panel = FactoryBus.networkOwner(level, pos);
+            data.putString("cableController", panel == null ? "" : panel.getBlockPos().toShortString());
+            if (panel != null) {
+                var bus = panel.bus();
+                data.putInt("cableChannels", bus.channelLimit());
+                data.putInt("cableChannelsUsed", bus.channelsUsed());
+                data.putInt("cableRemaining", Math.max(0, bus.channelLimit() - bus.channelsUsed()));
             }
             return data;
         }
@@ -130,8 +124,12 @@ public final class NetInfoBuilder {
         boolean cable = isCable(be, node);
         if (cable) {
             data.putBoolean("plainCable", true);
-            data.putBoolean("aeChannelTooltip", be instanceof IPartHost host
-                    && host.getPart(null) instanceof appeng.parts.networking.IUsedChannelProvider);
+            if (be instanceof IPartHost host
+                    && host.getPart(null) instanceof appeng.parts.networking.IUsedChannelProvider provider) {
+                data.putBoolean("aeChannelTooltip", true);
+                data.putInt("usedChannels", provider.getUsedChannelsInfo());
+                data.putInt("maxChannels", provider.getMaxChannelsInfo());
+            }
         }
 
         if (be instanceof PoolControllerBlockEntity pool) {
@@ -245,8 +243,10 @@ public final class NetInfoBuilder {
         data.putBoolean("powered", node.isPowered());
         data.putBoolean("needsChannel", node.hasFlag(GridFlags.REQUIRE_CHANNEL));
         data.putBoolean("channel", node.meetsChannelRequirements());
-        data.putInt("usedChannels", node.getUsedChannels());
-        data.putInt("maxChannels", node.getMaxChannels());
+        if (!data.getBoolean("aeChannelTooltip")) {
+            data.putInt("usedChannels", node.getUsedChannels());
+            data.putInt("maxChannels", node.getMaxChannels());
+        }
         var authorities = ChannelGate.authorities(grid);
         data.putInt("authorities", authorities.size());
         RootControllerUnitBlockEntity root = RootServerDetector.findRoot(grid);

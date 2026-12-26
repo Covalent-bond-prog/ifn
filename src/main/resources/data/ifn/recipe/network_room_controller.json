@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ACA",
+    "MCM",
+    "ACA"
+  ],
+  "key": {
+    "A": {
+      "item": "ae2:calculation_processor"
+    },
+    "M": {
+      "item": "ifn:network_switch"
+    },
+    "C": {
+      "item": "ifn:shielded_wall"
+    }
+  },
+  "result": {
+    "id": "ifn:network_room_controller"
+  }
+}

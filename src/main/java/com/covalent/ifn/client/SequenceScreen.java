@@ -18,8 +18,10 @@ public final class SequenceScreen extends AEBaseScreen<SequenceMenu> {
 
     public SequenceScreen(SequenceMenu menu, Inventory inventory, Component title, ScreenStyle style) {
         super(menu, inventory, title, style);
-        widgets.add("upgrades", new UpgradesPanel(menu.getSlots(SlotSemantics.UPGRADE),
-                () -> Upgrades.getTooltipLinesForMachine(menu.machine.getBlockState().getBlock())));
+        var slots = menu.getSlots(SlotSemantics.UPGRADE);
+        if (!slots.isEmpty()) widgets.add("upgrades", new UpgradesPanel(slots,
+                () -> menu.machine.kind().lightning() ? java.util.List.of(Component.translatable("gui.ifn.sequence.collapse"))
+                        : Upgrades.getTooltipLinesForMachine(menu.machine.getBlockState().getBlock())));
     }
 
     @Override
@@ -31,7 +33,7 @@ public final class SequenceScreen extends AEBaseScreen<SequenceMenu> {
     @Override
     protected void init() {
         super.init();
-        batch = addRenderableWidget(new AE2Button(leftPos + 8, topPos + 85, 92, 17, Component.empty(),
+        batch = addRenderableWidget(new AE2Button(leftPos + 8, topPos + 81, 92, 17, Component.empty(),
                 button -> menu.cycleBatch(hasShiftDown())));
         batch.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("gui.ifn.sequence.batch_hint")));
         if (menu.machine.kind().logical()) return;
@@ -49,11 +51,26 @@ public final class SequenceScreen extends AEBaseScreen<SequenceMenu> {
         batch.active = menu.batchConfigurable;
         batch.setMessage(menu.batch == 0 ? Component.translatable("gui.ifn.sequence.batch_auto", menu.batchLimit)
                 : Component.translatable("gui.ifn.sequence.batch", menu.batch, menu.batchLimit));
-        String setup = menu.machine.kind().logical() ? "gui.ifn.sequence.incomplete" : "gui.ifn.sequence.configure";
-        setTextContent("state", menu.ready ? Component.translatable("gui.ifn.sequence.online", menu.faceCount, menu.energy)
-                : Component.translatable(setup, menu.faceCount));
-        setTextContent("progress", menu.ready && menu.delay > 0
-                ? Component.translatable("gui.ifn.sequence.progress", menu.delay) : Component.empty());
+        var kind = menu.machine.kind();
+        if (kind.lightning()) {
+            var voltage = Component.translatable(menu.collapsed ? "gui.ifn.sequence.ehv" : "gui.ifn.sequence.hv");
+            setTextContent("voltage", Component.translatable("gui.ifn.sequence.supply", voltage));
+            setTextContent("charges", Component.translatable("gui.ifn.sequence.charges",
+                    kind.lightningCost(false), kind.lightningCost(true)));
+            setTextContent("estimate", Component.translatable(menu.machine.collapseSlot() == null
+                    ? "gui.ifn.sequence.bonus" : menu.collapsed ? "gui.ifn.sequence.x20" : "gui.ifn.sequence.upgrade"));
+            String state = !menu.ready ? "offline" : menu.lightningDue > 0 ? (menu.finalPulse ? "final" : "step")
+                    : menu.available > 0 ? "product" : "listening";
+            setTextContent("state", Component.translatable("gui.ifn.sequence." + state,
+                    menu.lightningDue > 0 ? menu.lightningDue : menu.available));
+            setTextContent("progress", Component.literal(menu.faceCount + " · I/O"));
+        } else {
+            String setup = kind.logical() ? "gui.ifn.sequence.incomplete" : "gui.ifn.sequence.configure";
+            setTextContent("state", menu.ready ? Component.translatable("gui.ifn.sequence.online", menu.faceCount, menu.energy)
+                    : Component.translatable(setup, menu.faceCount));
+            setTextContent("progress", menu.ready && menu.delay > 0
+                    ? Component.translatable("gui.ifn.sequence.progress", menu.delay) : Component.empty());
+        }
         for (int i = 0; i < faces.length; i++) {
             if (faces[i] == null) continue;
             int face = (menu.mapping >>> (3 * i)) & 7;

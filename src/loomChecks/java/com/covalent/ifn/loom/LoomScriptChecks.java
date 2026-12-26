@@ -47,7 +47,31 @@ public final class LoomScriptChecks implements LoomScript.Runtime {
 
     public static void main(String[] args) throws Exception {
         var checks = new LoomScriptChecks();
+        checks.expect("\uFEFFconst label = \"工厂🧶\uFEFF\";\r\nprint label;\rprint 42;", "工厂🧶\uFEFF", "42");
+        try {
+            new LoomScript("\uFEFFprint 1;\r\nprint 2;\rlet = 3;");
+            throw new AssertionError("Accepted malformed LoomScript");
+        } catch (LoomScript.Fault expected) {
+            if (!expected.getMessage().startsWith("LoomScript line 3 ")) throw expected;
+        }
+        checks.expect("""
+                const max: u128 = 340282366920938463463374607431768211455;
+                const extra = io.ubigint(max) + 1;
+                print extra; print io.bigint("-7") * 6;
+                try { print max + 1; } catch(e) { print e; }
+                io "feed" to "sink" with "test" x extra % 10;
+                """, "340282366920938463463374607431768211456", "-42", "E_RANGE", "io feed sink test 6 200");
         com.covalent.ifn.sequence.SequenceBatchChecks.run();
+        checks.expect("""
+                let n=3; print (4*n+1) * 2; print 12 / (2*3); print (9%4) + (6-2);
+                print (2*n) + " cards"; print "x" + (3*4); print (9223372036854775807+1)*1;
+                let i=0; try { print "bad" * i++; } catch (e) { print e; } print i;
+                try { print (2*3)/(3-3); } catch (e) { print e; }
+                try { print 5%0; } catch (e) { print e; }
+                const v=5; try { v+=1; } catch (e) { print e; }
+                { let v=7; print v; } print v;
+                """, "26", "2", "5", "6 cards", "x12", "-9223372036854775808", "E_INTEGER", "1",
+                "E_DIV_ZERO", "E_DIV_ZERO", "E_CONST v", "7", "5");
         try (var in =
                 LoomScriptChecks.class.getResourceAsStream(
                         "/data/ifn/loomos/rom/os/lib/hello.ls")) {

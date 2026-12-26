@@ -108,22 +108,30 @@ public class FactoryCableBlock extends AEBaseEntityBlock<FactoryCableBlockEntity
     private static boolean canConnect(LevelAccessor level, BlockPos pos, Direction direction) {
         BlockPos neighborPos = pos.relative(direction);
         BlockState neighbor = level.getBlockState(neighborPos);
+        if (!com.covalent.ifn.display.DisplayHubBlock.acceptsCable(neighbor, direction.getOpposite())) return false;
         if (neighbor.getBlock() instanceof FactoryCableBlock) {
             return true;
         }
+        if (com.covalent.ifn.api.network.NetworkRegistry.registered(neighbor.getBlock()))
+            return com.covalent.ifn.api.network.NetworkRegistry.accepts(neighbor, direction.getOpposite());
+
         if (neighbor.hasProperty(FactoryPartBlock.FORMED)) return true;
+
         if (FactoryCableBlockEntity.isForbiddenNeighbor(neighbor)) {
             return false;
         }
         if (neighbor.getBlock() instanceof FactoryPartBlock) {
             return true;
         }
-        if (neighbor.getBlock() instanceof FactoryFloorBlock) {
+
+        if (com.covalent.ifn.api.workshop.WorkshopRegistry.factoryFloor(neighbor.getBlock())) {
             return true;
         }
+
         if (level.getBlockEntity(neighborPos) instanceof IInWorldGridNodeHost) {
             return true;
         }
+
         if (level.getBlockEntity(neighborPos) instanceof appeng.me.helpers.IGridConnectedBlockEntity) {
             return true;
         }
@@ -132,7 +140,8 @@ public class FactoryCableBlock extends AEBaseEntityBlock<FactoryCableBlockEntity
     }
 
     public static boolean hasResourcePort(Level world, BlockPos pos, Direction side) {
-        return com.covalent.ifn.loom.MpmRegistry.current().device(world.getBlockState(pos).getBlock())
+        return world.getBlockEntity(pos) instanceof com.covalent.ifn.api.workshop.IndustrialDevice
+                || com.covalent.ifn.loom.MpmRegistry.current().device(world.getBlockState(pos).getBlock())
                 || world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, pos, side) != null
                 || world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, pos, side) != null
                 || world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK, pos, side) != null;

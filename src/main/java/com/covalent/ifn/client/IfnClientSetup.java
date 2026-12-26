@@ -31,7 +31,7 @@ public final class IfnClientSetup {
 
     @SubscribeEvent
     public static void registerGuidePacks(net.neoforged.neoforge.event.AddPackFindersEvent event) {
-        for (String mod : java.util.List.of("ae2lt", "mekanism")) {
+        for (String mod : java.util.List.of("ae2lt", "mekanism", "immersiveengineering", "oritech")) {
             if (ModList.get().isLoaded(mod)) {
                 event.addPackFinders(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "resourcepacks/guide_" + mod),
                         net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
@@ -54,10 +54,22 @@ public final class IfnClientSetup {
     }
 
     @SubscribeEvent
+    public static void registerModels(ModelEvent.RegisterAdditional event) {
+        SlotModel.register(event);
+        WorkshopDoorRenderer.register(event);
+    }
+
+    @SubscribeEvent
     public static void registerGeometry(ModelEvent.RegisterGeometryLoaders event) {
-        IGeometryLoader<FactoryFloorModel.Geometry> floor =
-                (json, context) -> new FactoryFloorModel.Geometry(ResourceLocation.parse(json.get("parent").getAsString()));
+        IGeometryLoader<SlotModel.Geometry> slots = (json, context) -> new SlotModel.Geometry(
+                ResourceLocation.parse(json.get("parent").getAsString()), json.get("rack").getAsBoolean());
+        event.register(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "slots"), slots);
+        IGeometryLoader<ConnectedPanelModel.Geometry> floor =
+                (json, context) -> new ConnectedPanelModel.Geometry(ResourceLocation.parse(json.get("parent").getAsString()), true);
         event.register(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "factory_floor"), floor);
+        IGeometryLoader<ConnectedPanelModel.Geometry> wall =
+                (json, context) -> new ConnectedPanelModel.Geometry(ResourceLocation.parse(json.get("parent").getAsString()), false);
+        event.register(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "workshop_wall"), wall);
         IGeometryLoader<FactoryDriveGeometry> loader =
                 (json, context) -> new FactoryDriveGeometry(ResourceLocation.parse(json.get("parent").getAsString()));
         event.register(ResourceLocation.fromNamespaceAndPath(IfnMod.MODID, "factory_drive"), loader);
@@ -80,6 +92,17 @@ public final class IfnClientSetup {
     public static void registerRenderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.FACTORY_DRIVE.get(), DriveLedBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.SEQUENCE.get(), SequenceMachineRenderer::new);
+        event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.WORKSHOP_DOOR.get(), WorkshopDoorRenderer::new);
+        event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.WORKSHOP_BUILDER.get(),
+                context -> new BuilderRenderer());
+        event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.DISPLAY_HUB.get(),
+                context -> new DisplayRenderer());
+        event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.WORKSHOP.get(),
+                context -> new ServiceRenderer());
+        event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.PROJECTOR.get(),
+                context -> new ProjectorRenderer());
+        event.registerBlockEntityRenderer(com.covalent.ifn.registry.IfnBlockEntities.WORKSHOP_RAY_LIGHT.get(),
+                context -> new WorkshopRayLightRenderer());
     }
     private IfnClientSetup() {
     }

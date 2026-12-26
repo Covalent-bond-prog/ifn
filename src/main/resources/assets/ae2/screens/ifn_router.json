@@ -1,6 +1,6 @@
 {
   "generatedBackground": {
-    "width": 272,
+    "width": 256,
     "height": 238
   },
   "helpTopic": "ifn:network/router.md",
@@ -24,7 +24,7 @@
     "info_text": {
       "position": {
         "left": 8,
-        "top": 66
+        "top": 65
       }
     },
     "subnet_label": {
@@ -42,7 +42,7 @@
     "list_label": {
       "position": {
         "left": 8,
-        "top": 79
+        "top": 78
       }
     },
     "notice": {
@@ -50,49 +50,60 @@
         "left": 8,
         "top": 124
       },
-      "maxWidth": 255
+      "maxWidth": 238
     }
   },
   "widgets": {
     "mode": {
-      "left": 187,
+      "left": 175,
       "top": 3,
-      "width": 78,
+      "width": 73,
       "height": 17
     },
     "dhcp": {
-      "left": 213,
+      "left": 184,
       "top": 86,
-      "width": 52,
+      "width": 42,
       "height": 17
     },
     "clear": {
-      "left": 201,
+      "left": 184,
       "top": 105,
-      "width": 64,
+      "width": 42,
       "height": 17
     },
     "auto": {
-      "left": 187,
+      "left": 175,
       "top": 22,
-      "width": 78,
+      "width": 73,
       "height": 17
     },
     "apply": {
-      "left": 187,
+      "left": 175,
       "top": 41,
-      "width": 78,
+      "width": 73,
       "height": 17
     },
     "tune": {
-      "left": 214,
+      "left": 198,
       "top": 62,
-      "width": 51,
+      "width": 48,
       "height": 17
     }
   },
   "includes": [
-    "common/common.json",
-    "common/player_inventory.json"
-  ]
+    "common/common.json"
+  ],
+  "slots": {
+    "PLAYER_INVENTORY": {
+      "left": 47,
+      "bottom": 84,
+      "grid": "BREAK_AFTER_9COLS"
+    },
+    "PLAYER_HOTBAR": {
+      "left": 47,
+      "bottom": 26,
+      "grid": "HORIZONTAL"
+    }
+  }
 }

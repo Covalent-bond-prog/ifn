@@ -30,6 +30,14 @@ public class MemorySlotMenu extends AEBaseMenu {
         this.createPlayerInventorySlots(playerInventory);
     }
 
+    @appeng.menu.guisync.GuiSync(10) public long usedBytes;
+
+    @Override
+    public void broadcastChanges() {
+        if (isServerSide() && getPlayer().getServer().getTickCount() % 5 == 0) usedBytes = host.usedBytes();
+        super.broadcastChanges();
+    }
+
     public MemorySlotBlockEntity getHost() {
         return this.host;
     }

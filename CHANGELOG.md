@@ -1,3 +1,75 @@
+# IFN 1.0
+
+## 1.0.2｜构建版本更新
+
+- 将模组文件名和游戏内显示的版本号统一为 1.0.2，游戏内容与最后一版 1.0.1 开发构建一致。
+- 从 0.4 系列升级前请备份存档。工厂磁盘首次成功写入后会升级为 LFS2，仅支持 LFS1 的旧版将无法读取该盘。
+
+## 1.0.1｜车间革命与 LoomOS K0
+
+- 集成工厂内新增弱电室、序列装配车间、模拟合成车间和模拟处理车间。
+- 弱电室总控可查看厂内设备和 IP。插入三张范围卡后，工厂范围最高可扩展至 96×96×16。
+- 新增 8U 机柜和五款 2U 交换机。每格机柜可安装四台交换机，厂内路由上限可提升至 42 亿。
+- 序列装配车间内的分子装配室共用总控中的样板，并提高序列装配器的并行上限。安装加速卡可进一步提高装配速度。
+- 模拟车间按批生成任务票，可选用内置求解器或自编 LoomScript 脚本缩短生产时间。原料消耗和产物数量仍按配方结算。
+- 模拟处理车间支持熔炉、AE2 压印器等单方块机器。每座模拟车间的理论处理上限为每刻 2⁶⁴−1 次，由所有合成 CPU 共享。
+- 新增车间构造单元，可按图纸自动施工。默认通过逻辑面 α 接收脚本供料，也可在 LoomShell 中使用 `io/auto` 开启 ME 自动取料。
+- 新增计算机柱、全息投影仪和拼接屏幕。屏幕总成的 HDMI 1 显示车间订单和生产效率，HDMI 2 可显示 LoomShell 发送的文字。
+- 新增车间地板、七种墙体、五款吊顶机灯和集成冷排。屏蔽门、玻璃门和密封门支持双扇联动，玩家通过后自动关闭。
+- 重做过载序列装配矩阵的外观和放电动画。每步投料消耗 1 个高压闪电，终装消耗 3 个。闪电和原料充足时可在同一刻完成全部步骤。
+- 装入闪电坍缩矩阵后，过载序列装配矩阵改用极高压闪电，并行上限提高至原来的 20 倍。
+- 联动闪电科技，新增四条闪电专属序列配方。闪电处理车间仅处理这四条配方，消耗双倍闪电，每份有 25% 概率额外产出一份主产物。
+- 联动沉浸工程和奥瑞科技，分别新增超高压石化处理设备车间和潘多拉级核心模拟处理车间。
+- 集成工厂现在默认启动 LoomOS K0。每座工厂配备一颗 Loom L100 处理器和 1 KiB 板载内存，保留原有算力池。内存插槽新增玻璃前盖，可直接查看装卡情况。
+- 控制器面板和内存插槽的配方分别增加 1K 合成存储器和 1K 工厂内存卡。缺少启动盘或内存不足时，工厂进入只读维护模式。
+- LoomScript 编译器完成自举验证。`run` 仍可直接执行源码，`lsc` 可将脚本编译为 `.exl` 文件。每条用户指令在直跑源码时消耗 2 CU，运行编译后的文件时消耗 1 CU。
+- LoomScript 新增 `bigint`、`ubigint`、`i128` 和 `u128`，支持大数量物资分批传输。`run` 可运行 `.js` 和 `.sfm` 脚本，目前支持部分 JavaScript 和 SFM 语法。
+- LoomShell 新增可选的 `vim` 编辑器、`tree`、`find`、管道、重定向和开机服务。统一使用 UTF-8 处理文本，改善不同系统间的脚本换行兼容性。
+- 系统内置 11 个标准库模块。编译后的程序放入 `/os/bin` 或 `/bin` 即可直接输入命令名运行，旧版动态脚本可通过 `legacy` 执行。
+- MPM 新增模块化路由器、神化刷怪笼、敌对神经网络、热力（实验性）、沉浸工程和奥瑞科技适配包，支持生成 HTML 页面和管理本地 Git 历史。
+- 新增分布式文件存储服务器控制器原型。附属模组可注册算力提供者、车间、墙体、地板、厂内网络提供者和自定义线缆。
+- 网络工程师眼镜可放入 Curios 头部饰品槽，与头盔同时佩戴。移除求解器路径框的文字阴影，提高输入框和按钮的对比度。
+- 修复 DHCP 修改网关或子网前缀后部分设备仍沿用旧配置的问题。修正地址池的建议范围，解决无线路由器界面控件重叠的问题。
+- 修复工厂磁盘反复触发区块保存的问题。序列装配机不再接受仍有物品或流体的 ME 存储元件。
+- 同步 0.4.8 至 0.4.10 的路由器和过载终端界面调整、交换机间频道读数修复及《计算机网络》双语手册更新。
+
+## English
+
+### 1.0.2 | Build Version Update
+
+- Updated the mod filename and in-game version to 1.0.2. Gameplay is unchanged from the final 1.0.1 development build.
+- Back up your world before upgrading from 0.4.x. The first successful write upgrades each factory disk to LFS2. Versions that only support LFS1 can no longer read that disk.
+
+### 1.0.1 | The Workshop Revolution and LoomOS K0
+
+- Integrated factories now support network rooms, sequence assembly workshops, simulated crafting workshops and simulated processing workshops.
+- The Network Room Controller lists factory devices and IP addresses. Three range cards expand the factory limit to 96×96×16.
+- Added 8U racks and five 2U switch models. Each rack holds four switches. Network rooms can raise factory routing capacity to 4.2 billion slots.
+- Molecular Assemblers in a Sequence Assembly Workshop share the controller’s patterns and let sequence assemblers run more crafts in parallel. Acceleration Cards further increase assembly speed.
+- Simulation workshops issue a ticket for each batch. Built-in solvers or custom LoomScript programs can shorten production time without changing recipe inputs or outputs.
+- Simulated Processing Workshops support single-block machines such as furnaces and AE2 Inscribers. Each simulation workshop has a theoretical limit of 2⁶⁴−1 operations per tick, shared by all crafting CPUs.
+- Added the Workshop Construction Unit, which builds workshops from blueprints. Scripts supply materials through logical face α by default. Use `io/auto` in LoomShell to draw materials from ME storage.
+- Added Compute Columns, holographic projectors and tiled displays. HDMI 1 on the Display Hub shows workshop orders and production statistics. HDMI 2 displays text from LoomShell.
+- Added workshop flooring, seven wall types, five ceiling lights and integrated radiators. Shielded, glass and sealed doors open in pairs and close automatically after players pass through.
+- Redesigned the Overload Sequence Assembly Matrix and its discharge animation. Each input step costs one high-voltage bolt and final assembly costs three. A fully supplied batch can finish in a single tick.
+- Installing a Lightning Collapse Matrix switches the assembly matrix to extreme-high-voltage lightning and multiplies its parallel capacity by 20.
+- Added four exclusive Lightning Tech sequences. The new Lightning Processing Workshop accepts only these sequences, consumes twice as much lightning and gives each craft a 25% chance of an extra set of primary outputs.
+- Added the Ultra-High-Pressure Petrochemical Workshop for Immersive Engineering and the Pandora-Class Core Simulation Workshop for Oritech.
+- Integrated factories now boot LoomOS K0 by default. Each factory has a Loom L100 processor, 1 KiB of onboard memory and access to pooled compute. Glass covers show which memory slots are occupied.
+- Controller panels now require an additional 1K Crafting Storage, and memory slots require a 1K factory memory card. A missing boot disk or insufficient memory puts the factory in read-only maintenance mode.
+- The LoomScript compiler passed its bootstrap test. `run` still executes source files directly. Use `lsc` to compile scripts to `.exl` files. Each user instruction costs 2 CU from source or 1 CU from an executable.
+- Added `bigint`, `ubigint`, `i128` and `u128` to LoomScript, with batched transfers for large quantities. `run` now accepts `.js` and `.sfm` files using a subset of each language.
+- Added an optional `vim` editor, `tree`, `find`, pipes, redirection and startup services to LoomShell. Text processing now uses UTF-8 and accepts scripts with different line endings.
+- The system includes 11 standard library modules. Run compiled programs in `/os/bin` or `/bin` by name. Use `legacy` to run older dynamic scripts.
+- Added MPM packages for Modular Routers, Apotheosis spawners, Hostile Neural Networks, Thermal (experimental), Immersive Engineering and Oritech. MPM also supports HTML generation and local Git history.
+- Added a prototype Distributed File Storage Server Controller. Add-ons can register compute providers, workshops, walls, floors, factory network providers and custom cables.
+- Network Engineer Goggles now fit the Curios Head slot alongside a helmet. Removed the text shadow from the solver path field and improved field and button contrast.
+- Fixed devices retaining outdated DHCP settings after gateway or prefix changes. Corrected suggested address pools and overlapping wireless router controls.
+- Fixed factory disks triggering repeated chunk saves. Sequence assemblers now reject ME storage cells that still contain items or fluids.
+- Carried over the router and overloaded terminal UI changes, switch channel display fix and bilingual Computer Networks guide updates from 0.4.8 through 0.4.10.
+
+[1.0 系列详细说明 / Detailed 1.0 notes](docs/ifn-1.0.md)
+
 # IFN 0.4.7 · 泛洪攻击 / Flood Attack
 
 ## 中文

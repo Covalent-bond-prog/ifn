@@ -16,6 +16,10 @@
     },
     {
       "face": 1,
+      "item": "ae2:1k_crafting_storage"
+    },
+    {
+      "face": 1,
       "item": "ifn:program_data"
     }
   ],

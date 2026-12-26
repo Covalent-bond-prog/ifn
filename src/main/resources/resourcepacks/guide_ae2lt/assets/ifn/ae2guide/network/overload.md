@@ -25,7 +25,7 @@ Place the unit against a powered wireless overloaded controller or its advanced 
 
 ## Domain administration
 
-Place an overloaded factory control terminal on the main network. Open LoomShell as the root server owner and enter `ls /net` to list online factories. Each share uses its router IP. Enter `cd /net/<IP>` and check the destination in the prompt. The factory system disk is mounted at `/` and its data disk at `/data`. Use `ls`, `cat`, `nano` and `run` to manage files and scripts. Return with `cd /net`. Sneak-use the terminal to open ME storage.
+Place an overloaded factory control terminal on the main network. A normal click opens the AE-style ME storage terminal. After logging in as the root server owner, use the left toolbar button to enter LoomShell and enter `ls /net` to list online factories. Each share uses its router IP. Enter `cd /net/<IP>` and check the destination in the prompt. The factory system disk is mounted at `/` and its data disk at `/data`. Use `ls`, `cat`, `nano` and `run` to manage files and scripts. Return with `cd /net`. Sneak-use the terminal to open LoomShell directly.
 
 ## Recipes
 

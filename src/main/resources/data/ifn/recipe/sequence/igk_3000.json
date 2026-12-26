@@ -1,0 +1,24 @@
+{
+  "type": "ifn:sequence",
+  "tier": "fluix",
+  "steps": [
+    {
+      "face": 66,
+      "item": "ifn:igk_2000"
+    },
+    {
+      "face": 92,
+      "item": "ae2:calculation_processor",
+      "count": 4
+    },
+    {
+      "face": 127,
+      "item": "ae2:engineering_processor",
+      "count": 4
+    }
+  ],
+  "output": {
+    "face": 128,
+    "item": "ifn:igk_3000"
+  }
+}

@@ -7,7 +7,7 @@ import appeng.api.networking.IGridNode;
 import appeng.integration.modules.igtooltip.blocks.GridNodeStateDataProvider;
 import appeng.me.GridNode;
 import appeng.me.helpers.IGridConnectedBlockEntity;
-import com.covalent.ifn.block.FactoryCableBlock;
+import com.covalent.ifn.api.network.NetworkRegistry;
 import com.covalent.ifn.block.FactoryCableBlockEntity;
 import com.covalent.ifn.block.FactoryRouterBlockEntity;
 import com.covalent.ifn.factory.ChannelGate;
@@ -80,8 +80,7 @@ public abstract class GridNodeStateDataProviderMixin {
             return false;
         }
         for (net.minecraft.core.Direction direction : net.minecraft.core.Direction.values()) {
-            if (be.getLevel().getBlockState(be.getBlockPos().relative(direction)).getBlock()
-                    instanceof FactoryCableBlock) {
+            if (NetworkRegistry.registered(be.getLevel().getBlockState(be.getBlockPos().relative(direction)).getBlock())) {
                 return true;
             }
         }
